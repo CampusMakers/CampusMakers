@@ -4,12 +4,13 @@ const userJson = (alias) =>
 export const listingSelect = (params, viewerId) => `
     select
         l.id,
+        l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription",
         l.moderation_status as "moderationStatus",
         l.title,
         l.description,
         l.type,
         l.quantity,
-        l.price,
+        coalesce(l.sale_price, l.price) as price, l.price as "originalPrice", l.sale_price as "salePrice",
         case
             when l.inactive_since is not null or s.inactive_since is not null then 'inactive'
             when l.quantity = 0 then 'sold_out'
@@ -37,8 +38,10 @@ export const activeListing =
 export const postSelect = (params, viewerId) => `
     select
         po.id,
+        po.rejection_count as "rejectionCount", po.rejection_reason as "rejectionReason", po.rejection_description as "rejectionDescription",
         po.moderation_status as "moderationStatus",
         po.pinned, po.announcement, po.metadata,
+        ${viewerId ? `exists (select 1 from saved_posts sp where sp.post_id=po.id and sp.user_id=${params.add(viewerId)})` : "false"} as "isSaved",
         po.type,
         po.caption,
         po.media_url as "mediaUrl",
@@ -108,6 +111,8 @@ export const eventSelect = (params, viewerId) => {
     return `
     select
         e.id,
+        e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription",
+        e.moderation_status as "moderationStatus",
         e.title,
         e.description,
         e.starts_at as "startsAt",

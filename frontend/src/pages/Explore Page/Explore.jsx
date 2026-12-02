@@ -1,3 +1,5 @@
+import SalePrice from "../../components/SalePrice";
+import SaveButton from "../../components/SaveButton";
 import { api } from "../../services/api";
 import { requestLogin } from "../../services/loginFlow";
 import { useEffect, useState } from "react";
@@ -428,20 +430,40 @@ function TwoColumnPostGrid({
 function EventStatusBadge({ post }) {
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), 1000);
+        const timer = setInterval(
+            () => setNow(Date.now()),
+            1000
+        );
         return () => clearInterval(timer);
     }, []);
     const status = eventStatusAt(post, now);
-    const state = status === "Event Ended" ? "completed" : status === "In Progress" ? "current" : "upcoming";
-    return <span className={`event-status-badge event-status-${state}`} aria-live="polite">
-        {status === "Event Ended" ? "Completed" : status}
-    </span>;
+    const state =
+        status === "Event Ended"
+            ? "completed"
+            : status === "In Progress"
+              ? "current"
+              : "upcoming";
+    return (
+        <span
+            className={`event-status-badge event-status-${state}`}
+            aria-live="polite">
+            {status === "Event Ended" ? "Completed" : status}
+        </span>
+    );
 }
 
-export function PostCard({ post, onOpenPost, onOpenSeller }) {
+export function PostCard({
+    post,
+    onOpenPost,
+    onOpenSeller,
+    viewerId,
+    allowSave = false
+}) {
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
-    const isAdminPost = Boolean(post.is_admin_post);
+    const isAdminPost = Boolean(
+        post.is_admin_post || post.announcement
+    );
     const openPost = () => onOpenPost(post.id);
 
     return (
@@ -460,6 +482,12 @@ export function PostCard({ post, onOpenPost, onOpenSeller }) {
                 }
             }}>
             <div className="explore-card-body">
+                {allowSave && (
+                    <SaveButton
+                        item={post}
+                        viewerId={viewerId}
+                    />
+                )}
                 {post.demo && (
                     <small>Demo · preview only</small>
                 )}
@@ -532,6 +560,7 @@ export function PostCard({ post, onOpenPost, onOpenSeller }) {
                     <div className="explore-listing-info">
                         <h2>{post.name}</h2>
                         <span>${post.price.toFixed(2)}</span>
+                        <SalePrice item={post} />
                         {post.availability && (
                             <p className="event-listing-label">
                                 {
@@ -1558,6 +1587,10 @@ export function SellerProfilePage({
                                         key={index}>
                                         {column.map((post) => (
                                             <PostCard
+                                                allowSave
+                                                viewerId={
+                                                    viewerId
+                                                }
                                                 key={post.id}
                                                 post={toExploreCardPost(
                                                     post
@@ -1607,6 +1640,11 @@ export function SellerProfilePage({
                                                 event
                                             ) => {
                                                 if (
+                                                    event.target !==
+                                                    event.currentTarget
+                                                )
+                                                    return;
+                                                if (
                                                     event.key ===
                                                         "Enter" ||
                                                     event.key ===
@@ -1627,6 +1665,15 @@ export function SellerProfilePage({
                                                     alt=""
                                                 />
                                             )}
+                                            <SalePrice
+                                                item={listing}
+                                            />
+                                            <SaveButton
+                                                item={listing}
+                                                viewerId={
+                                                    viewerId
+                                                }
+                                            />
                                             <h4>
                                                 {listing.name}
                                             </h4>

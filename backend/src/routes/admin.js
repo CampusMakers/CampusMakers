@@ -1,55 +1,89 @@
 import adminMembers from "./adminMembers.js";
 import { Router } from "express";
 import { z } from "zod";
-import { many, one } from "../db/pool.js";
+import { many, one, transaction } from "../db/pool.js";
 import { requireAdmin } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
 import { id } from "../lib/schemas.js";
-import { notFound } from "../lib/httpError.js";
+import { reviewContent } from "../lib/moderation.js";
 const router = Router();
 router.use(requireAdmin);
 router.use("/members", adminMembers);
 router.get("/queue", async (req, res) => {
     const posts =
         await many(`select p.id, p.caption, p.media_url as "mediaUrl", p.type,
-        p.moderation_status as status, p.pinned, p.announcement, u.username
+        p.moderation_status as status, p.pinned, p.announcement, u.username,
+        (select count(*)::int from moderation_votes v where v.kind='posts' and v.content_id=p.id and v.review_round=p.review_round) as "approvalCount"
         from posts p join users u on u.id=p.author_id
-        where p.moderation_status='pending' or p.announcement
-        order by p.created_at desc limit 100`);
+        where p.moderation_status='pending' or p.moderation_status='approved'
+        order by (p.moderation_status='pending') desc, p.created_at desc limit 100`);
     const listings =
         await many(`select l.id, l.title, l.description, l.price,
         l.moderation_status as status, u.username,
+        (select count(*)::int from moderation_votes v where v.kind='listings' and v.content_id=l.id and v.review_round=l.review_round) as "approvalCount",
         (select url from listing_images where listing_id=l.id order by position limit 1) as image
         from listings l join stores s on s.id=l.store_id join users u on u.id=s.owner_id
         where l.moderation_status='pending' order by l.created_at limit 100`);
-    res.json({ data: { posts, listings } });
+    const events =
+        await many(`select e.id, e.title, e.description, e.moderation_status as status, u.username,
+      (select count(*)::int from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round) as "approvalCount"
+      from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by) order by e.created_at`);
+    const counts = await one(
+        `select (select count(*) from posts where moderation_status='pending') + (select count(*) from listings where moderation_status='pending') + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
+    );
+    res.json({
+        data: {
+            posts,
+            listings,
+            events,
+            pendingCount: Number(counts.total)
+        }
+    });
 });
 router.patch(
     "/:kind/:id",
     validate({
         params: z.object({
-            kind: z.enum(["posts", "listings"]),
+            kind: z.enum(["posts", "listings", "events"]),
             id
         }),
-        body: z.object({
-            status: z.enum(["approved", "rejected"]),
-            pinned: z.boolean().optional()
-        })
+        body: z
+            .object({
+                status: z.enum(["approved", "rejected"]),
+                pinned: z.boolean().optional(),
+                reason: z
+                    .enum([
+                        "Privacy",
+                        "Safety concerns",
+                        "Prohibited content",
+                        "Misleading information",
+                        "Other"
+                    ])
+                    .optional(),
+                description: z
+                    .string()
+                    .trim()
+                    .min(1)
+                    .max(2000)
+                    .optional()
+            })
+            .refine(
+                (body) =>
+                    body.status !== "rejected" ||
+                    (body.reason && body.description),
+                "Choose a rejection reason and provide an explanation"
+            )
     }),
     async (req, res) => {
         const { kind, id } = req.data.params;
-        const { status, pinned } = req.data.body;
-        const row =
-            kind === "posts"
-                ? await one(
-                      `update posts set moderation_status=$2, pinned=case when $2='approved' then coalesce($3, pinned) else false end where id=$1 returning id`,
-                      [id, status, pinned ?? null]
-                  )
-                : await one(
-                      "update listings set moderation_status=$2 where id=$1 returning id",
-                      [id, status]
-                  );
-        if (!row) throw notFound("Content not found");
+        const row = await transaction((client) =>
+            reviewContent(client, {
+                kind,
+                id,
+                adminId: req.user.id,
+                ...req.data.body
+            })
+        );
         res.json({ data: row });
     }
 );

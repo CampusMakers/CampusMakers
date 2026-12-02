@@ -37,8 +37,8 @@ const listingTypes = [
 
 const sorts = {
     recent: "l.created_at desc, l.id desc",
-    price_asc: "l.price asc, l.id desc",
-    price_desc: "l.price desc, l.id desc"
+    price_asc: "coalesce(l.sale_price,l.price) asc, l.id desc",
+    price_desc: "coalesce(l.sale_price,l.price) desc, l.id desc"
 };
 
 export const getListing = async (listingId, viewerId) => {
@@ -129,11 +129,11 @@ router.get(
             );
         if (query.minPrice !== undefined)
             conditions.push(
-                `l.price >= ${params.add(query.minPrice)}`
+                `coalesce(l.sale_price,l.price) >= ${params.add(query.minPrice)}`
             );
         if (query.maxPrice !== undefined)
             conditions.push(
-                `l.price <= ${params.add(query.maxPrice)}`
+                `coalesce(l.sale_price,l.price) <= ${params.add(query.maxPrice)}`
             );
 
         const rows = await many(
@@ -191,11 +191,19 @@ router.post(
                 .max(100000)
                 .default(1),
             price: money,
+            salePrice: money.nullable().optional(),
             imageUrls: z.array(z.url()).max(10).default([])
         })
     }),
     async (req, res) => {
         const body = req.data.body;
+        if (
+            body.salePrice != null &&
+            body.salePrice >= body.price
+        )
+            throw badRequest(
+                "Sale price must be lower than the regular price"
+            );
         if (req.store.inactiveSince)
             throw badRequest(
                 "Reactivate your store before adding listings"
@@ -204,8 +212,8 @@ router.post(
 
         const listingId = await transaction(async (client) => {
             const created = await client.query(
-                `insert into listings (store_id, category_id, type, title, description, quantity, price)
-                 values ($1, $2, $3, $4, $5, $6, $7)
+                `insert into listings (store_id, category_id, type, title, description, quantity, price, sale_price)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8)
                  returning id`,
                 [
                     req.store.id,
@@ -214,7 +222,8 @@ router.post(
                     body.title,
                     body.description ?? null,
                     body.quantity,
-                    body.price
+                    body.price,
+                    body.salePrice ?? null
                 ]
             );
             const newId = created.rows[0].id;
@@ -265,6 +274,7 @@ router.patch(
                     .max(100000)
                     .optional(),
                 price: money.optional(),
+                salePrice: money.nullable().optional(),
                 active: z.boolean().optional()
             })
             .refine(
@@ -277,23 +287,43 @@ router.patch(
         const body = req.data.body;
         await assertOwnership(listingId, req.store.id);
         await assertCategory(body.categoryId);
+        const current = await one(
+            "select price, sale_price, rejection_count from listings where id=$1",
+            [listingId]
+        );
+        if (current.rejection_count >= 2)
+            throw badRequest(
+                "This listing has been rejected twice and cannot be resubmitted"
+            );
+        const sale =
+            body.salePrice === undefined
+                ? current.sale_price
+                : body.salePrice;
+        if (
+            sale !== null &&
+            Number(sale) >= Number(body.price ?? current.price)
+        )
+            throw badRequest(
+                "Sale price must be lower than the regular price"
+            );
 
-        await one(
+        const updated = await one(
             `update listings set
-                 moderation_status = 'pending',
+                 moderation_status = 'pending', review_round=review_round+1,
                  title = coalesce($2, title),
                  description = case when $3::boolean then $4 else description end,
                  category_id = case when $5::boolean then $6::bigint else category_id end,
                  type = coalesce($7::listing_type, type),
                  quantity = coalesce($8, quantity),
                  price = coalesce($9, price),
+                 sale_price = case when $11 then $12::numeric else sale_price end,
                  inactive_since = case
                      when $10::boolean is null then inactive_since
                      when $10 then null
                      else coalesce(inactive_since, now())
                  end,
                  updated_at = now()
-             where id = $1`,
+             where id = $1 and rejection_count < 2 returning id`,
             [
                 listingId,
                 body.title ?? null,
@@ -304,9 +334,15 @@ router.patch(
                 body.type ?? null,
                 body.quantity ?? null,
                 body.price ?? null,
-                body.active ?? null
+                body.active ?? null,
+                "salePrice" in body,
+                body.salePrice ?? null
             ]
         );
+        if (!updated)
+            throw badRequest(
+                "This listing cannot be resubmitted"
+            );
         res.json({
             data: await getListing(listingId, req.user.id)
         });
@@ -335,6 +371,23 @@ router.delete(
             ]);
         }
         res.status(204).end();
+    }
+);
+
+router.post(
+    "/:id/resubmit",
+    requireSeller,
+    validate({ params: idParam }),
+    async (req, res) => {
+        const row = await one(
+            `update listings set moderation_status='pending', review_round=review_round+1 where id=$1 and store_id=$2 and moderation_status='rejected' and rejection_count < 2 returning id`,
+            [req.data.params.id, req.store.id]
+        );
+        if (!row)
+            throw badRequest(
+                "Only your rejected content with fewer than two rejections can be resubmitted"
+            );
+        res.json({ data: row });
     }
 );
 

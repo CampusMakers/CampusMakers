@@ -1,3 +1,6 @@
+import SalePrice from "../components/SalePrice";
+import SavedCollection from "./SavedCollection";
+import ReviewStatus from "../components/ReviewStatus";
 import AdminPanel from "./AdminPanel";
 import { requestLogin } from "../services/loginFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +12,6 @@ import {
 import ListingGallery from "./ListingGallery";
 
 import OrderHistory from "./OrderHistory";
-import BuyerSaved from "./BuyerSaved";
 import BecomeSeller from "./BecomeSeller";
 import Settings from "./Settings";
 import EditProfile from "./EditProfile";
@@ -17,8 +19,6 @@ import Messages from "./Messages";
 import Conversation from "./Conversation";
 import SellerListingForm from "./SellerListingForm";
 import { PostCard } from "./Explore Page/Explore";
-
-import { sellerSavedItems } from "./mockProfileData";
 
 import "./Profile.css";
 import "./SellerWorkspace.css";
@@ -288,7 +288,8 @@ function Profile({
             categoryId: listingData.categoryId,
             type: "product",
             quantity: listingData.quantity,
-            price: listingData.price
+            price: listingData.price,
+            salePrice: listingData.salePrice
         };
 
         if (editingListing) {
@@ -491,17 +492,12 @@ function Profile({
 
     const hasSellerAccess = sellerVerified;
     const canPreviewSeller = sellerVerified && !isGuest;
-    const [savedIds, setSavedIds] = useState(() =>
-        sellerVerified
-            ? []
-            : sellerSavedItems.map((item) => item.id)
-    );
-
     const tabs =
         mode === "seller"
             ? [
                   "Posts",
                   "Listings",
+                  "Orders",
                   "Appointments",
                   "Events",
                   "Saved"
@@ -544,20 +540,6 @@ function Profile({
             "Your store has been registered. Seller Mode will remain locked until your university email is verified."
         );
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-    };
-
-    const showDemoNotice = (action) => {
-        setNotice(
-            `${action} will be available when the backend is connected.`
-        );
-    };
-
-    const toggleSaved = (id) => {
-        setSavedIds((current) =>
-            current.includes(id)
-                ? current.filter((savedId) => savedId !== id)
-                : [...current, id]
-        );
     };
 
     // Display an individual conversation.
@@ -1074,6 +1056,25 @@ function Profile({
                                                     }}
                                                 />
 
+                                                <ReviewStatus
+                                                    item={post}
+                                                    kind="posts"
+                                                    onResubmitted={() =>
+                                                        onPostUpdated?.(
+                                                            {
+                                                                ...post,
+                                                                id: String(
+                                                                    post.id
+                                                                ).replace(
+                                                                    /^post-/,
+                                                                    ""
+                                                                ),
+                                                                moderationStatus:
+                                                                    "pending"
+                                                            }
+                                                        )
+                                                    }
+                                                />
                                                 <details className="profile-post-menu">
                                                     <summary aria-label="Post options">
                                                         ⋯
@@ -1184,6 +1185,38 @@ function Profile({
                                                     }
                                                 </span>
 
+                                                <SalePrice
+                                                    item={
+                                                        listing
+                                                    }
+                                                />
+                                                <ReviewStatus
+                                                    item={
+                                                        listing
+                                                    }
+                                                    kind="listings"
+                                                    onResubmitted={() =>
+                                                        setMyListings(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current.map(
+                                                                    (
+                                                                        p
+                                                                    ) =>
+                                                                        p.id ===
+                                                                        listing.id
+                                                                            ? {
+                                                                                  ...p,
+                                                                                  moderationStatus:
+                                                                                      "pending",
+                                                                                  status: "Pending approval"
+                                                                              }
+                                                                            : p
+                                                                )
+                                                        )
+                                                    }
+                                                />
                                                 {/* Seller management actions: no Save icon on owned listings. */}
                                                 <div className="profile-listing-management">
                                                     <button
@@ -1222,6 +1255,10 @@ function Profile({
                             </section>
                         )}
 
+                    {mode === "seller" &&
+                        activeTab === "Orders" && (
+                            <OrderHistory role="seller" />
+                        )}
                     {/* SELLER: APPOINTMENTS */}
                     {mode === "seller" &&
                         hasSellerAccess &&
@@ -1296,11 +1333,7 @@ function Profile({
                     {mode === "seller" &&
                         hasSellerAccess &&
                         activeTab === "Saved" && (
-                            <section className="profile-empty-tab">
-                                <h3>
-                                    No saved items to display
-                                </h3>
-                            </section>
+                            <SavedCollection />
                         )}
                     {/* BUYER: PICKUPS */}
                     {mode === "buyer" &&
@@ -1394,12 +1427,7 @@ function Profile({
                     {/* BUYER: SAVED */}
                     {mode === "buyer" &&
                         activeTab === "Saved" && (
-                            <BuyerSaved
-                                savedItems={sellerSavedItems}
-                                savedIds={savedIds}
-                                onToggleSaved={toggleSaved}
-                                onDemoAction={showDemoNotice}
-                            />
+                            <SavedCollection />
                         )}
                 </>
             )}

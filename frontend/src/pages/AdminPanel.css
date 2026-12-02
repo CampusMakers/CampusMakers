@@ -65,3 +65,37 @@
         grid-template-columns: 1fr;
     }
 }
+
+.admin-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+.admin-notification {
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: #a83232;
+    color: white;
+    font-weight: 700;
+}
+.admin-actions button[aria-pressed="true"] {
+    background: #394e40;
+    color: white;
+}
+.review-status {
+    padding: 1rem;
+    background: #fff3e6;
+    border-radius: 0.75rem;
+    margin: 0.75rem 0;
+}
+.save-control {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.4rem;
+}
