@@ -93,9 +93,3 @@
     border-radius: 0.75rem;
     margin: 0.75rem 0;
 }
-.save-control {
-    display: inline-flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.4rem;
-}

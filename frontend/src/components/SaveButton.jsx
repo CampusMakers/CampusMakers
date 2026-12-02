@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import { requestLogin } from "../services/loginFlow";
+import BookmarkIcon from "./BookmarkIcon";
+import "./SaveButton.css";
+
 export default function SaveButton({ item, viewerId }) {
     const [saved, setSaved] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -29,6 +32,18 @@ export default function SaveButton({ item, viewerId }) {
             <button
                 type="button"
                 disabled={busy || !/^\d+$/.test(id)}
+                className="bookmark-button"
+                aria-label={
+                    saved
+                        ? "Remove from saved"
+                        : "Save to collection"
+                }
+                title={
+                    saved
+                        ? "Remove from saved"
+                        : "Save to collection"
+                }
+                aria-busy={busy}
                 aria-pressed={saved}
                 onClick={async () => {
                     if (!viewerId)
@@ -48,13 +63,13 @@ export default function SaveButton({ item, viewerId }) {
                         setBusy(false);
                     }
                 }}>
-                {busy
-                    ? "Saving…"
-                    : saved
-                      ? "Saved ♥"
-                      : "Save ♡"}
+                <BookmarkIcon filled={saved} />
             </button>
-            {error && <small role="alert">{error}</small>}
+            {error && (
+                <small role="alert">
+                    {error}
+                </small>
+            )}
         </span>
     );
 }

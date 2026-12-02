@@ -139,7 +139,7 @@ test("buyer opens a published listing from Home and sees its product details", a
     );
     assert.ok(
         within(detail).getByRole("button", {
-            name: /Back to Home/
+            name: /^← Back$/
         })
     );
 });
@@ -189,7 +189,7 @@ test("buyer opens the same published listing from Explore and sees its product d
     );
     assert.ok(
         within(detail).getByRole("button", {
-            name: /Back to Explore/
+            name: /^← Back$/
         })
     );
 });

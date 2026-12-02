@@ -1,0 +1,67 @@
+.explore-card-body,
+.public-profile-listing-link {
+    position: relative;
+}
+.save-control,
+.profile-listing-card > .save-control {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: flex;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+}
+.bookmark-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid #dfcbb0;
+    border-radius: 50%;
+    background: #fff8eb;
+    color: #69533d;
+    box-shadow: 0 2px 6px #3d2c1e14;
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        color 150ms ease;
+}
+.bookmark-button[aria-pressed="true"] {
+    color: #a36500;
+}
+.bookmark-button:hover {
+    background: #f1e2c8;
+    color: #704b18;
+}
+.bookmark-button:focus-visible {
+    outline: 3px solid #a36500;
+    outline-offset: 3px;
+}
+.bookmark-button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+.save-control small {
+    position: absolute;
+    top: 42px;
+    right: 0;
+    width: 180px;
+    padding: 8px;
+    border-radius: 8px;
+    background: #fff8eb;
+    color: #9a3324;
+    font-size: 12px;
+}
+.explore-card-body:has(> .save-control)
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 56px;
+}

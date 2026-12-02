@@ -1,3 +1,4 @@
+import { useNavigationView } from "../../services/useNavigationView";
 import SalePrice from "../../components/SalePrice";
 import SaveButton from "../../components/SaveButton";
 import { api } from "../../services/api";
@@ -325,7 +326,7 @@ export function TagPage({
                 type="button"
                 className="explore-back"
                 onClick={onBack}>
-                ← Back to Explore
+                ← Back
             </button>
             <header className="tag-page-header">
                 <div>
@@ -1373,7 +1374,7 @@ export function SellerProfilePage({
     initialTab = "Posts"
 }) {
     const [profile, setProfile] = useState(null);
-    const [activeTab, setActiveTab] = useState(initialTab);
+    const [activeTab, setActiveTab] = useNavigationView(`seller-tab-${seller}`, initialTab, true);
     const [messageNotice, setMessageNotice] = useState("");
     const username = seller.replace(/^@/, "");
     const follow = useFollows(profile?.id, viewerId);
