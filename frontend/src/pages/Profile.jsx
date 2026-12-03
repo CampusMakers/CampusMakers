@@ -13,6 +13,7 @@ import BuyerSaved from "./BuyerSaved";
 import BecomeSeller from "./BecomeSeller";
 import Settings from "./Settings";
 import EditProfile from "./EditProfile";
+import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
 import Messages from "./Messages";
 import Conversation from "./Conversation";
 import SellerListingForm from "./SellerListingForm";
@@ -24,7 +25,6 @@ import "./Profile.css";
 import "./SellerWorkspace.css";
 import "./ProfileSections.css";
 import { previewStore } from "../services/previewStore";
-import { uploadPhoto } from "../services/previewPhotos";
 import {
     updateMyProfile,
     uploadProfilePhoto
@@ -366,6 +366,7 @@ function Profile({
 
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [photoError, setPhotoError] = useState("");
+    const [cropFile, setCropFile] = useState(null);
     const photoInputRef = useRef(null);
 
     const saveProfile = async (updatedProfile) => {
@@ -402,20 +403,64 @@ function Profile({
         return true;
     };
 
-    const changePhoto = async (event) => {
+    // Open the cropper instead of uploading the original picture.
+    const changePhoto = (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
+
         if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setPhotoError(
+                "Please select a JPG, PNG, or WebP image."
+            );
+            return;
+        }
+
+        setPhotoError("");
+        setShowAvatarPreview(false);
+        setCropFile(file);
+    };
+
+    // Save the adjusted photo using the existing profile API.
+    const applyCroppedPhoto = async (croppedImage) => {
+        if (uploadingPhoto) return;
+
         setUploadingPhoto(true);
         setPhotoError("");
+
         try {
-            const image = await uploadPhoto(file);
-            await saveProfile({ ...profile, image });
+            await saveProfile({
+                ...profile,
+                image: croppedImage
+            });
+
+            setCropFile(null);
         } catch (error) {
-            setPhotoError(error.message);
+            setPhotoError(
+                error.message ||
+                    "Unable to update profile picture."
+            );
+
+            setCropFile(null);
+            setShowAvatarPreview(true);
         } finally {
             setUploadingPhoto(false);
         }
+    };
+
+    // Cancel editing without changing the saved picture.
+    const cancelPhotoCrop = () => {
+        if (uploadingPhoto) return;
+
+        setCropFile(null);
+        setShowAvatarPreview(true);
     };
 
     // Settings page
@@ -1471,6 +1516,14 @@ function Profile({
                         )}
                     </div>
                 </div>
+            )}
+            {cropFile && (
+                <ProfilePhotoCropper
+                    file={cropFile}
+                    onApply={applyCroppedPhoto}
+                    onCancel={cancelPhotoCrop}
+                    saving={uploadingPhoto}
+                />
             )}
         </div>
     );
