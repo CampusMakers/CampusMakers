@@ -1,60 +1,6 @@
 import { useRef, useState } from "react";
 import "./EditProfile.css";
-
-// Resize pictures before uploading so profile images are small and consistent.
-function resizePhoto(file) {
-    return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const image = new Image();
-
-        image.onload = () => {
-            try {
-                const canvas = document.createElement("canvas");
-                const scale = Math.min(
-                    1,
-                    480 / Math.max(image.width, image.height)
-                );
-
-                canvas.width = Math.max(
-                    1,
-                    Math.round(image.width * scale)
-                );
-                canvas.height = Math.max(
-                    1,
-                    Math.round(image.height * scale)
-                );
-
-                const context = canvas.getContext("2d");
-                if (!context) {
-                    throw new Error(
-                        "Image processing unavailable."
-                    );
-                }
-
-                context.drawImage(
-                    image,
-                    0,
-                    0,
-                    canvas.width,
-                    canvas.height
-                );
-
-                resolve(canvas.toDataURL("image/jpeg", 0.8));
-            } catch (error) {
-                reject(error);
-            } finally {
-                URL.revokeObjectURL(url);
-            }
-        };
-
-        image.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error("Could not read that picture."));
-        };
-
-        image.src = url;
-    });
-}
+import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
 
 export default function EditProfile({
     profile,
@@ -65,6 +11,9 @@ export default function EditProfile({
     const [error, setError] = useState("");
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [cropFile, setCropFile] = useState(null);
+    const [photoAdjusted, setPhotoAdjusted] = useState(false);
+
     const photoInputRef = useRef(null);
     const updateField = (field, value) => {
         setForm((current) => ({
@@ -74,24 +23,34 @@ export default function EditProfile({
         setError("");
     };
 
-    const handlePhotoChange = async (event) => {
+    const handlePhotoChange = (event) => {
         const file = event.target.files?.[0];
+        event.target.value = "";
+
         if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            setError("Please select an image.");
+            return;
+        }
 
         setError("");
         setUploading(true);
+        setCropFile(file);
+    };
 
-        try {
-            const image = await resizePhoto(file);
-            updateField("image", image);
-        } catch {
-            setError(
-                "Could not process your picture. Try another image."
-            );
-        } finally {
-            setUploading(false);
-            event.target.value = "";
-        }
+    // Apply the adjusted photo to the profile preview.
+    const handleCropApply = (croppedImage) => {
+        updateField("image", croppedImage);
+        setCropFile(null);
+        setUploading(false);
+        setPhotoAdjusted(true);
+    };
+
+    // Close the editor without changing the photo.
+    const handleCropCancel = () => {
+        setCropFile(null);
+        setUploading(false);
     };
 
     const handleSubmit = async (event) => {
@@ -126,9 +85,18 @@ export default function EditProfile({
 
         setSaving(true);
         try {
-            await onSave({ name, username, bio, image: form.image });
+            await onSave({
+                name,
+                username,
+                bio,
+                image: form.image
+            });
+            setPhotoAdjusted(false);
         } catch (failure) {
-            setError(failure.message || "Unable to save profile. Please try again.");
+            setError(
+                failure.message ||
+                    "Unable to save profile. Please try again."
+            );
         } finally {
             setSaving(false);
         }
@@ -214,6 +182,14 @@ export default function EditProfile({
                         </button>
                     )}
                 </div>
+                {photoAdjusted && (
+                    <p
+                        className="edit-profile-photo-save-hint"
+                        role="status">
+                        Photo adjusted! Click Save Changes below
+                        to save it to your profile.
+                    </p>
+                )}
                 {/* DISPLAY NAME */}
                 <div className="edit-profile-field">
                     <label htmlFor="edit-display-name">
@@ -315,10 +291,18 @@ export default function EditProfile({
                 </div>
 
                 <p className="edit-profile-demo-note">
-                    Your profile changes are saved to your account.
-                    Photos require the team's Cloudflare R2 storage.
+                    Your profile changes are saved to your
+                    account. Photos require the team's
+                    Cloudflare R2 storage.
                 </p>
             </form>
+            {cropFile && (
+                <ProfilePhotoCropper
+                    file={cropFile}
+                    onApply={handleCropApply}
+                    onCancel={handleCropCancel}
+                />
+            )}
         </section>
     );
 }
