@@ -4,10 +4,14 @@ import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
 
 export default function EditProfile({
     profile,
+    sellerStore = null,
     onBack,
     onSave
 }) {
-    const [form, setForm] = useState({ ...profile });
+    const [form, setForm] = useState({
+        ...profile,
+        shopName: sellerStore?.name || ""
+    });
     const [error, setError] = useState("");
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -64,6 +68,11 @@ export default function EditProfile({
             .toLowerCase();
         const bio = form.bio.trim();
 
+        // Only include a shop name when editing a seller profile.
+        const shopName = sellerStore
+            ? form.shopName.trim()
+            : null;
+
         if (!name || name.length > 80) {
             setError(
                 "Display name must be between 1 and 80 characters."
@@ -83,13 +92,24 @@ export default function EditProfile({
             return;
         }
 
+        if (
+            sellerStore &&
+            (shopName.length < 2 || shopName.length > 80)
+        ) {
+            setError(
+                "Shop name must be between 2 and 80 characters."
+            );
+            return;
+        }
+
         setSaving(true);
         try {
             await onSave({
                 name,
                 username,
                 bio,
-                image: form.image
+                image: form.image,
+                ...(sellerStore ? { shopName } : {})
             });
             setPhotoAdjusted(false);
         } catch (failure) {
@@ -210,6 +230,36 @@ export default function EditProfile({
                         required
                     />
                 </div>
+
+                {/* SHOP NAME - SELLER MODE ONLY */}
+                {sellerStore && (
+                    <div className="edit-profile-field">
+                        <label htmlFor="edit-shop-name">
+                            Shop Name
+                        </label>
+
+                        <input
+                            id="edit-shop-name"
+                            type="text"
+                            value={form.shopName}
+                            minLength={2}
+                            maxLength={80}
+                            onChange={(event) =>
+                                updateField(
+                                    "shopName",
+                                    event.target.value
+                                )
+                            }
+                            placeholder="Enter your shop name"
+                            required
+                        />
+
+                        <small>
+                            Your shop name appears on your
+                            seller profile and must be unique.
+                        </small>
+                    </div>
+                )}
 
                 <div className="edit-profile-field">
                     <label htmlFor="edit-username">

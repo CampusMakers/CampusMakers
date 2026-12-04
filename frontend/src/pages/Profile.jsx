@@ -29,6 +29,7 @@ import {
     updateMyProfile,
     uploadProfilePhoto
 } from "../services/profileApi";
+import { updateSellerStore } from "../services/sellerApi";
 import { AUTH_CHANGE_EVENT } from "../services/authApi";
 import { useFollows } from "../services/useFollows";
 import {
@@ -359,6 +360,15 @@ function Profile({
 
     const [profile, setProfile] = useState(initialProfile);
 
+    // Show a newly saved shop name immediately.
+    const [shopNameOverride, setShopNameOverride] =
+        useState(null);
+
+    // Clear the previous account's shop name when accounts change.
+    useEffect(() => {
+        setShopNameOverride(null);
+    }, [user?.id]);
+
     // Reflect account changes reloaded from the server after a refresh or save.
     useEffect(() => {
         setProfile(initialProfile);
@@ -374,13 +384,38 @@ function Profile({
             throw new Error("Sign in to edit your account.");
         }
 
+        // Update the store only when its name has changed.
+        const shopName = updatedProfile.shopName?.trim();
+        const currentShopName =
+            shopNameOverride ?? user?.store?.name ?? "";
+
+        if (
+            typeof shopName === "string" &&
+            shopName !== currentShopName.trim()
+        ) {
+            if (!user?.store?.id) {
+                throw new Error(
+                    "Your seller store could not be found."
+                );
+            }
+
+            const updatedStore = await updateSellerStore(
+                user.store.id,
+                shopName
+            );
+
+            // Reflect the saved name without waiting for a refresh.
+            setShopNameOverride(updatedStore.name);
+        }
+
         let image = updatedProfile.image || null;
+
         if (
             image instanceof Blob ||
             (typeof image === "string" &&
                 image.startsWith("data:"))
         ) {
-            // Upload the photo first, then save its public URL in the user record.
+            // Upload the photo before saving its URL.
             image = await uploadProfilePhoto(image);
         }
 
@@ -397,9 +432,11 @@ function Profile({
             bio: saved.bio || "",
             image: saved.image || ""
         });
+
         setShowEditProfile(false);
         setNotice("Profile saved to your account.");
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+
         return true;
     };
 
@@ -666,6 +703,16 @@ function Profile({
             <div className="profile-page profile-saved-theme">
                 <EditProfile
                     profile={profile}
+                    sellerStore={
+                        mode === "seller" && user?.store
+                            ? {
+                                  ...user.store,
+                                  name:
+                                      shopNameOverride ??
+                                      user.store.name
+                              }
+                            : null
+                    }
                     onBack={() => setShowEditProfile(false)}
                     onSave={saveProfile}
                 />
@@ -891,7 +938,13 @@ function Profile({
 
             {/* NAME, USERNAME AND BIO */}
             <div className="profile-bio">
-                <h3>{profile.name}</h3>
+                <h3>
+                    {mode === "seller"
+                        ? (shopNameOverride ??
+                          user?.store?.name ??
+                          profile.name)
+                        : profile.name}
+                </h3>
 
                 <p className="profile-username">
                     @{profile.username}

@@ -103,6 +103,10 @@ create table if not exists stores (
     updated_at timestamptz not null default now()
 );
 
+-- Shop names must be unique, regardless of capitalization or surrounding spaces.
+create unique index if not exists stores_name_unique
+    on stores (lower(btrim(name)));
+
 
 -- Tracks pending university email verification requests.
 create table if not exists store_email_verifications (
