@@ -267,7 +267,6 @@ function Profile({
             unsupported.push("condition");
         }
         if (listingData.color) unsupported.push("color");
-        if (listingData.tags?.length) unsupported.push("tags");
         if (listingData.pickupLocation) {
             unsupported.push("pickup location");
         }
@@ -289,7 +288,8 @@ function Profile({
             categoryId: listingData.categoryId,
             type: "product",
             quantity: listingData.quantity,
-            price: listingData.price
+            price: listingData.price,
+            tags: listingData.tags
         };
 
         if (editingListing) {

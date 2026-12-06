@@ -235,6 +235,33 @@ create table if not exists post_tags (
     primary key (post_id, tag_id)
 );
 
+-- Connect product listings to existing Campus Makers tags.
+create table if not exists listing_tags (
+    listing_id bigint not null references listings(id) on delete cascade,
+    tag_id bigint not null references tags(id) on delete cascade,
+    primary key (listing_id, tag_id)
+);
+
+-- Improve queries for listings associated with a tag.
+create index if not exists listing_tags_tag_id_idx
+    on listing_tags (tag_id);
+
+alter table listing_tags enable row level security;
+
+-- Store tags followed by individual Campus Makers users.
+create table if not exists user_tag_follows (
+    user_id text not null references users(id) on delete cascade,
+    tag_id bigint not null references tags(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, tag_id)
+);
+
+-- Support looking up followers of a particular tag.
+create index if not exists user_tag_follows_tag_id_idx
+    on user_tag_follows (tag_id);
+
+alter table user_tag_follows enable row level security;
+
 create table if not exists post_likes (
     user_id text not null references users (id) on delete cascade,
     post_id bigint not null references posts (id) on delete cascade,

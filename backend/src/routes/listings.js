@@ -191,7 +191,11 @@ router.post(
                 .max(100000)
                 .default(1),
             price: money,
-            imageUrls: z.array(z.url()).max(10).default([])
+            imageUrls: z.array(z.url()).max(10).default([]),
+            tags: z
+                .array(z.string().trim().min(1).max(40))
+                .max(5)
+                .default([])
         })
     }),
     async (req, res) => {
@@ -218,6 +222,25 @@ router.post(
                 ]
             );
             const newId = created.rows[0].id;
+            // Save listing tags using the shared tags table.
+            const tags = [...new Set(body.tags)];
+
+            if (tags.length) {
+                await client.query(
+                    `insert into tags (name)
+         select unnest($1::text[])
+         on conflict (name) do nothing`,
+                    [tags]
+                );
+
+                await client.query(
+                    `insert into listing_tags (listing_id, tag_id)
+         select $1, id
+         from tags
+         where name = any($2::text[])`,
+                    [newId, tags]
+                );
+            }
             if (body.imageUrls.length) {
                 await client.query(
                     `insert into listing_images (listing_id, url, position)
@@ -265,7 +288,11 @@ router.patch(
                     .max(100000)
                     .optional(),
                 price: money.optional(),
-                active: z.boolean().optional()
+                active: z.boolean().optional(),
+                tags: z
+                    .array(z.string().trim().min(1).max(40))
+                    .max(5)
+                    .optional()
             })
             .refine(
                 (body) => Object.keys(body).length > 0,
@@ -278,35 +305,65 @@ router.patch(
         await assertOwnership(listingId, req.store.id);
         await assertCategory(body.categoryId);
 
-        await one(
-            `update listings set
-                 moderation_status = 'pending',
-                 title = coalesce($2, title),
-                 description = case when $3::boolean then $4 else description end,
-                 category_id = case when $5::boolean then $6::bigint else category_id end,
-                 type = coalesce($7::listing_type, type),
-                 quantity = coalesce($8, quantity),
-                 price = coalesce($9, price),
-                 inactive_since = case
-                     when $10::boolean is null then inactive_since
-                     when $10 then null
-                     else coalesce(inactive_since, now())
-                 end,
-                 updated_at = now()
-             where id = $1`,
-            [
-                listingId,
-                body.title ?? null,
-                "description" in body,
-                body.description ?? null,
-                "categoryId" in body,
-                body.categoryId ?? null,
-                body.type ?? null,
-                body.quantity ?? null,
-                body.price ?? null,
-                body.active ?? null
-            ]
-        );
+        // Update the listing and its tags in one transaction.
+        await transaction(async (client) => {
+            await client.query(
+                `update listings set
+             moderation_status = 'pending',
+             title = coalesce($2, title),
+             description = case when $3::boolean then $4 else description end,
+             category_id = case when $5::boolean then $6::bigint else category_id end,
+             type = coalesce($7::listing_type, type),
+             quantity = coalesce($8, quantity),
+             price = coalesce($9, price),
+             inactive_since = case
+                 when $10::boolean is null then inactive_since
+                 when $10 then null
+                 else coalesce(inactive_since, now())
+             end,
+             updated_at = now()
+         where id = $1`,
+                [
+                    listingId,
+                    body.title ?? null,
+                    "description" in body,
+                    body.description ?? null,
+                    "categoryId" in body,
+                    body.categoryId ?? null,
+                    body.type ?? null,
+                    body.quantity ?? null,
+                    body.price ?? null,
+                    body.active ?? null
+                ]
+            );
+
+            // Replace tags only when the request includes them.
+            if ("tags" in body) {
+                const tags = [...new Set(body.tags)];
+
+                await client.query(
+                    `delete from listing_tags where listing_id = $1`,
+                    [listingId]
+                );
+
+                if (tags.length) {
+                    await client.query(
+                        `insert into tags (name)
+                 select unnest($1::text[])
+                 on conflict (name) do nothing`,
+                        [tags]
+                    );
+
+                    await client.query(
+                        `insert into listing_tags (listing_id, tag_id)
+                 select $1, id
+                 from tags
+                 where name = any($2::text[])`,
+                        [listingId, tags]
+                    );
+                }
+            }
+        });
         res.json({
             data: await getListing(listingId, req.user.id)
         });

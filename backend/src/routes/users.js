@@ -4,7 +4,8 @@ import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../auth.js";
 import { many, one, transaction } from "../db/pool.js";
 import { badRequest, notFound } from "../lib/httpError.js";
-import { id, username } from "../lib/schemas.js";
+import { id, username, pagination } from "../lib/schemas.js";
+import { paginated } from "../lib/sql.js";
 import { requireAuth } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
 
@@ -114,6 +115,211 @@ router.get("/me", requireAuth, async (req, res) => {
     });
 });
 
+// Get the signed-in user's post and listing comments.
+router.get(
+    "/me/comments",
+    requireAuth,
+    validate({
+        query: z.object(pagination)
+    }),
+    async (req, res) => {
+        const { limit, offset } = req.data.query;
+
+        const rows = await many(
+            `select comments.*,
+                count(*) over ()::int as "totalCount"
+             from (
+                select
+                    c.id,
+                    c.post_id as "postId",
+                    null::bigint as "listingId",
+                    c.parent_id as "parentId",
+                    c.content,
+                    c.created_at as "createdAt",
+                    'post'::text as type
+                from post_comments c
+                where c.author_id = $1
+
+                union all
+
+                select
+                    c.id,
+                    null::bigint as "postId",
+                    c.listing_id as "listingId",
+                    c.parent_id as "parentId",
+                    c.content,
+                    c.created_at as "createdAt",
+                    'listing'::text as type
+                from listing_comments c
+                where c.author_id = $1
+             ) comments
+             order by
+                comments."createdAt" desc,
+                comments.id desc,
+                comments.type
+             limit $2 offset $3`,
+            [req.user.id, limit, offset]
+        );
+
+        res.json(paginated(rows, { limit, offset }));
+    }
+);
+
+// Get comments and replies on posts owned by the signed-in user.
+router.get(
+    "/me/seller-comments",
+    requireAuth,
+    validate({
+        query: z.object(pagination)
+    }),
+    async (req, res) => {
+        const { limit, offset } = req.data.query;
+
+        const rows = await many(
+            `select
+                c.id,
+                c.post_id as "postId",
+                c.parent_id as "parentId",
+                c.author_id as "authorId",
+                c.content,
+                c.created_at as "createdAt",
+                json_build_object(
+                    'id', u.id,
+                    'username', u.username,
+                    'name', u.name,
+                    'image', u.image
+                ) as author,
+                count(*) over ()::int as "totalCount"
+             from post_comments c
+             join posts p on p.id = c.post_id
+             join users u on u.id = c.author_id
+             where p.author_id = $1
+               and p.moderation_status = 'approved'
+             order by c.created_at desc, c.id desc
+             limit $2 offset $3`,
+            [req.user.id, limit, offset]
+        );
+
+        res.json(paginated(rows, { limit, offset }));
+    }
+);
+
+// Get product ratings submitted by the signed-in user.
+router.get(
+    "/me/ratings",
+    requireAuth,
+    validate({
+        query: z.object(pagination)
+    }),
+    async (req, res) => {
+        const { limit, offset } = req.data.query;
+
+        const rows = await many(
+            `select
+                r.listing_id as "listingId",
+                l.title as "listingTitle",
+                r.rating,
+                count(*) over ()::int as "totalCount"
+             from listing_ratings r
+             join listings l on l.id = r.listing_id
+             where r.user_id = $1
+             order by r.listing_id desc
+             limit $2 offset $3`,
+            [req.user.id, limit, offset]
+        );
+
+        res.json(paginated(rows, { limit, offset }));
+    }
+);
+
+// Get tags followed by the signed-in user.
+router.get(
+    "/me/followed-tags",
+    requireAuth,
+    async (req, res) => {
+        const rows = await many(
+            `select
+                t.id,
+                t.name
+             from user_tag_follows f
+             join tags t on t.id = f.tag_id
+             where f.user_id = $1
+             order by t.name`,
+            [req.user.id]
+        );
+
+        res.json({ data: rows });
+    }
+);
+
+// Follow an existing tag using the signed-in account.
+router.post(
+    "/me/followed-tags",
+    requireAuth,
+    validate({
+        body: z.object({
+            name: z.string().trim().min(1).max(40)
+        })
+    }),
+    async (req, res) => {
+        const name = req.data.body.name
+            .replace(/^#/, "")
+            .trim();
+
+        if (!name) {
+            throw badRequest("Enter a tag to follow.");
+        }
+
+        // Find the tag already used on Campus Makers.
+        const tag = await one(
+            `select id, name
+             from tags
+             where lower(name) = lower($1)
+             limit 1`,
+            [name]
+        );
+
+        if (!tag) {
+            throw badRequest(
+                "Tag not found. Choose an existing Campus Makers tag."
+            );
+        }
+
+        // Save the follow without creating duplicates.
+        await one(
+            `insert into user_tag_follows (user_id, tag_id)
+             values ($1, $2)
+             on conflict (user_id, tag_id) do nothing
+             returning tag_id`,
+            [req.user.id, tag.id]
+        );
+
+        res.json({ data: tag });
+    }
+);
+
+// Unfollow a tag for the signed-in user.
+router.delete(
+    "/me/followed-tags/:tagId",
+    requireAuth,
+    validate({
+        params: z.object({
+            tagId: id
+        })
+    }),
+    async (req, res) => {
+        await one(
+            `delete from user_tag_follows
+             where user_id = $1
+               and tag_id = $2
+             returning tag_id`,
+            [req.user.id, req.data.params.tagId]
+        );
+
+        res.status(204).end();
+    }
+);
+
 router.patch(
     "/me",
     requireAuth,
@@ -169,49 +375,85 @@ router.patch(
 );
 
 router.delete("/me", requireAuth, async (req, res) => {
-        const userId = req.user.id;
-        const account = await one(
-            "select email from users where id = $1",
-            [userId]
-        );
-        if (!account) throw notFound("User not found");
+    const userId = req.user.id;
+    const account = await one(
+        "select email from users where id = $1",
+        [userId]
+    );
+    if (!account) throw notFound("User not found");
 
-        await transaction(async (client) => {
-            await client.query(
-                `update orders set status = 'cancelled', updated_at = now()
+    await transaction(async (client) => {
+        await client.query(
+            `update orders set status = 'cancelled', updated_at = now()
                  where status in ('pending', 'scheduled', 'ready')
                  and (buyer_id = $1
                       or store_id in (select id from stores where owner_id = $1))`,
-                [userId]
-            );
+            [userId]
+        );
 
-            await client.query("delete from sessions where user_id = $1", [userId]);
-            await client.query("delete from accounts where user_id = $1", [userId]);
-            await client.query("delete from verifications where identifier = $1", [
-                account.email
-            ]);
+        await client.query(
+            "delete from sessions where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from accounts where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from verifications where identifier = $1",
+            [account.email]
+        );
 
-            await client.query(
-                "delete from follows where follower_id = $1 or followee_id = $1",
-                [userId]
-            );
-            await client.query(
-                "delete from messages where sender_id = $1 or receiver_id = $1",
-                [userId]
-            );
-            await client.query("delete from post_likes where user_id = $1", [userId]);
-            await client.query("delete from post_comments where author_id = $1", [userId]);
-            await client.query("delete from posts where author_id = $1", [userId]);
-            await client.query("delete from saved_listings where user_id = $1", [userId]);
-            await client.query("delete from listing_ratings where user_id = $1", [userId]);
-            await client.query("delete from listing_likes where user_id = $1", [userId]);
-            await client.query("delete from listing_comments where author_id = $1", [userId]);
-            await client.query("delete from event_rsvps where user_id = $1", [userId]);
-            await client.query("delete from stores where owner_id = $1", [userId]);
-            await client.query("delete from users where id = $1", [userId]);
-        });
+        await client.query(
+            "delete from follows where follower_id = $1 or followee_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from messages where sender_id = $1 or receiver_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from post_likes where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from post_comments where author_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from posts where author_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from saved_listings where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from listing_ratings where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from listing_likes where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from listing_comments where author_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from event_rsvps where user_id = $1",
+            [userId]
+        );
+        await client.query(
+            "delete from stores where owner_id = $1",
+            [userId]
+        );
+        await client.query("delete from users where id = $1", [
+            userId
+        ]);
+    });
 
-        res.status(204).end();
+    res.status(204).end();
 });
 
 router.get(

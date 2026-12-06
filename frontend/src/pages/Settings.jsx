@@ -1,8 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState
+} from "react";
 import "./Settings.css";
-import { previewStore } from "../services/previewStore";
 import { signOut } from "../services/authApi";
 import { api } from "../services/api";
+import { getSellerReviews } from "../services/sellerApi";
+import {
+    getMyComments,
+    deleteMyComment,
+    getSellerComments,
+    replyToSellerComment,
+    deleteSellerComment,
+    getMyRatings,
+    updateMyRating,
+    getFollowedTags,
+    followTag,
+    unfollowTag as unfollowTagApi,
+    searchAvailableTags
+} from "../services/settingsApi";
 
 const sections = [
     {
@@ -57,24 +75,75 @@ const sections = [
     }
 ];
 
-// Temporary examples until seller-rating management is supported.
-const sampleSellerRatings = [
-    { id: 1, product: "Handmade Necklace", stars: 5 },
-    { id: 2, product: "Custom Bracelet", stars: 4 }
-];
-
 function Settings({ onBack, profile, email, user }) {
     const viewerId = user?.id;
 
-    const [activeSection, setActiveSection] =
-        useState("account");
+    // Start on the Settings menu instead of opening a section.
+    const [activeSection, setActiveSection] = useState(null);
     const [activityTab, setActivityTab] = useState("comments");
 
-    const [myComments, setMyComments] = useState([]);
-    const [sellerComments, setSellerComments] = useState([]);
-    const [sellerPostIds, setSellerPostIds] = useState([]);
-    const [ratings, setRatings] = useState([]);
+    // Comments saved in PostgreSQL for the signed-in account.
+    const [realComments, setRealComments] = useState([]);
+    const [realCommentsTotal, setRealCommentsTotal] =
+        useState(0);
+    const [realCommentsLoading, setRealCommentsLoading] =
+        useState(false);
+    const [realCommentsError, setRealCommentsError] =
+        useState("");
+    const [realCommentsReload, setRealCommentsReload] =
+        useState(0);
+    const [deletingCommentId, setDeletingCommentId] =
+        useState(null);
+    const realCommentsPageRequest = useRef(null);
+
+    // Real comments on posts owned by the signed-in seller.
+    const [realSellerComments, setRealSellerComments] =
+        useState([]);
+    const [
+        realSellerCommentsTotal,
+        setRealSellerCommentsTotal
+    ] = useState(0);
+    const [
+        realSellerCommentsLoading,
+        setRealSellerCommentsLoading
+    ] = useState(false);
+    const [
+        realSellerCommentsError,
+        setRealSellerCommentsError
+    ] = useState("");
+    const [
+        realSellerCommentsReload,
+        setRealSellerCommentsReload
+    ] = useState(0);
+    // Track pagination requests so they can be cancelled safely.
+    const sellerCommentsPageRequest = useRef(null);
+    // Ratings saved in PostgreSQL by the signed-in user.
+    const [realRatings, setRealRatings] = useState([]);
+    const [realRatingsTotal, setRealRatingsTotal] = useState(0);
+    const [realRatingsLoading, setRealRatingsLoading] =
+        useState(false);
+    const [realRatingsError, setRealRatingsError] =
+        useState("");
+    const [realRatingsReload, setRealRatingsReload] =
+        useState(0);
+    // Track rating pagination requests for safe cancellation.
+    const ratingsPageRequest = useRef(null);
+    // Track rating updates to prevent duplicate requests.
+    const [ratingBusyId, setRatingBusyId] = useState(null);
     const [followedTags, setFollowedTags] = useState([]);
+
+    // Real customer reviews for the signed-in seller's store.
+    const sellerStoreId = user?.store?.id;
+
+    const [sellerReviews, setSellerReviews] = useState([]);
+    const [sellerReviewsTotal, setSellerReviewsTotal] =
+        useState(0);
+    const [sellerReviewsLoading, setSellerReviewsLoading] =
+        useState(false);
+    const [sellerReviewsError, setSellerReviewsError] =
+        useState("");
+    const [sellerReviewsReload, setSellerReviewsReload] =
+        useState(0);
 
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -84,6 +153,11 @@ function Settings({ onBack, profile, email, user }) {
 
     const [replyDrafts, setReplyDrafts] = useState({});
     const [newTag, setNewTag] = useState("");
+    // Suggestions returned from the real tags table.
+    const [tagSuggestions, setTagSuggestions] = useState([]);
+    const [tagSearchLoading, setTagSearchLoading] =
+        useState(false);
+    const [tagSearchError, setTagSearchError] = useState("");
 
     const [reportType, setReportType] = useState("product");
     const [reportSubject, setReportSubject] = useState("");
@@ -97,92 +171,520 @@ function Settings({ onBack, profile, email, user }) {
     const [deleteBusy, setDeleteBusy] = useState(false);
     const [deleteError, setDeleteError] = useState("");
 
+    // Load real reviews only when the seller opens Seller Comments.
+    useEffect(() => {
+        if (
+            activeSection !== "activities" ||
+            activityTab !== "seller"
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        let active = true;
+
+        setSellerReviews([]);
+        setSellerReviewsTotal(0);
+        setSellerReviewsError("");
+        setSellerReviewsLoading(Boolean(sellerStoreId));
+
+        if (!sellerStoreId) return;
+
+        getSellerReviews(sellerStoreId, {
+            limit: 20,
+            offset: 0,
+            signal: controller.signal
+        })
+            .then((result) => {
+                if (!active) return;
+
+                setSellerReviews(result.reviews);
+                setSellerReviewsTotal(result.total ?? 0);
+            })
+            .catch((error) => {
+                if (!active || error.name === "AbortError")
+                    return;
+
+                setSellerReviewsError(error.message);
+            })
+            .finally(() => {
+                if (active) setSellerReviewsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [
+        activeSection,
+        activityTab,
+        sellerStoreId,
+        sellerReviewsReload
+    ]);
+
+    // Load the next page of reviews without replacing existing ones.
+    const loadMoreSellerReviews = async () => {
+        if (
+            !sellerStoreId ||
+            sellerReviewsLoading ||
+            sellerReviews.length >= sellerReviewsTotal
+        ) {
+            return;
+        }
+
+        setSellerReviewsLoading(true);
+        setSellerReviewsError("");
+
+        try {
+            const result = await getSellerReviews(
+                sellerStoreId,
+                {
+                    limit: 20,
+                    offset: sellerReviews.length
+                }
+            );
+
+            setSellerReviews((current) => [
+                ...current,
+                ...result.reviews
+            ]);
+
+            setSellerReviewsTotal(result.total ?? 0);
+        } catch (error) {
+            setSellerReviewsError(
+                error.message || "Unable to load more reviews."
+            );
+        } finally {
+            setSellerReviewsLoading(false);
+        }
+    };
+
+    // Load the signed-in user's real comments when opening the tab.
+    useEffect(() => {
+        if (
+            activeSection !== "activities" ||
+            activityTab !== "comments"
+        ) {
+            return;
+        }
+
+        // Cancel any in-flight Load More request before refreshing.
+        realCommentsPageRequest.current?.abort();
+        realCommentsPageRequest.current = null;
+
+        const controller = new AbortController();
+        let active = true;
+
+        setRealComments([]);
+        setRealCommentsTotal(0);
+        setRealCommentsError("");
+
+        if (!viewerId) {
+            setRealCommentsLoading(false);
+            setRealCommentsError(
+                "Sign in to view your comments."
+            );
+            return;
+        }
+
+        setRealCommentsLoading(true);
+
+        getMyComments({
+            limit: 20,
+            offset: 0,
+            signal: controller.signal
+        })
+            .then((result) => {
+                if (!active) return;
+
+                setRealComments(result.comments);
+                setRealCommentsTotal(result.total);
+            })
+            .catch((error) => {
+                if (!active || error.name === "AbortError")
+                    return;
+                setRealCommentsError(error.message);
+            })
+            .finally(() => {
+                if (active) setRealCommentsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+            realCommentsPageRequest.current?.abort();
+            realCommentsPageRequest.current = null;
+        };
+    }, [
+        activeSection,
+        activityTab,
+        viewerId,
+        realCommentsReload
+    ]);
+
+    // Fetch older account comments in batches of 20.
+    async function loadMoreRealComments() {
+        if (
+            !viewerId ||
+            realCommentsLoading ||
+            realCommentsPageRequest.current ||
+            realComments.length === 0 ||
+            realComments.length >= realCommentsTotal
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        realCommentsPageRequest.current = controller;
+        setRealCommentsLoading(true);
+        setRealCommentsError("");
+
+        try {
+            const result = await getMyComments({
+                limit: 20,
+                offset: realComments.length,
+                signal: controller.signal
+            });
+
+            if (controller.signal.aborted) return;
+
+            setRealComments((current) => [
+                ...current,
+                ...result.comments
+            ]);
+            setRealCommentsTotal(result.total);
+        } catch (error) {
+            if (
+                controller.signal.aborted ||
+                error.name === "AbortError"
+            ) {
+                return;
+            }
+            setRealCommentsError(
+                error.message || "Unable to load more comments."
+            );
+        } finally {
+            if (
+                realCommentsPageRequest.current === controller
+            ) {
+                realCommentsPageRequest.current = null;
+                if (!controller.signal.aborted) {
+                    setRealCommentsLoading(false);
+                }
+            }
+        }
+    }
+
+    // Load real comments when the Seller Comments tab opens.
+    useEffect(() => {
+        if (
+            activeSection !== "activities" ||
+            activityTab !== "seller"
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        let active = true;
+
+        setRealSellerComments([]);
+        setRealSellerCommentsTotal(0);
+        setRealSellerCommentsError("");
+        setRealSellerCommentsLoading(true);
+
+        getSellerComments({
+            limit: 20,
+            offset: 0,
+            signal: controller.signal
+        })
+            .then((result) => {
+                if (!active) return;
+
+                setRealSellerComments(result.comments);
+                setRealSellerCommentsTotal(result.total);
+            })
+            .catch((error) => {
+                if (!active || error.name === "AbortError")
+                    return;
+                setRealSellerCommentsError(error.message);
+            })
+            .finally(() => {
+                if (active) setRealSellerCommentsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+
+            // Cancel any unfinished Load More request.
+            sellerCommentsPageRequest.current?.abort();
+            sellerCommentsPageRequest.current = null;
+        };
+    }, [
+        activeSection,
+        activityTab,
+        viewerId,
+        realSellerCommentsReload
+    ]);
+
+    // Fetch the next 20 seller comments.
+    async function loadMoreRealSellerComments() {
+        if (
+            !viewerId ||
+            realSellerCommentsLoading ||
+            sellerCommentsPageRequest.current ||
+            realSellerComments.length >= realSellerCommentsTotal
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        sellerCommentsPageRequest.current = controller;
+
+        setRealSellerCommentsLoading(true);
+        setRealSellerCommentsError("");
+
+        try {
+            const result = await getSellerComments({
+                limit: 20,
+                offset: realSellerComments.length,
+                signal: controller.signal
+            });
+
+            if (controller.signal.aborted) return;
+
+            setRealSellerComments((current) => [
+                ...current,
+                ...result.comments
+            ]);
+
+            setRealSellerCommentsTotal(result.total);
+        } catch (error) {
+            if (controller.signal.aborted) return;
+
+            setRealSellerCommentsError(
+                error.message || "Unable to load more comments."
+            );
+        } finally {
+            if (
+                sellerCommentsPageRequest.current === controller
+            ) {
+                sellerCommentsPageRequest.current = null;
+
+                if (!controller.signal.aborted) {
+                    setRealSellerCommentsLoading(false);
+                }
+            }
+        }
+    }
+    // Load real product ratings when My Ratings opens.
+    useEffect(() => {
+        if (
+            activeSection !== "activities" ||
+            activityTab !== "ratings"
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        let active = true;
+
+        setRealRatings([]);
+        setRealRatingsTotal(0);
+        setRealRatingsError("");
+
+        if (!viewerId) {
+            setRealRatingsLoading(false);
+            setRealRatingsError(
+                "Sign in to view your ratings."
+            );
+            return;
+        }
+
+        setRealRatingsLoading(true);
+
+        getMyRatings({
+            limit: 20,
+            offset: 0,
+            signal: controller.signal
+        })
+            .then((result) => {
+                if (!active) return;
+
+                setRealRatings(result.ratings);
+                setRealRatingsTotal(result.total);
+            })
+            .catch((error) => {
+                if (!active || error.name === "AbortError")
+                    return;
+
+                setRealRatingsError(error.message);
+            })
+            .finally(() => {
+                if (active) setRealRatingsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+
+            // Cancel pagination when leaving My Ratings.
+            ratingsPageRequest.current?.abort();
+            ratingsPageRequest.current = null;
+        };
+    }, [
+        activeSection,
+        activityTab,
+        viewerId,
+        realRatingsReload
+    ]);
+
+    // Save a changed star rating to PostgreSQL.
+    async function saveRealRating(listingId, stars) {
+        if (ratingBusyId !== null) return;
+
+        setRatingBusyId(listingId);
+        setRealRatingsError("");
+
+        try {
+            await updateMyRating(listingId, stars);
+
+            setRealRatings((current) =>
+                current.map((item) =>
+                    item.listingId === listingId
+                        ? { ...item, rating: stars }
+                        : item
+                )
+            );
+        } catch (error) {
+            setRealRatingsError(
+                error.message || "Unable to update your rating."
+            );
+        } finally {
+            setRatingBusyId(null);
+        }
+    }
+
+    // Fetch the next 20 ratings from PostgreSQL.
+    async function loadMoreRealRatings() {
+        if (
+            !viewerId ||
+            realRatingsLoading ||
+            ratingsPageRequest.current ||
+            realRatings.length === 0 ||
+            realRatings.length >= realRatingsTotal
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        ratingsPageRequest.current = controller;
+
+        setRealRatingsLoading(true);
+        setRealRatingsError("");
+
+        try {
+            const result = await getMyRatings({
+                limit: 20,
+                offset: realRatings.length,
+                signal: controller.signal
+            });
+
+            if (controller.signal.aborted) return;
+
+            setRealRatings((current) => [
+                ...current,
+                ...result.ratings
+            ]);
+
+            setRealRatingsTotal(result.total);
+        } catch (error) {
+            if (
+                controller.signal.aborted ||
+                error.name === "AbortError"
+            ) {
+                return;
+            }
+
+            setRealRatingsError(
+                error.message || "Unable to load more ratings."
+            );
+        } finally {
+            if (ratingsPageRequest.current === controller) {
+                ratingsPageRequest.current = null;
+
+                if (!controller.signal.aborted) {
+                    setRealRatingsLoading(false);
+                }
+            }
+        }
+    }
+
+    // Search for available tags when Following Tags is open.
+    useEffect(() => {
+        if (activeSection !== "tags") return;
+
+        const controller = new AbortController();
+        const query = newTag.trim().replace(/^#/, "").trim();
+
+        setTagSearchLoading(true);
+        setTagSearchError("");
+
+        // Avoid requesting the API on every individual keystroke.
+        const timeout = setTimeout(() => {
+            searchAvailableTags(query, {
+                signal: controller.signal
+            })
+                .then((tags) => {
+                    if (!controller.signal.aborted) {
+                        setTagSuggestions(tags);
+                    }
+                })
+                .catch((error) => {
+                    if (controller.signal.aborted) return;
+                    setTagSearchError(error.message);
+                    setTagSuggestions([]);
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) {
+                        setTagSearchLoading(false);
+                    }
+                });
+        }, 250);
+
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [activeSection, newTag]);
+
+    // Load followed tags from the signed-in user's account.
     const refresh = useCallback(async () => {
-        if (!previewStore || !viewerId) {
+        if (!viewerId) {
             setLoading(false);
-            setLoadError("Sign in to manage your activities.");
+            setFollowedTags([]);
+            setLoadError(
+                "Sign in to manage your followed tags."
+            );
             return;
         }
 
         setLoading(true);
+        setLoadError("");
 
         try {
-            const [
-                commentsResult,
-                tagsResult,
-                ratingsResult,
-                postsResult
-            ] = await Promise.all([
-                previewStore
-                    .from("maker_post_comments")
-                    .select(
-                        "id, post_id, parent_id, author_id, author, content, created_at"
-                    )
-                    .eq("author_id", viewerId)
-                    .order("created_at", { ascending: false }),
+            const tags = await getFollowedTags();
 
-                previewStore
-                    .from("maker_tag_follows")
-                    .select("tag_name")
-                    .eq("follower_id", viewerId)
-                    .order("tag_name"),
-
-                previewStore
-                    .from("maker_product_ratings")
-                    .select("product_id, rating")
-                    .eq("user_id", viewerId),
-
-                previewStore
-                    .from("maker_posts")
-                    .select("id")
-                    .eq("seller_id", viewerId)
-            ]);
-
-            for (const result of [
-                commentsResult,
-                tagsResult,
-                ratingsResult,
-                postsResult
-            ]) {
-                if (result.error) throw result.error;
-            }
-
-            const postIds = (postsResult.data || []).map(
-                (post) => post.id
-            );
-
-            let postComments = [];
-
-            if (postIds.length > 0) {
-                const result = await previewStore
-                    .from("maker_post_comments")
-                    .select(
-                        "id, post_id, parent_id, author_id, author, content, created_at"
-                    )
-                    .in("post_id", postIds)
-                    .order("created_at", { ascending: true });
-
-                if (result.error) throw result.error;
-                postComments = result.data || [];
-            }
-
-            setMyComments(commentsResult.data || []);
-            setFollowedTags(
-                (tagsResult.data || []).map(
-                    (item) => item.tag_name
-                )
-            );
-            setRatings(ratingsResult.data || []);
-            setSellerPostIds(postIds);
-            setSellerComments(postComments);
-            setLoadError("");
+            // Each tag includes its real PostgreSQL ID and name.
+            setFollowedTags(tags);
         } catch (error) {
             console.error(
-                "Settings data could not load:",
+                "Unable to load followed tags:",
                 error
             );
+            setFollowedTags([]);
             setLoadError(
-                "Some account activities could not be loaded. Please try again."
+                error.message || "Unable to load followed tags."
             );
         } finally {
             setLoading(false);
@@ -191,8 +693,12 @@ function Settings({ onBack, profile, email, user }) {
 
     useEffect(() => {
         let active = true;
-        Promise.resolve().then(() => { if (active) refresh(); });
-        return () => { active = false; };
+        Promise.resolve().then(() => {
+            if (active) refresh();
+        });
+        return () => {
+            active = false;
+        };
     }, [refresh]);
 
     async function runMutation(action, successMessage) {
@@ -205,8 +711,7 @@ function Settings({ onBack, profile, email, user }) {
         try {
             const result = await action();
 
-            if (result.error) throw result.error;
-
+            if (result?.error) throw result.error;
             await refresh();
             setFeedback(successMessage);
             return true;
@@ -222,72 +727,119 @@ function Settings({ onBack, profile, email, user }) {
         }
     }
 
-    async function deleteComment(id) {
+    // Delete an owned comment through the real backend.
+    async function deleteRealComment(comment) {
         if (
             !window.confirm(
                 "Delete this comment? Any replies to it may also be removed."
             )
-        )
+        ) {
             return;
+        }
 
-        await runMutation(
-            () =>
-                previewStore
-                    .from("maker_post_comments")
-                    .delete()
-                    .eq("id", id)
-                    .eq("author_id", viewerId),
-            "Comment deleted."
-        );
+        if (deletingCommentId !== null) return;
+
+        setDeletingCommentId(`${comment.type}-${comment.id}`);
+        setRealCommentsError("");
+
+        try {
+            await deleteMyComment(comment);
+            // Reload from the database after a successful deletion.
+            setRealCommentsReload((current) => current + 1);
+        } catch (error) {
+            setRealCommentsError(
+                error.message ||
+                    "Unable to delete your comment."
+            );
+        } finally {
+            setDeletingCommentId(null);
+        }
     }
 
-    async function replyToComment(comment) {
+    // Post a public reply using the real comments API.
+    async function replyToRealSellerComment(comment) {
         const text = (replyDrafts[comment.id] || "").trim();
 
-        if (!text || text.length > 1000) return;
+        if (!text || text.length > 1000 || busy) return;
 
-        const saved = await runMutation(
-            () =>
-                previewStore.from("maker_post_comments").insert({
-                    post_id: comment.post_id,
-                    parent_id: comment.id,
-                    author_id: viewerId,
-                    content: text
-                }),
-            "Your public reply was posted."
-        );
+        setBusy(true);
+        setActionError("");
+        setFeedback("");
 
-        if (saved) {
+        try {
+            await replyToSellerComment(
+                comment.postId,
+                comment.id,
+                text
+            );
+
             setReplyDrafts((current) => ({
                 ...current,
                 [comment.id]: ""
             }));
+
+            setRealSellerCommentsReload(
+                (current) => current + 1
+            );
+            setFeedback("Your public reply was posted.");
+        } catch (error) {
+            setActionError(
+                error.message || "Unable to post your reply."
+            );
+        } finally {
+            setBusy(false);
         }
     }
 
-    async function updateRating(productId, stars) {
-        await runMutation(
-            () =>
-                previewStore
-                    .from("maker_product_ratings")
-                    .update({ rating: stars })
-                    .eq("product_id", productId)
-                    .eq("user_id", viewerId),
-            "Your product rating was updated."
-        );
+    // Delete a comment using PostgreSQL.
+    async function deleteRealSellerComment(comment) {
+        if (busy) return;
+
+        if (
+            !window.confirm(
+                "Delete this comment? Any replies may also be removed."
+            )
+        ) {
+            return;
+        }
+
+        setBusy(true);
+        setActionError("");
+        setFeedback("");
+
+        try {
+            await deleteSellerComment(
+                comment.postId,
+                comment.id
+            );
+
+            setRealSellerCommentsReload(
+                (current) => current + 1
+            );
+            setFeedback("Comment deleted.");
+        } catch (error) {
+            setActionError(
+                error.message || "Unable to delete the comment."
+            );
+        } finally {
+            setBusy(false);
+        }
     }
 
+    // Follow an existing tag using PostgreSQL.
     async function addTag(event) {
         event.preventDefault();
 
-        const tag = newTag
-            .trim()
-            .replace(/^#/, "")
-            .toLowerCase();
+        const name = newTag.trim().replace(/^#/, "").trim();
 
-        if (!tag) return;
+        if (!name) return;
 
-        if (followedTags.includes(tag)) {
+        const alreadyFollowing = followedTags.some(
+            (tag) =>
+                tag.name.toLowerCase() === name.toLowerCase()
+        );
+
+        if (alreadyFollowing) {
             setActionError(
                 "You're already following this tag."
             );
@@ -295,26 +847,18 @@ function Settings({ onBack, profile, email, user }) {
         }
 
         const saved = await runMutation(
-            () =>
-                previewStore.from("maker_tag_follows").insert({
-                    follower_id: viewerId,
-                    tag_name: tag
-                }),
-            `You are now following #${tag}.`
+            () => followTag(name),
+            `You are now following #${name}.`
         );
 
         if (saved) setNewTag("");
     }
 
+    // Remove a tag follow from PostgreSQL.
     async function unfollowTag(tag) {
         await runMutation(
-            () =>
-                previewStore
-                    .from("maker_tag_follows")
-                    .delete()
-                    .eq("follower_id", viewerId)
-                    .eq("tag_name", tag),
-            `You unfollowed #${tag}.`
+            () => unfollowTagApi(tag.id),
+            `You unfollowed #${tag.name}.`
         );
     }
 
@@ -347,7 +891,8 @@ function Settings({ onBack, profile, email, user }) {
             await api("/users/me", { method: "DELETE" });
         } catch (error) {
             setDeleteError(
-                error.message || "Could not delete your account."
+                error.message ||
+                    "Could not delete your account."
             );
             setDeleteBusy(false);
             return;
@@ -362,10 +907,6 @@ function Settings({ onBack, profile, email, user }) {
         window.location.reload();
     }
 
-    const sellerRoots = sellerComments.filter(
-        (comment) => !comment.parent_id
-    );
-
     const activityTabs = [
         { id: "comments", title: "My Comments" },
         { id: "seller", title: "Seller Comments" },
@@ -377,198 +918,233 @@ function Settings({ onBack, profile, email, user }) {
             <button
                 type="button"
                 className="settings-back"
-                onClick={onBack}>
-                ← Back to Profile
+                onClick={() => {
+                    if (activeSection === null) {
+                        onBack();
+                    } else {
+                        setActiveSection(null);
+                        setActionError("");
+                        setFeedback("");
+                    }
+                }}>
+                {activeSection === null
+                    ? "← Back to Profile"
+                    : "← Back to Settings"}
             </button>
 
-            <div className="settings-header">
-                <div className="settings-header-icon">⚙</div>
-                <h2>Settings</h2>
-                <p>
-                    Manage your Campus Makers account and
-                    preferences.
-                </p>
-            </div>
+            {activeSection === null && (
+                <div className="settings-header">
+                    <div className="settings-header-icon">
+                        ⚙
+                    </div>
+                    <h2>Settings</h2>
+                    <p>
+                        Manage your Campus Makers account and
+                        preferences.
+                    </p>
+                </div>
+            )}
 
             <div className="settings-container">
-                <nav
-                    className="settings-menu"
-                    aria-label="Settings sections">
-                    {sections.map((section) => (
-                        <button
-                            key={section.id}
-                            type="button"
-                            className={`settings-menu-item ${
-                                activeSection === section.id
-                                    ? "settings-menu-active"
-                                    : ""
-                            } ${
-                                section.id === "delete"
-                                    ? "settings-menu-danger"
-                                    : ""
-                            }`}
-                            aria-current={
-                                activeSection === section.id
-                                    ? "page"
-                                    : undefined
-                            }
-                            onClick={() => {
-                                setActiveSection(section.id);
-                                setActionError("");
-                                setFeedback("");
-                            }}>
-                            <span className="settings-menu-icon">
-                                {section.icon}
-                            </span>
+                {activeSection === null && (
+                    <nav
+                        className="settings-menu"
+                        aria-label="Settings sections">
+                        {sections.map((section) => (
+                            <button
+                                key={section.id}
+                                type="button"
+                                className={`settings-menu-item ${
+                                    activeSection === section.id
+                                        ? "settings-menu-active"
+                                        : ""
+                                } ${
+                                    section.id === "delete"
+                                        ? "settings-menu-danger"
+                                        : ""
+                                }`}
+                                aria-current={
+                                    activeSection === section.id
+                                        ? "page"
+                                        : undefined
+                                }
+                                onClick={() => {
+                                    setActiveSection(
+                                        section.id
+                                    );
+                                    setActionError("");
+                                    setFeedback("");
+                                }}>
+                                <span className="settings-menu-icon">
+                                    {section.icon}
+                                </span>
 
-                            <span className="settings-menu-text">
-                                <strong>{section.title}</strong>
-                                <small>
-                                    {section.description}
-                                </small>
-                            </span>
+                                <span className="settings-menu-text">
+                                    <strong>
+                                        {section.title}
+                                    </strong>
+                                    <small>
+                                        {section.description}
+                                    </small>
+                                </span>
 
-                            <span
-                                className="settings-menu-arrow"
-                                aria-hidden="true">
-                                ›
-                            </span>
-                        </button>
-                    ))}
-                </nav>
+                                <span
+                                    className="settings-menu-arrow"
+                                    aria-hidden="true">
+                                    ›
+                                </span>
+                            </button>
+                        ))}
+                    </nav>
+                )}
 
-                <section className="settings-content">
-                    {activeSection === "account" && (
-                        <>
-                            <h3>Account Information</h3>
+                {activeSection !== null && (
+                    <section className="settings-content">
+                        {activeSection === "account" && (
+                            <>
+                                <h3>Account Information</h3>
 
-                            <p className="settings-description">
-                                Your Campus Makers profile
-                                information.
-                            </p>
-
-                            <div className="settings-info-row">
-                                <span>Display Name</span>
-                                <strong>
-                                    {profile?.name ||
-                                        "Your Name"}
-                                </strong>
-                            </div>
-
-                            <div className="settings-info-row">
-                                <span>Username</span>
-                                <strong>
-                                    @
-                                    {profile?.username ||
-                                        "username"}
-                                </strong>
-                            </div>
-
-                            <div className="settings-info-row">
-                                <span>Email</span>
-                                <strong>{email}</strong>
-                            </div>
-
-                            <div className="settings-info-row">
-                                <span>University</span>
-                                <strong>
-                                    Not connected yet
-                                </strong>
-                            </div>
-
-                            <p className="settings-note">
-                                This preview saves profile changes
-                                in this browser through your
-                                profile editor.
-                            </p>
-                        </>
-                    )}
-
-                    {activeSection === "activities" && (
-                        <>
-                            <h3>Manage Activities</h3>
-
-                            <p className="settings-description">
-                                View and manage your comments,
-                                public replies, and product
-                                ratings.
-                            </p>
-
-                            <div className="settings-tabs">
-                                {activityTabs.map((tab) => (
-                                    <button
-                                        key={tab.id}
-                                        type="button"
-                                        className={
-                                            activityTab ===
-                                            tab.id
-                                                ? "settings-tab-active"
-                                                : ""
-                                        }
-                                        aria-pressed={
-                                            activityTab ===
-                                            tab.id
-                                        }
-                                        onClick={() => {
-                                            setActivityTab(
-                                                tab.id
-                                            );
-                                            setActionError("");
-                                            setFeedback("");
-                                        }}>
-                                        {tab.title}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {loading && (
                                 <p className="settings-description">
-                                    Loading activities...
+                                    Your Campus Makers profile
+                                    information.
                                 </p>
-                            )}
 
-                            {loadError && (
-                                <p
-                                    className="settings-form-error"
-                                    role="alert">
-                                    {loadError}
+                                <div className="settings-info-row">
+                                    <span>Display Name</span>
+                                    <strong>
+                                        {profile?.name ||
+                                            "Your Name"}
+                                    </strong>
+                                </div>
+
+                                <div className="settings-info-row">
+                                    <span>Username</span>
+                                    <strong>
+                                        @
+                                        {profile?.username ||
+                                            "username"}
+                                    </strong>
+                                </div>
+
+                                <div className="settings-info-row">
+                                    <span>Email</span>
+                                    <strong>{email}</strong>
+                                </div>
+
+                                <div className="settings-info-row">
+                                    <span>University</span>
+                                    <strong>
+                                        {user?.campus?.name ||
+                                            "No university linked"}
+                                    </strong>
+                                </div>
+
+                                <p className="settings-note">
+                                    You can update your display
+                                    name, username, and bio from
+                                    Edit Profile.
                                 </p>
-                            )}
+                            </>
+                        )}
 
-                            {!loading &&
-                                activityTab === "comments" && (
+                        {activeSection === "activities" && (
+                            <>
+                                <h3>Manage Activities</h3>
+
+                                <p className="settings-description">
+                                    View and manage your
+                                    comments, public replies,
+                                    and product ratings.
+                                </p>
+
+                                <div className="settings-tabs">
+                                    {activityTabs.map((tab) => (
+                                        <button
+                                            key={tab.id}
+                                            type="button"
+                                            className={
+                                                activityTab ===
+                                                tab.id
+                                                    ? "settings-tab-active"
+                                                    : ""
+                                            }
+                                            aria-pressed={
+                                                activityTab ===
+                                                tab.id
+                                            }
+                                            onClick={() => {
+                                                setActivityTab(
+                                                    tab.id
+                                                );
+                                                setActionError(
+                                                    ""
+                                                );
+                                                setFeedback("");
+                                            }}>
+                                            {tab.title}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {activityTab === "comments" && (
                                     <div className="settings-list">
                                         <h4>
                                             My Comments &
                                             Replies
                                         </h4>
 
-                                        {myComments.length ===
-                                            0 && (
-                                            <p className="settings-empty">
-                                                You haven't
-                                                commented on any
-                                                posts yet.
+                                        {realCommentsLoading &&
+                                            realComments.length ===
+                                                0 && (
+                                                <p
+                                                    className="settings-description"
+                                                    role="status">
+                                                    Loading your
+                                                    comments...
+                                                </p>
+                                            )}
+
+                                        {realCommentsError && (
+                                            <p
+                                                className="settings-form-error"
+                                                role="alert">
+                                                {
+                                                    realCommentsError
+                                                }
                                             </p>
                                         )}
 
-                                        {myComments.map(
+                                        {!realCommentsLoading &&
+                                            !realCommentsError &&
+                                            realComments.length ===
+                                                0 && (
+                                                <p className="settings-empty">
+                                                    You haven't
+                                                    commented on
+                                                    any posts or
+                                                    listings
+                                                    yet.
+                                                </p>
+                                            )}
+
+                                        {realComments.map(
                                             (comment) => (
                                                 <article
-                                                    className="settings-activity-card"
-                                                    key={
-                                                        comment.id
-                                                    }>
+                                                    key={`${comment.type}-${comment.id}`}
+                                                    className="settings-activity-card">
                                                     <span className="settings-card-meta">
-                                                        {comment.parent_id
+                                                        {comment.parentId
                                                             ? "Your reply"
                                                             : "Your comment"}
-                                                        {
-                                                            " · Post #"
-                                                        }
-                                                        {
-                                                            comment.post_id
-                                                        }
+                                                        {" · "}
+                                                        {comment.type ===
+                                                        "listing"
+                                                            ? "Listing #"
+                                                            : "Post #"}
+                                                        {comment.type ===
+                                                        "listing"
+                                                            ? comment.listingId
+                                                            : comment.postId}
                                                     </span>
 
                                                     <p>
@@ -582,24 +1158,72 @@ function Settings({ onBack, profile, email, user }) {
                                                             type="button"
                                                             className="settings-action-danger"
                                                             disabled={
-                                                                busy
+                                                                deletingCommentId !==
+                                                                null
                                                             }
                                                             onClick={() =>
-                                                                deleteComment(
-                                                                    comment.id
+                                                                deleteRealComment(
+                                                                    comment
                                                                 )
                                                             }>
-                                                            Delete
+                                                            {deletingCommentId ===
+                                                            `${comment.type}-${comment.id}`
+                                                                ? "Deleting..."
+                                                                : "Delete"}
                                                         </button>
                                                     </div>
                                                 </article>
                                             )
                                         )}
+
+                                        {realCommentsError &&
+                                            realComments.length ===
+                                                0 &&
+                                            viewerId && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={() =>
+                                                        setRealCommentsReload(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current +
+                                                                1
+                                                        )
+                                                    }>
+                                                    Retry
+                                                    Loading
+                                                    Comments
+                                                </button>
+                                            )}
+
+                                        {realComments.length >
+                                            0 &&
+                                            realComments.length <
+                                                realCommentsTotal && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={
+                                                        loadMoreRealComments
+                                                    }
+                                                    disabled={
+                                                        realCommentsLoading ||
+                                                        deletingCommentId !==
+                                                            null
+                                                    }>
+                                                    {realCommentsLoading
+                                                        ? "Loading..."
+                                                        : realCommentsError
+                                                          ? "Retry Loading More"
+                                                          : "Load More Comments"}
+                                                </button>
+                                            )}
                                     </div>
                                 )}
 
-                            {!loading &&
-                                activityTab === "seller" && (
+                                {activityTab === "seller" && (
                                     <div className="settings-list">
                                         <h4>
                                             Comments on Your
@@ -613,42 +1237,56 @@ function Settings({ onBack, profile, email, user }) {
                                             posts.
                                         </p>
 
-                                        {sellerPostIds.length ===
-                                            0 && (
-                                            <p className="settings-empty">
-                                                You don't have
-                                                any published
-                                                seller posts
-                                                yet.
+                                        {/* Loading state for real seller comments. */}
+                                        {realSellerCommentsLoading &&
+                                            realSellerComments.length ===
+                                                0 && (
+                                                <p
+                                                    className="settings-description"
+                                                    role="status">
+                                                    Loading
+                                                    comments on
+                                                    your
+                                                    posts...
+                                                </p>
+                                            )}
+
+                                        {/* Display errors from PostgreSQL. */}
+                                        {realSellerCommentsError && (
+                                            <p
+                                                className="settings-form-error"
+                                                role="alert">
+                                                {
+                                                    realSellerCommentsError
+                                                }
                                             </p>
                                         )}
 
-                                        {sellerPostIds.length >
-                                            0 &&
-                                            sellerRoots.length ===
+                                        {/* Empty state when no comments exist. */}
+                                        {!realSellerCommentsLoading &&
+                                            !realSellerCommentsError &&
+                                            realSellerComments.length ===
                                                 0 && (
                                                 <p className="settings-empty">
                                                     Your posts
-                                                    don't have
-                                                    any comments
+                                                    haven't
+                                                    received any
+                                                    comments
                                                     yet.
                                                 </p>
                                             )}
 
-                                        {sellerRoots.map(
+                                        {/* Display real comments and replies. */}
+                                        {realSellerComments.map(
                                             (comment) => {
-                                                const replies =
-                                                    sellerComments.filter(
-                                                        (
-                                                            item
-                                                        ) =>
-                                                            item.parent_id ===
-                                                            comment.id
-                                                    );
-
                                                 const isOwn =
-                                                    comment.author_id ===
+                                                    comment.authorId ===
                                                     viewerId;
+                                                const draft =
+                                                    replyDrafts[
+                                                        comment
+                                                            .id
+                                                    ] || "";
 
                                                 return (
                                                     <article
@@ -657,25 +1295,31 @@ function Settings({ onBack, profile, email, user }) {
                                                         }
                                                         className="settings-activity-card">
                                                         <span className="settings-card-meta">
-                                                            Post
-                                                            #
+                                                            {comment.parentId
+                                                                ? "Reply"
+                                                                : "Comment"}
                                                             {
-                                                                comment.post_id
+                                                                " · Post #"
+                                                            }
+                                                            {
+                                                                comment.postId
                                                             }
                                                         </span>
 
                                                         <p>
                                                             <strong>
-                                                                {
-                                                                    comment.author
-                                                                }
+                                                                @
+                                                                {comment
+                                                                    .author
+                                                                    ?.username ||
+                                                                    "user"}
                                                             </strong>{" "}
                                                             {
                                                                 comment.content
                                                             }
                                                         </p>
 
-                                                        {isOwn && (
+                                                        <div className="settings-inline-actions">
                                                             <button
                                                                 type="button"
                                                                 className="settings-action-danger"
@@ -683,217 +1327,356 @@ function Settings({ onBack, profile, email, user }) {
                                                                     busy
                                                                 }
                                                                 onClick={() =>
-                                                                    deleteComment(
-                                                                        comment.id
+                                                                    deleteRealSellerComment(
+                                                                        comment
                                                                     )
                                                                 }>
-                                                                Delete
-                                                                My
-                                                                Comment
+                                                                {isOwn
+                                                                    ? "Delete My Comment"
+                                                                    : "Delete Comment"}
                                                             </button>
-                                                        )}
+                                                        </div>
 
-                                                        {replies.map(
-                                                            (
-                                                                reply
-                                                            ) => (
-                                                                <div
-                                                                    key={
-                                                                        reply.id
-                                                                    }
-                                                                    className="settings-seller-reply">
-                                                                    <span className="settings-card-meta">
-                                                                        {
-                                                                            reply.author
+                                                        {!comment.parentId &&
+                                                            !isOwn && (
+                                                                <>
+                                                                    <label
+                                                                        className="settings-field"
+                                                                        htmlFor={`seller-reply-${comment.id}`}>
+                                                                        Public
+                                                                        reply
+                                                                    </label>
+
+                                                                    <textarea
+                                                                        id={`seller-reply-${comment.id}`}
+                                                                        className="settings-textarea"
+                                                                        rows={
+                                                                            2
                                                                         }
-                                                                    </span>
-
-                                                                    <p>
-                                                                        {
-                                                                            reply.content
+                                                                        maxLength={
+                                                                            1000
                                                                         }
-                                                                    </p>
+                                                                        value={
+                                                                            draft
+                                                                        }
+                                                                        onChange={(
+                                                                            event
+                                                                        ) =>
+                                                                            setReplyDrafts(
+                                                                                (
+                                                                                    current
+                                                                                ) => ({
+                                                                                    ...current,
+                                                                                    [comment.id]:
+                                                                                        event
+                                                                                            .target
+                                                                                            .value
+                                                                                })
+                                                                            )
+                                                                        }
+                                                                        placeholder="Write a reply..."
+                                                                    />
 
-                                                                    {reply.author_id ===
-                                                                        viewerId && (
-                                                                        <button
-                                                                            type="button"
-                                                                            className="settings-action-danger"
-                                                                            disabled={
-                                                                                busy
-                                                                            }
-                                                                            onClick={() =>
-                                                                                deleteComment(
-                                                                                    reply.id
-                                                                                )
-                                                                            }>
-                                                                            Delete
-                                                                            My
-                                                                            Reply
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            )
-                                                        )}
-
-                                                        {!isOwn && (
-                                                            <>
-                                                                <label
-                                                                    className="settings-field"
-                                                                    htmlFor={`reply-${comment.id}`}>
-                                                                    Public
-                                                                    reply
-                                                                </label>
-
-                                                                <textarea
-                                                                    id={`reply-${comment.id}`}
-                                                                    className="settings-textarea"
-                                                                    rows={
-                                                                        2
-                                                                    }
-                                                                    maxLength={
-                                                                        1000
-                                                                    }
-                                                                    value={
-                                                                        replyDrafts[
-                                                                            comment
-                                                                                .id
-                                                                        ] ||
-                                                                        ""
-                                                                    }
-                                                                    onChange={(
-                                                                        event
-                                                                    ) =>
-                                                                        setReplyDrafts(
-                                                                            (
-                                                                                current
-                                                                            ) => ({
-                                                                                ...current,
-                                                                                [comment.id]:
-                                                                                    event
-                                                                                        .target
-                                                                                        .value
-                                                                            })
-                                                                        )
-                                                                    }
-                                                                    placeholder="Write a reply..."
-                                                                />
-
-                                                                <button
-                                                                    type="button"
-                                                                    className="settings-action"
-                                                                    disabled={
-                                                                        busy ||
-                                                                        !(
-                                                                            replyDrafts[
+                                                                    <button
+                                                                        type="button"
+                                                                        className="settings-action"
+                                                                        disabled={
+                                                                            busy ||
+                                                                            !draft.trim()
+                                                                        }
+                                                                        onClick={() =>
+                                                                            replyToRealSellerComment(
                                                                                 comment
-                                                                                    .id
-                                                                            ] ||
-                                                                            ""
-                                                                        ).trim()
-                                                                    }
-                                                                    onClick={() =>
-                                                                        replyToComment(
-                                                                            comment
-                                                                        )
-                                                                    }>
-                                                                    Post
-                                                                    Reply
-                                                                </button>
-                                                            </>
-                                                        )}
+                                                                            )
+                                                                        }>
+                                                                        Post
+                                                                        Reply
+                                                                    </button>
+                                                                </>
+                                                            )}
                                                     </article>
                                                 );
                                             }
                                         )}
+
+                                        {/* Retry when the initial request fails. */}
+                                        {realSellerCommentsError &&
+                                            realSellerComments.length ===
+                                                0 && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={() =>
+                                                        setRealSellerCommentsReload(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current +
+                                                                1
+                                                        )
+                                                    }>
+                                                    Retry
+                                                    Loading
+                                                    Comments
+                                                </button>
+                                            )}
+
+                                        {/* Load additional seller comments from PostgreSQL. */}
+                                        {realSellerComments.length >
+                                            0 &&
+                                            realSellerComments.length <
+                                                realSellerCommentsTotal && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={
+                                                        loadMoreRealSellerComments
+                                                    }
+                                                    disabled={
+                                                        realSellerCommentsLoading ||
+                                                        busy
+                                                    }>
+                                                    {realSellerCommentsLoading
+                                                        ? "Loading..."
+                                                        : realSellerCommentsError
+                                                          ? "Retry Loading More"
+                                                          : "Load More Comments"}
+                                                </button>
+                                            )}
 
                                         <h4>
                                             Customer Product
                                             Ratings
                                         </h4>
 
-                                        <p className="settings-note settings-demo-note">
-                                            Demo preview —
-                                            customer ratings
-                                            will be connected to
-                                            seller products in a
-                                            future sprint.
+                                        <p className="settings-description">
+                                            Reviews from
+                                            customers who
+                                            purchased your
+                                            products.
                                         </p>
 
-                                        {sampleSellerRatings.map(
-                                            (rating) => (
-                                                <article
-                                                    className="settings-activity-card"
-                                                    key={
-                                                        rating.id
-                                                    }>
-                                                    <strong>
-                                                        {
-                                                            rating.product
-                                                        }
-                                                    </strong>
-
-                                                    <p className="settings-rating-display">
-                                                        {"★".repeat(
-                                                            rating.stars
-                                                        )}
-                                                        {"☆".repeat(
-                                                            5 -
-                                                                rating.stars
-                                                        )}
-                                                    </p>
-                                                </article>
-                                            )
+                                        {!sellerStoreId && (
+                                            <p className="settings-empty">
+                                                No seller store
+                                                is connected to
+                                                this account.
+                                            </p>
                                         )}
+
+                                        {sellerStoreId &&
+                                            sellerReviewsLoading &&
+                                            sellerReviews.length ===
+                                                0 && (
+                                                <p
+                                                    className="settings-description"
+                                                    role="status">
+                                                    Loading
+                                                    customer
+                                                    reviews...
+                                                </p>
+                                            )}
+
+                                        {sellerStoreId &&
+                                            !sellerReviewsLoading &&
+                                            !sellerReviewsError &&
+                                            sellerReviews.length ===
+                                                0 && (
+                                                <p className="settings-empty">
+                                                    Your
+                                                    listings
+                                                    haven't
+                                                    received any
+                                                    customer
+                                                    reviews yet.
+                                                </p>
+                                            )}
+
+                                        {sellerReviews.map(
+                                            (review) => {
+                                                const stars =
+                                                    Math.max(
+                                                        0,
+                                                        Math.min(
+                                                            5,
+                                                            Number(
+                                                                review.rating
+                                                            ) ||
+                                                                0
+                                                        )
+                                                    );
+
+                                                return (
+                                                    <article
+                                                        key={
+                                                            review.orderItemId
+                                                        }
+                                                        className="settings-activity-card">
+                                                        <strong>
+                                                            {review.listingTitle ||
+                                                                "Product"}
+                                                        </strong>
+
+                                                        <p className="settings-rating-display">
+                                                            {"★".repeat(
+                                                                stars
+                                                            )}
+                                                            {"☆".repeat(
+                                                                5 -
+                                                                    stars
+                                                            )}
+                                                        </p>
+
+                                                        {review.author && (
+                                                            <p className="settings-card-meta">
+                                                                Reviewed
+                                                                by{" "}
+                                                                {review
+                                                                    .author
+                                                                    .name ||
+                                                                    review
+                                                                        .author
+                                                                        .username ||
+                                                                    "Customer"}
+                                                            </p>
+                                                        )}
+
+                                                        {review.content && (
+                                                            <p>
+                                                                {
+                                                                    review.content
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </article>
+                                                );
+                                            }
+                                        )}
+
+                                        {sellerReviewsError && (
+                                            <p
+                                                className="settings-form-error"
+                                                role="alert">
+                                                {
+                                                    sellerReviewsError
+                                                }
+                                            </p>
+                                        )}
+
+                                        {sellerStoreId &&
+                                            sellerReviewsError &&
+                                            sellerReviews.length ===
+                                                0 && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={() =>
+                                                        setSellerReviewsReload(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current +
+                                                                1
+                                                        )
+                                                    }>
+                                                    Retry
+                                                    Loading
+                                                    Reviews
+                                                </button>
+                                            )}
+
+                                        {sellerStoreId &&
+                                            sellerReviews.length >
+                                                0 &&
+                                            sellerReviews.length <
+                                                sellerReviewsTotal && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={
+                                                        loadMoreSellerReviews
+                                                    }
+                                                    disabled={
+                                                        sellerReviewsLoading
+                                                    }>
+                                                    {sellerReviewsLoading
+                                                        ? "Loading..."
+                                                        : sellerReviewsError
+                                                          ? "Retry Loading More"
+                                                          : "Load More Reviews"}
+                                                </button>
+                                            )}
                                     </div>
                                 )}
-
-                            {!loading &&
-                                activityTab === "ratings" && (
+                                {/* Ratings submitted by the signed-in user. */}
+                                {activityTab === "ratings" && (
                                     <div className="settings-list">
                                         <h4>
                                             My Product Ratings
                                         </h4>
 
                                         <p className="settings-description">
-                                            These ratings are
-                                            saved to your
-                                            account.
+                                            View and update
+                                            ratings you've given
+                                            to products.
                                         </p>
 
-                                        {ratings.length ===
-                                            0 && (
-                                            <p className="settings-empty">
-                                                You haven't
-                                                rated any
-                                                products yet.
+                                        {realRatingsLoading &&
+                                            realRatings.length ===
+                                                0 && (
+                                                <p
+                                                    className="settings-description"
+                                                    role="status">
+                                                    Loading your
+                                                    ratings...
+                                                </p>
+                                            )}
+
+                                        {realRatingsError && (
+                                            <p
+                                                className="settings-form-error"
+                                                role="alert">
+                                                {
+                                                    realRatingsError
+                                                }
                                             </p>
                                         )}
 
-                                        {ratings.map(
-                                            (rating) => (
+                                        {!realRatingsLoading &&
+                                            !realRatingsError &&
+                                            realRatings.length ===
+                                                0 && (
+                                                <p className="settings-empty">
+                                                    You haven't
+                                                    rated any
+                                                    products
+                                                    yet.
+                                                </p>
+                                            )}
+
+                                        {realRatings.map(
+                                            (item) => (
                                                 <article
-                                                    className="settings-activity-card"
                                                     key={
-                                                        rating.product_id
-                                                    }>
+                                                        item.listingId
+                                                    }
+                                                    className="settings-activity-card">
                                                     <strong>
-                                                        Product
-                                                        #
                                                         {
-                                                            rating.product_id
+                                                            item.listingTitle
                                                         }
                                                     </strong>
 
                                                     <p className="settings-card-meta">
                                                         Your
-                                                        rating
+                                                        rating:{" "}
+                                                        {
+                                                            item.rating
+                                                        }{" "}
+                                                        out of 5
                                                     </p>
 
-                                                    <div
-                                                        className="settings-stars"
-                                                        role="group"
-                                                        aria-label={`Rate product ${rating.product_id}`}>
+                                                    <div className="settings-inline-actions">
                                                         {[
                                                             1,
                                                             2,
@@ -908,27 +1691,26 @@ function Settings({ onBack, profile, email, user }) {
                                                                         star
                                                                     }
                                                                     type="button"
-                                                                    disabled={
-                                                                        busy
-                                                                    }
-                                                                    aria-label={`${star} stars`}
+                                                                    className="settings-action"
+                                                                    aria-label={`Rate ${item.listingTitle} ${star} out of 5 stars`}
                                                                     aria-pressed={
-                                                                        rating.rating ===
+                                                                        item.rating ===
                                                                         star
                                                                     }
-                                                                    className={
-                                                                        star <=
-                                                                        rating.rating
-                                                                            ? "settings-star-filled"
-                                                                            : ""
+                                                                    disabled={
+                                                                        ratingBusyId !==
+                                                                        null
                                                                     }
                                                                     onClick={() =>
-                                                                        updateRating(
-                                                                            rating.product_id,
+                                                                        saveRealRating(
+                                                                            item.listingId,
                                                                             star
                                                                         )
                                                                     }>
-                                                                    ★
+                                                                    {star <=
+                                                                    item.rating
+                                                                        ? "★"
+                                                                        : "☆"}
                                                                 </button>
                                                             )
                                                         )}
@@ -937,395 +1719,547 @@ function Settings({ onBack, profile, email, user }) {
                                             )
                                         )}
 
-                                        <p className="settings-note">
-                                            You can update a
-                                            rating here. Rating
-                                            deletion isn't
-                                            currently supported
-                                            by the database.
-                                        </p>
+                                        {realRatingsError &&
+                                            realRatings.length ===
+                                                0 &&
+                                            viewerId && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={() =>
+                                                        setRealRatingsReload(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current +
+                                                                1
+                                                        )
+                                                    }>
+                                                    Retry
+                                                    Loading
+                                                    Ratings
+                                                </button>
+                                            )}
+
+                                        {/* Load additional product ratings. */}
+                                        {realRatings.length >
+                                            0 &&
+                                            realRatings.length <
+                                                realRatingsTotal && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={
+                                                        loadMoreRealRatings
+                                                    }
+                                                    disabled={
+                                                        realRatingsLoading ||
+                                                        ratingBusyId !==
+                                                            null
+                                                    }>
+                                                    {realRatingsLoading
+                                                        ? "Loading..."
+                                                        : realRatingsError
+                                                          ? "Retry Loading More"
+                                                          : "Load More Ratings"}
+                                                </button>
+                                            )}
                                     </div>
                                 )}
-                        </>
-                    )}
+                            </>
+                        )}
 
-                    {activeSection === "tags" && (
-                        <>
-                            <h3>Following Tags</h3>
+                        {activeSection === "tags" && (
+                            <>
+                                <h3>Following Tags</h3>
 
-                            <p className="settings-description">
-                                Manage the topics you follow on
-                                Campus Makers.
-                            </p>
-
-                            {loading && (
                                 <p className="settings-description">
-                                    Loading followed tags...
+                                    Manage the topics you follow
+                                    on Campus Makers.
                                 </p>
-                            )}
 
-                            {loadError && (
-                                <p
-                                    className="settings-form-error"
-                                    role="alert">
-                                    {loadError}
-                                </p>
-                            )}
+                                {loading && (
+                                    <p className="settings-description">
+                                        Loading followed tags...
+                                    </p>
+                                )}
 
-                            {!loading && (
-                                <div className="settings-list">
-                                    {followedTags.length ===
-                                        0 && (
-                                        <p className="settings-empty">
-                                            You're not following
-                                            any tags yet.
+                                {loadError && (
+                                    <p
+                                        className="settings-form-error"
+                                        role="alert">
+                                        {loadError}
+                                    </p>
+                                )}
+
+                                {!loading && !loadError && (
+                                    <div className="settings-list">
+                                        {followedTags.length ===
+                                            0 && (
+                                            <p className="settings-empty">
+                                                You're not
+                                                following any
+                                                tags yet.
+                                            </p>
+                                        )}
+
+                                        {followedTags.map(
+                                            (tag) => (
+                                                <div
+                                                    className="settings-tag-row"
+                                                    key={
+                                                        tag.id
+                                                    }>
+                                                    <strong>
+                                                        #
+                                                        {
+                                                            tag.name
+                                                        }
+                                                    </strong>
+
+                                                    <button
+                                                        type="button"
+                                                        className="settings-action-danger"
+                                                        disabled={
+                                                            busy
+                                                        }
+                                                        onClick={() =>
+                                                            unfollowTag(
+                                                                tag
+                                                            )
+                                                        }>
+                                                        Unfollow
+                                                    </button>
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+
+                                <form
+                                    className="settings-form"
+                                    onSubmit={addTag}>
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="settings-new-tag">
+                                        Follow another tag
+                                    </label>
+
+                                    <input
+                                        id="settings-new-tag"
+                                        className="settings-input"
+                                        value={newTag}
+                                        maxLength={40}
+                                        onChange={(event) =>
+                                            setNewTag(
+                                                event.target
+                                                    .value
+                                            )
+                                        }
+                                        placeholder="e.g. jewelry"
+                                        required
+                                    />
+
+                                    {tagSearchLoading && (
+                                        <p
+                                            className="settings-description"
+                                            role="status">
+                                            Searching tags...
                                         </p>
                                     )}
 
-                                    {followedTags.map((tag) => (
-                                        <div
-                                            className="settings-tag-row"
-                                            key={tag}>
-                                            <strong>
-                                                #{tag}
-                                            </strong>
+                                    {tagSearchError && (
+                                        <p
+                                            className="settings-form-error"
+                                            role="alert">
+                                            {tagSearchError}
+                                        </p>
+                                    )}
 
-                                            <button
-                                                type="button"
-                                                className="settings-action-danger"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    unfollowTag(
-                                                        tag
+                                    {!tagSearchLoading &&
+                                        !tagSearchError &&
+                                        tagSuggestions.length ===
+                                            0 && (
+                                            <p className="settings-description">
+                                                No tags
+                                                available yet.
+                                                Tags are created
+                                                when community
+                                                posts are
+                                                published with
+                                                tags.
+                                            </p>
+                                        )}
+
+                                    {tagSuggestions.length >
+                                        0 && (
+                                        <div className="settings-list">
+                                            <p className="settings-description">
+                                                Available tags —
+                                                select one to
+                                                follow:
+                                            </p>
+
+                                            <div className="settings-inline-actions">
+                                                {tagSuggestions
+                                                    .filter(
+                                                        (tag) =>
+                                                            !followedTags.some(
+                                                                (
+                                                                    followed
+                                                                ) =>
+                                                                    followed.id ===
+                                                                    tag.id
+                                                            )
                                                     )
-                                                }>
-                                                Unfollow
-                                            </button>
+                                                    .slice(0, 8)
+                                                    .map(
+                                                        (
+                                                            tag
+                                                        ) => (
+                                                            <button
+                                                                key={
+                                                                    tag.id
+                                                                }
+                                                                type="button"
+                                                                className="settings-action"
+                                                                onClick={() =>
+                                                                    setNewTag(
+                                                                        tag.name
+                                                                    )
+                                                                }>
+                                                                #
+                                                                {
+                                                                    tag.name
+                                                                }
+                                                            </button>
+                                                        )
+                                                    )}
+                                            </div>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
+                                    )}
 
-                            <form
-                                className="settings-form"
-                                onSubmit={addTag}>
-                                <label
-                                    className="settings-field"
-                                    htmlFor="settings-new-tag">
-                                    Follow another tag
-                                </label>
+                                    <button
+                                        type="submit"
+                                        className="settings-action"
+                                        disabled={
+                                            busy ||
+                                            !newTag.trim()
+                                        }>
+                                        Follow Tag
+                                    </button>
+                                </form>
+                            </>
+                        )}
 
-                                <input
-                                    id="settings-new-tag"
-                                    className="settings-input"
-                                    value={newTag}
-                                    maxLength={40}
-                                    onChange={(event) =>
-                                        setNewTag(
-                                            event.target.value
-                                        )
-                                    }
-                                    placeholder="e.g. jewelry"
-                                    required
-                                />
+                        {["activities", "tags"].includes(
+                            activeSection
+                        ) && (
+                            <>
+                                {actionError && (
+                                    <p
+                                        className="settings-form-error"
+                                        role="alert">
+                                        {actionError}
+                                    </p>
+                                )}
 
-                                <button
-                                    type="submit"
-                                    className="settings-action"
-                                    disabled={
-                                        busy || !newTag.trim()
-                                    }>
-                                    Follow Tag
-                                </button>
-                            </form>
-                        </>
-                    )}
-
-                    {["activities", "tags"].includes(
-                        activeSection
-                    ) && (
-                        <>
-                            {actionError && (
-                                <p
-                                    className="settings-form-error"
-                                    role="alert">
-                                    {actionError}
-                                </p>
-                            )}
-
-                            {feedback && (
-                                <p
-                                    className="settings-note"
-                                    role="status">
-                                    {feedback}
-                                </p>
-                            )}
-                        </>
-                    )}
-
-                    {activeSection === "report" && (
-                        <>
-                            <h3>Report a Problem</h3>
-
-                            <p className="settings-description">
-                                Report issues with products,
-                                users, or the Campus Makers app.
-                            </p>
-
-                            <p className="settings-note settings-demo-note">
-                                Demo preview — this form does
-                                not send or save reports yet.
-                            </p>
-
-                            <form
-                                className="settings-form"
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    setReportPreview(true);
-                                }}>
-                                <label
-                                    className="settings-field"
-                                    htmlFor="report-type">
-                                    What are you reporting?
-                                </label>
-
-                                <select
-                                    id="report-type"
-                                    className="settings-input"
-                                    value={reportType}
-                                    onChange={(event) => {
-                                        setReportType(
-                                            event.target.value
-                                        );
-                                        setReportPreview(false);
-                                    }}>
-                                    <option value="product">
-                                        Product or Listing
-                                    </option>
-                                    <option value="user">
-                                        User or Seller
-                                    </option>
-                                    <option value="app">
-                                        Technical Issue
-                                    </option>
-                                    <option value="other">
-                                        Other
-                                    </option>
-                                </select>
-
-                                <label
-                                    className="settings-field"
-                                    htmlFor="report-subject">
-                                    Subject
-                                </label>
-
-                                <input
-                                    id="report-subject"
-                                    className="settings-input"
-                                    value={reportSubject}
-                                    maxLength={120}
-                                    required
-                                    placeholder="Briefly describe the issue"
-                                    onChange={(event) => {
-                                        setReportSubject(
-                                            event.target.value
-                                        );
-                                        setReportPreview(false);
-                                    }}
-                                />
-
-                                <label
-                                    className="settings-field"
-                                    htmlFor="report-description">
-                                    Description
-                                </label>
-
-                                <textarea
-                                    id="report-description"
-                                    className="settings-textarea"
-                                    rows={5}
-                                    maxLength={2000}
-                                    required
-                                    placeholder="Tell us what happened..."
-                                    value={reportDescription}
-                                    onChange={(event) => {
-                                        setReportDescription(
-                                            event.target.value
-                                        );
-                                        setReportPreview(false);
-                                    }}
-                                />
-
-                                <button
-                                    type="submit"
-                                    className="settings-action">
-                                    Preview Report
-                                </button>
-
-                                {reportPreview && (
+                                {feedback && (
                                     <p
                                         className="settings-note"
                                         role="status">
-                                        Your report form is
-                                        complete. This is a demo
-                                        preview; nothing has
-                                        been submitted.
+                                        {feedback}
                                     </p>
                                 )}
-                            </form>
-                        </>
-                    )}
+                            </>
+                        )}
 
-                    {activeSection === "about" && (
-                        <>
-                            <h3>About Campus Makers</h3>
+                        {activeSection === "report" && (
+                            <>
+                                <h3>Report a Problem</h3>
 
-                            <p className="settings-description">
-                                Campus Makers is a
-                                student-focused marketplace
-                                connecting campus creators with
-                                students who want to discover
-                                and support their work.
-                            </p>
-
-                            <p className="settings-description">
-                                Our goal is to make it easier to
-                                discover handmade products,
-                                connect with creators, and
-                                participate in campus events.
-                            </p>
-                        </>
-                    )}
-
-                    {activeSection === "contact" && (
-                        <>
-                            <h3>Contact Us</h3>
-
-                            <p className="settings-description">
-                                Have a question, suggestion, or
-                                issue?
-                            </p>
-
-                            <p className="settings-note">
-                                Our support contact details will
-                                be available in a future update.
-                            </p>
-
-                            <button
-                                type="button"
-                                className="settings-action"
-                                onClick={() =>
-                                    setActiveSection("report")
-                                }>
-                                Open Report Form
-                            </button>
-                        </>
-                    )}
-
-                    {activeSection === "logout" && (
-                        <>
-                            <h3>Log Out</h3>
-
-                            <p className="settings-description">
-                                Sign out of your Campus Makers
-                                account.
-                            </p>
-
-                            <button
-                                type="button"
-                                className="settings-action"
-                                onClick={logout}
-                                disabled={logoutBusy}>
-                                {logoutBusy
-                                    ? "Signing out…"
-                                    : "Log Out"}
-                            </button>
-
-                            {logoutError && (
-                                <p
-                                    role="alert"
-                                    className="settings-form-error">
-                                    {logoutError}
+                                <p className="settings-description">
+                                    Report issues with products,
+                                    users, or the Campus Makers
+                                    app.
                                 </p>
-                            )}
-                        </>
-                    )}
 
-                    {activeSection === "delete" && (
-                        <>
-                            <h3>Delete Account</h3>
+                                <p className="settings-note settings-demo-note">
+                                    Demo preview — this form
+                                    does not send or save
+                                    reports yet.
+                                </p>
 
-                            <p className="settings-description">
-                                Account deletion will allow
-                                users to request removal of
-                                their Campus Makers account.
-                            </p>
+                                <form
+                                    className="settings-form"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        setReportPreview(true);
+                                    }}>
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="report-type">
+                                        What are you reporting?
+                                    </label>
 
-                            <p className="settings-warning">
-                                This permanently deletes your
-                                account, store, listings, posts,
-                                comments, messages, and follows.
-                                Open orders will be cancelled.
-                                This cannot be undone.
-                            </p>
-
-                            <form
-                                className="settings-form"
-                                onSubmit={deleteAccount}>
-                                <label
-                                    className="settings-field"
-                                    htmlFor="settings-delete-confirm">
-                                    Type{" "}
-                                    <code
-                                        style={{
-                                            userSelect: "all",
-                                            fontWeight: 700
+                                    <select
+                                        id="report-type"
+                                        className="settings-input"
+                                        value={reportType}
+                                        onChange={(event) => {
+                                            setReportType(
+                                                event.target
+                                                    .value
+                                            );
+                                            setReportPreview(
+                                                false
+                                            );
                                         }}>
-                                        {accountUsername}
-                                    </code>{" "}
-                                    to confirm
-                                </label>
+                                        <option value="product">
+                                            Product or Listing
+                                        </option>
+                                        <option value="user">
+                                            User or Seller
+                                        </option>
+                                        <option value="app">
+                                            Technical Issue
+                                        </option>
+                                        <option value="other">
+                                            Other
+                                        </option>
+                                    </select>
 
-                                <input
-                                    id="settings-delete-confirm"
-                                    className="settings-input"
-                                    value={deleteConfirm}
-                                    autoComplete="off"
-                                    autoCapitalize="off"
-                                    spellCheck={false}
-                                    onChange={(event) =>
-                                        setDeleteConfirm(
-                                            event.target.value
-                                        )
-                                    }
-                                    placeholder={
-                                        accountUsername
-                                    }
-                                />
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="report-subject">
+                                        Subject
+                                    </label>
+
+                                    <input
+                                        id="report-subject"
+                                        className="settings-input"
+                                        value={reportSubject}
+                                        maxLength={120}
+                                        required
+                                        placeholder="Briefly describe the issue"
+                                        onChange={(event) => {
+                                            setReportSubject(
+                                                event.target
+                                                    .value
+                                            );
+                                            setReportPreview(
+                                                false
+                                            );
+                                        }}
+                                    />
+
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="report-description">
+                                        Description
+                                    </label>
+
+                                    <textarea
+                                        id="report-description"
+                                        className="settings-textarea"
+                                        rows={5}
+                                        maxLength={2000}
+                                        required
+                                        placeholder="Tell us what happened..."
+                                        value={
+                                            reportDescription
+                                        }
+                                        onChange={(event) => {
+                                            setReportDescription(
+                                                event.target
+                                                    .value
+                                            );
+                                            setReportPreview(
+                                                false
+                                            );
+                                        }}
+                                    />
+
+                                    <button
+                                        type="submit"
+                                        className="settings-action">
+                                        Preview Report
+                                    </button>
+
+                                    {reportPreview && (
+                                        <p
+                                            className="settings-note"
+                                            role="status">
+                                            Your report form is
+                                            complete. This is a
+                                            demo preview;
+                                            nothing has been
+                                            submitted.
+                                        </p>
+                                    )}
+                                </form>
+                            </>
+                        )}
+
+                        {activeSection === "about" && (
+                            <>
+                                <h3>About Campus Makers</h3>
+
+                                <p className="settings-description">
+                                    Campus Makers is a
+                                    student-focused marketplace
+                                    connecting campus creators
+                                    with students who want to
+                                    discover and support their
+                                    work.
+                                </p>
+
+                                <p className="settings-description">
+                                    Our goal is to make it
+                                    easier to discover handmade
+                                    products, connect with
+                                    creators, and participate in
+                                    campus events.
+                                </p>
+                            </>
+                        )}
+
+                        {activeSection === "contact" && (
+                            <>
+                                <h3>Contact Us</h3>
+
+                                <p className="settings-description">
+                                    Have a question, suggestion,
+                                    or issue?
+                                </p>
+
+                                <p className="settings-note">
+                                    Our support contact details
+                                    will be available in a
+                                    future update.
+                                </p>
 
                                 <button
-                                    type="submit"
-                                    className="settings-action settings-action-danger"
-                                    disabled={
-                                        !deleteMatches ||
-                                        deleteBusy
+                                    type="button"
+                                    className="settings-action"
+                                    onClick={() =>
+                                        setActiveSection(
+                                            "report"
+                                        )
                                     }>
-                                    {deleteBusy
-                                        ? "Deleting…"
-                                        : "Permanently Delete Account"}
+                                    Open Report Form
                                 </button>
-                            </form>
+                            </>
+                        )}
 
-                            {deleteError && (
-                                <p
-                                    role="alert"
-                                    className="settings-form-error">
-                                    {deleteError}
+                        {activeSection === "logout" && (
+                            <>
+                                <h3>Log Out</h3>
+
+                                <p className="settings-description">
+                                    Sign out of your Campus
+                                    Makers account.
                                 </p>
-                            )}
-                        </>
-                    )}
-                </section>
+
+                                <button
+                                    type="button"
+                                    className="settings-action"
+                                    onClick={logout}
+                                    disabled={logoutBusy}>
+                                    {logoutBusy
+                                        ? "Signing out…"
+                                        : "Log Out"}
+                                </button>
+
+                                {logoutError && (
+                                    <p
+                                        role="alert"
+                                        className="settings-form-error">
+                                        {logoutError}
+                                    </p>
+                                )}
+                            </>
+                        )}
+
+                        {activeSection === "delete" && (
+                            <>
+                                <h3>Delete Account</h3>
+
+                                <p className="settings-description">
+                                    Account deletion will allow
+                                    users to request removal of
+                                    their Campus Makers account.
+                                </p>
+
+                                <p className="settings-warning">
+                                    This permanently deletes
+                                    your account, store,
+                                    listings, posts, comments,
+                                    messages, and follows. Open
+                                    orders will be cancelled.
+                                    This cannot be undone.
+                                </p>
+
+                                <form
+                                    className="settings-form"
+                                    onSubmit={deleteAccount}>
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="settings-delete-confirm">
+                                        Type{" "}
+                                        <code
+                                            style={{
+                                                userSelect:
+                                                    "all",
+                                                fontWeight: 700
+                                            }}>
+                                            {accountUsername}
+                                        </code>{" "}
+                                        to confirm
+                                    </label>
+
+                                    <input
+                                        id="settings-delete-confirm"
+                                        className="settings-input"
+                                        value={deleteConfirm}
+                                        autoComplete="off"
+                                        autoCapitalize="off"
+                                        spellCheck={false}
+                                        onChange={(event) =>
+                                            setDeleteConfirm(
+                                                event.target
+                                                    .value
+                                            )
+                                        }
+                                        placeholder={
+                                            accountUsername
+                                        }
+                                    />
+
+                                    <button
+                                        type="submit"
+                                        className="settings-action settings-action-danger"
+                                        disabled={
+                                            !deleteMatches ||
+                                            deleteBusy
+                                        }>
+                                        {deleteBusy
+                                            ? "Deleting…"
+                                            : "Permanently Delete Account"}
+                                    </button>
+                                </form>
+
+                                {deleteError && (
+                                    <p
+                                        role="alert"
+                                        className="settings-form-error">
+                                        {deleteError}
+                                    </p>
+                                )}
+                            </>
+                        )}
+                    </section>
+                )}
             </div>
         </div>
     );
