@@ -77,8 +77,46 @@ export async function updateSellerStore(storeId, name) {
     );
 
     if (!payload?.data?.id) {
-        throw new Error("Shop name update could not be confirmed.");
+        throw new Error(
+            "Shop name update could not be confirmed."
+        );
     }
 
     return payload.data;
+}
+
+// Fetch one page of real customer reviews from PostgreSQL.
+export async function getSellerReviews(
+    storeId,
+    { limit = 20, offset = 0, signal } = {}
+) {
+    if (!storeId) {
+        throw new Error("Seller store could not be found.");
+    }
+
+    const params = new URLSearchParams({
+        storeId: String(storeId),
+        limit: String(limit),
+        offset: String(offset)
+    });
+
+    const response = await fetch(
+        `${API_ORIGIN}/api/reviews?${params}`,
+        { signal }
+    );
+
+    const payload = await readResponse(
+        response,
+        "Unable to load your customer reviews."
+    );
+
+    if (!Array.isArray(payload?.data)) {
+        throw new Error("Customer reviews are unavailable.");
+    }
+
+    return {
+        reviews: payload.data,
+        total:
+            payload.pagination?.total ?? payload.total ?? null
+    };
 }
