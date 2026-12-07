@@ -11,6 +11,76 @@ import validate from "../middleware/validate.js";
 
 const router = Router();
 
+// Submit a problem report from the Settings page.
+router.post(
+    "/me/reports",
+    requireAuth,
+    validate({
+        body: z.object({
+            type: z.enum(["product", "user", "app", "other"]),
+            subject: z.string().trim().min(1).max(120),
+            description: z.string().trim().min(1).max(2000)
+        })
+    }),
+    async (req, res) => {
+        const { type, subject, description } = req.data.body;
+
+        const report = await one(
+            `insert into user_reports
+                (reporter_id, type, subject, description)
+             values ($1, $2, $3, $4)
+             returning
+                id,
+                type,
+                subject,
+                status,
+                created_at as "createdAt"`,
+            [req.user.id, type, subject, description]
+        );
+
+        res.status(201).json({ data: report });
+    }
+);
+
+// Save Contact Us requests in the existing admin reports inbox.
+router.post(
+    "/me/contact",
+    requireAuth,
+    validate({
+        body: z.object({
+            topic: z.enum([
+                "question",
+                "feedback",
+                "suggestion",
+                "other"
+            ]),
+            subject: z.string().trim().min(1).max(90),
+            message: z.string().trim().min(1).max(2000)
+        })
+    }),
+    async (req, res) => {
+        const { topic, subject, message } = req.data.body;
+        const contact = await one(
+            `insert into user_reports
+                (reporter_id, type, subject, description)
+             values ($1, 'contact', $2, $3)
+             returning
+                id,
+                type,
+                subject,
+                status,
+                created_at as "createdAt"`,
+            [
+                req.user.id,
+                `Contact (${topic}): ${subject}`,
+                message
+            ]
+        );
+
+        res.status(201).json({ data: contact });
+    }
+);
+
 const profileSql = (whereColumn, includePrivate) => `
     select
         u.id,
@@ -196,6 +266,78 @@ router.get(
              where p.author_id = $1
                and p.moderation_status = 'approved'
              order by c.created_at desc, c.id desc
+             limit $2 offset $3`,
+            [req.user.id, limit, offset]
+        );
+
+        res.json(paginated(rows, { limit, offset }));
+    }
+);
+
+// Get approved community posts and product listings liked by the user.
+router.get(
+    "/me/liked-posts",
+    requireAuth,
+    validate({ query: z.object(pagination) }),
+    async (req, res) => {
+        const { limit, offset } = req.data.query;
+
+        const rows = await many(
+            `with liked_content as (
+                select
+                    'post'::text as kind,
+                    p.id as "postId",
+                    null::bigint as "listingId",
+                    p.caption,
+                    p.type::text as type,
+                    p.media_url as "mediaUrl",
+                    p.created_at as "createdAt",
+                    u.username as "authorUsername",
+                    coalesce((
+                        select json_agg(t.name order by t.name)
+                        from post_tags pt
+                        join tags t on t.id = pt.tag_id
+                        where pt.post_id = p.id
+                    ), '[]'::json) as tags
+                from post_likes pl
+                join posts p on p.id = pl.post_id
+                join users u on u.id = p.author_id
+                where pl.user_id = $1
+                  and p.moderation_status = 'approved'
+
+                union all
+
+                select
+                    'listing'::text as kind,
+                    null::bigint as "postId",
+                    l.id as "listingId",
+                    l.title as caption,
+                    'image'::text as type,
+                    (
+                        select i.url
+                        from listing_images i
+                        where i.listing_id = l.id
+                        order by i.position, i.id
+                        limit 1
+                    ) as "mediaUrl",
+                    l.created_at as "createdAt",
+                    u.username as "authorUsername",
+                    coalesce((
+                        select json_agg(t.name order by t.name)
+                        from listing_tags lt
+                        join tags t on t.id = lt.tag_id
+                        where lt.listing_id = l.id
+                    ), '[]'::json) as tags
+                from listing_likes ll
+                join listings l on l.id = ll.listing_id
+                join stores s on s.id = l.store_id
+                join users u on u.id = s.owner_id
+                where ll.user_id = $1
+                  and l.moderation_status = 'approved'
+             )
+             select liked_content.*, count(*) over ()::int as "totalCount"
+             from liked_content
+             order by "createdAt" desc, kind, coalesce("postId", "listingId") desc
              limit $2 offset $3`,
             [req.user.id, limit, offset]
         );

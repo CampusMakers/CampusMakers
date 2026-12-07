@@ -16,6 +16,13 @@ export default function AdminPanel() {
         events: [],
         pendingCount: 0
     });
+    // Reports submitted through Settings.
+    const [reports, setReports] = useState([]);
+    const [reportsLoading, setReportsLoading] = useState(true);
+    const [reportsError, setReportsError] = useState("");
+    // Track which report is being updated.
+    const [updatingReportId, setUpdatingReportId] =
+        useState(null);
     const [caption, setCaption] = useState(""),
         [pinned, setPinned] = useState(true),
         [busy, setBusy] = useState(false),
@@ -40,6 +47,42 @@ export default function AdminPanel() {
             clearInterval(timer);
         };
     }, []);
+
+    // Load user-submitted problem reports.
+    useEffect(() => {
+        let cancelled = false;
+
+        api("/admin/reports")
+            .then((data) => {
+                if (cancelled) return;
+
+                if (!Array.isArray(data)) {
+                    throw new Error(
+                        "Invalid reports response."
+                    );
+                }
+
+                setReports(data);
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setReportsError(
+                        error.message ||
+                            "Unable to load reports."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setReportsLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     async function act(path, method, body) {
         setBusy(true);
         setError("");
@@ -58,6 +101,38 @@ export default function AdminPanel() {
             return false;
         } finally {
             setBusy(false);
+        }
+    }
+    // Update a report's status in PostgreSQL.
+    async function updateReportStatus(reportId, status) {
+        if (updatingReportId !== null) return;
+
+        setUpdatingReportId(reportId);
+        setReportsError("");
+
+        try {
+            const updated = await api(
+                `/admin/reports/${reportId}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({ status })
+                }
+            );
+
+            // Update the report displayed in the Admin Panel.
+            setReports((current) =>
+                current.map((report) =>
+                    report.id === reportId
+                        ? { ...report, ...updated }
+                        : report
+                )
+            );
+        } catch (error) {
+            setReportsError(
+                error.message || "Unable to update report."
+            );
+        } finally {
+            setUpdatingReportId(null);
         }
     }
     return (
@@ -81,6 +156,88 @@ export default function AdminPanel() {
                 once; a second rejection is final.
             </p>
             {error && <p role="alert">{error}</p>}
+            {/* Reports submitted through Settings. */}
+            <section className="admin-reports">
+                <h3>User Reports</h3>
+
+                {reportsLoading && (
+                    <p role="status">Loading reports...</p>
+                )}
+
+                {reportsError && (
+                    <p role="alert">{reportsError}</p>
+                )}
+
+                {!reportsLoading &&
+                    !reportsError &&
+                    reports.length === 0 && (
+                        <p>
+                            No problem reports have been
+                            submitted.
+                        </p>
+                    )}
+
+                {!reportsLoading &&
+                    reports.map((report) => (
+                        <article key={report.id}>
+                            <h4>{report.subject}</h4>
+
+                            <p>
+                                Reported by @
+                                {report.reporterUsername ||
+                                    "Unknown user"}
+                            </p>
+
+                            <p>
+                                Type: {report.type} · Submitted:{" "}
+                                {new Date(
+                                    report.createdAt
+                                ).toLocaleString()}
+                            </p>
+
+                            <p>{report.description}</p>
+
+                            <label
+                                htmlFor={`report-status-${report.id}`}>
+                                Report status
+                            </label>
+
+                            <select
+                                id={`report-status-${report.id}`}
+                                value={report.status}
+                                className="admin-report-status"
+
+                                disabled={
+                                    updatingReportId !== null
+                                }
+                                onChange={(event) =>
+                                    updateReportStatus(
+                                        report.id,
+                                        event.target.value
+                                    )
+                                }>
+                                <option value="open">
+                                    Open
+                                </option>
+                                <option value="in_review">
+                                    In Review
+                                </option>
+                                <option value="resolved">
+                                    Resolved
+                                </option>
+                                <option value="dismissed">
+                                    Dismissed
+                                </option>
+                            </select>
+
+                            {updatingReportId === report.id && (
+                                <p role="status">
+                                    Updating report...
+                                </p>
+                            )}
+                        </article>
+                    ))}
+            </section>
             {["posts", "listings", "events"].map((kind) => (
                 <section key={kind}>
                     <h3>
