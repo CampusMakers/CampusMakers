@@ -25,6 +25,12 @@ export const listingSelect = (params, viewerId) => `
             from listing_images i
             where i.listing_id = l.id
         ), '[]'::json) as images,
+        coalesce((
+            select json_agg(t.name order by t.name)
+            from listing_tags lt
+            join tags t on t.id = lt.tag_id
+            where lt.listing_id = l.id
+        ), '[]'::json) as tags,
         ${viewerId ? `exists (select 1 from saved_listings sl where sl.listing_id = l.id and sl.user_id = ${params.add(viewerId)})` : "false"} as "isSaved",
         count(*) over ()::int as "totalCount"
     from listings l

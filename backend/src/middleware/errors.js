@@ -40,8 +40,16 @@ export const errorHandler = (error, req, res, next) => {
 
     const mapped = postgresErrors[error?.code];
     if (mapped) {
+        const duplicateShopName =
+            error?.code === "23505" &&
+            error?.constraint === "stores_name_unique";
+
+        const message = duplicateShopName
+            ? "This shop name is already taken. Please choose another."
+            : mapped[1];
+
         return res.status(mapped[0]).json({
-            error: { message: mapped[1], details: config.env === "production" ? undefined : error.detail }
+            error: { message, details: config.env === "production" ? undefined : error.detail }
         });
     }
 

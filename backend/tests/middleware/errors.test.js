@@ -68,6 +68,32 @@ describe("errorHandler", () => {
         }
     });
 
+    it("returns a specific error for duplicate shop names", () => {
+        const res = handle({
+            code: "23505",
+            constraint: "stores_name_unique"
+        });
+
+        assert.equal(res.statusCode, 409);
+        assert.equal(
+            res.body.error.message,
+            "This shop name is already taken. Please choose another."
+        );
+    });
+
+    it("keeps the generic error for other duplicate values", () => {
+        const res = handle({
+            code: "23505",
+            constraint: "users_username_key"
+        });
+
+        assert.equal(res.statusCode, 409);
+        assert.equal(
+            res.body.error.message,
+            "A record with these values already exists"
+        );
+    });
+
     it("hides unknown errors behind a 500", (t) => {
         t.mock.method(console, "error", () => {});
         const res = handle(new Error("secret"));

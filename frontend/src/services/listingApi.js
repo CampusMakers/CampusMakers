@@ -223,7 +223,10 @@ export async function getPublicListings() {
             creator: `@${listing.store?.owner?.username || "maker"}`,
             type: "listing",
             caption: item.name,
-            tags: [],
+            // Preserve the listing tags returned by PostgreSQL.
+            tags: Array.isArray(listing.tags)
+                ? listing.tags
+                : [],
             layout: "portrait",
             tone: "peach",
             store: listing.store

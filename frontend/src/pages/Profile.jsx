@@ -17,6 +17,7 @@ import OrderHistory from "./OrderHistory";
 import BecomeSeller from "./BecomeSeller";
 import Settings from "./Settings";
 import EditProfile from "./EditProfile";
+import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
 import Messages from "./Messages";
 import Conversation from "./Conversation";
 import SellerListingForm from "./SellerListingForm";
@@ -26,11 +27,11 @@ import "./Profile.css";
 import "./SellerWorkspace.css";
 import "./ProfileSections.css";
 import { previewStore } from "../services/previewStore";
-import { uploadPhoto } from "../services/previewPhotos";
 import {
     updateMyProfile,
     uploadProfilePhoto
 } from "../services/profileApi";
+import { updateSellerStore } from "../services/sellerApi";
 import { AUTH_CHANGE_EVENT } from "../services/authApi";
 import { useFollows } from "../services/useFollows";
 import {
@@ -283,7 +284,6 @@ function Profile({
             unsupported.push("condition");
         }
         if (listingData.color) unsupported.push("color");
-        if (listingData.tags?.length) unsupported.push("tags");
         if (listingData.pickupLocation) {
             unsupported.push("pickup location");
         }
@@ -306,7 +306,8 @@ function Profile({
             type: "product",
             quantity: listingData.quantity,
             price: listingData.price,
-            salePrice: listingData.salePrice
+            salePrice: listingData.salePrice,
+            tags: listingData.tags
         };
 
         if (editingListing) {
@@ -377,6 +378,15 @@ function Profile({
 
     const [profile, setProfile] = useState(initialProfile);
 
+    // Show a newly saved shop name immediately.
+    const [shopNameOverride, setShopNameOverride] =
+        useState(null);
+
+    // Clear the previous account's shop name when accounts change.
+    useEffect(() => {
+        setShopNameOverride(null);
+    }, [user?.id]);
+
     // Reflect account changes reloaded from the server after a refresh or save.
     useEffect(() => {
         setProfile(initialProfile);
@@ -384,6 +394,7 @@ function Profile({
 
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [photoError, setPhotoError] = useState("");
+    const [cropFile, setCropFile] = useState(null);
     const photoInputRef = useRef(null);
 
     const saveProfile = async (updatedProfile) => {
@@ -391,13 +402,38 @@ function Profile({
             throw new Error("Sign in to edit your account.");
         }
 
+        // Update the store only when its name has changed.
+        const shopName = updatedProfile.shopName?.trim();
+        const currentShopName =
+            shopNameOverride ?? user?.store?.name ?? "";
+
+        if (
+            typeof shopName === "string" &&
+            shopName !== currentShopName.trim()
+        ) {
+            if (!user?.store?.id) {
+                throw new Error(
+                    "Your seller store could not be found."
+                );
+            }
+
+            const updatedStore = await updateSellerStore(
+                user.store.id,
+                shopName
+            );
+
+            // Reflect the saved name without waiting for a refresh.
+            setShopNameOverride(updatedStore.name);
+        }
+
         let image = updatedProfile.image || null;
+
         if (
             image instanceof Blob ||
             (typeof image === "string" &&
                 image.startsWith("data:"))
         ) {
-            // Upload the photo first, then save its public URL in the user record.
+            // Upload the photo before saving its URL.
             image = await uploadProfilePhoto(image);
         }
 
@@ -414,26 +450,72 @@ function Profile({
             bio: saved.bio || "",
             image: saved.image || ""
         });
+
         setShowEditProfile(false);
         setNotice("Profile saved to your account.");
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+
         return true;
     };
 
-    const changePhoto = async (event) => {
+    // Open the cropper instead of uploading the original picture.
+    const changePhoto = (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
+
         if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setPhotoError(
+                "Please select a JPG, PNG, or WebP image."
+            );
+            return;
+        }
+
+        setPhotoError("");
+        setShowAvatarPreview(false);
+        setCropFile(file);
+    };
+
+    // Save the adjusted photo using the existing profile API.
+    const applyCroppedPhoto = async (croppedImage) => {
+        if (uploadingPhoto) return;
+
         setUploadingPhoto(true);
         setPhotoError("");
+
         try {
-            const image = await uploadPhoto(file);
-            await saveProfile({ ...profile, image });
+            await saveProfile({
+                ...profile,
+                image: croppedImage
+            });
+
+            setCropFile(null);
         } catch (error) {
-            setPhotoError(error.message);
+            setPhotoError(
+                error.message ||
+                    "Unable to update profile picture."
+            );
+
+            setCropFile(null);
+            setShowAvatarPreview(true);
         } finally {
             setUploadingPhoto(false);
         }
+    };
+
+    // Cancel editing without changing the saved picture.
+    const cancelPhotoCrop = () => {
+        if (uploadingPhoto) return;
+
+        setCropFile(null);
+        setShowAvatarPreview(true);
     };
 
     // Settings page
@@ -594,6 +676,16 @@ function Profile({
             <div className="profile-page profile-saved-theme">
                 <EditProfile
                     profile={profile}
+                    sellerStore={
+                        mode === "seller" && user?.store
+                            ? {
+                                  ...user.store,
+                                  name:
+                                      shopNameOverride ??
+                                      user.store.name
+                              }
+                            : null
+                    }
                     onBack={() => goBack("profile")}
                     onSave={saveProfile}
                 />
@@ -819,7 +911,13 @@ function Profile({
 
             {/* NAME, USERNAME AND BIO */}
             <div className="profile-bio">
-                <h3>{profile.name}</h3>
+                <h3>
+                    {mode === "seller"
+                        ? (shopNameOverride ??
+                          user?.store?.name ??
+                          profile.name)
+                        : profile.name}
+                </h3>
 
                 <p className="profile-username">
                     @{profile.username}
@@ -1484,6 +1582,14 @@ function Profile({
                         )}
                     </div>
                 </div>
+            )}
+            {cropFile && (
+                <ProfilePhotoCropper
+                    file={cropFile}
+                    onApply={applyCroppedPhoto}
+                    onCancel={cancelPhotoCrop}
+                    saving={uploadingPhoto}
+                />
             )}
         </div>
     );

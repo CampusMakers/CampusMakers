@@ -192,7 +192,11 @@ router.post(
                 .default(1),
             price: money,
             salePrice: money.nullable().optional(),
-            imageUrls: z.array(z.url()).max(10).default([])
+            imageUrls: z.array(z.url()).max(10).default([]),
+            tags: z
+                .array(z.string().trim().min(1).max(40))
+                .max(5)
+                .default([])
         })
     }),
     async (req, res) => {
@@ -227,6 +231,25 @@ router.post(
                 ]
             );
             const newId = created.rows[0].id;
+            // Save listing tags using the shared tags table.
+            const tags = [...new Set(body.tags)];
+
+            if (tags.length) {
+                await client.query(
+                    `insert into tags (name)
+         select unnest($1::text[])
+         on conflict (name) do nothing`,
+                    [tags]
+                );
+
+                await client.query(
+                    `insert into listing_tags (listing_id, tag_id)
+         select $1, id
+         from tags
+         where name = any($2::text[])`,
+                    [newId, tags]
+                );
+            }
             if (body.imageUrls.length) {
                 await client.query(
                     `insert into listing_images (listing_id, url, position)
@@ -275,7 +298,11 @@ router.patch(
                     .optional(),
                 price: money.optional(),
                 salePrice: money.nullable().optional(),
-                active: z.boolean().optional()
+                active: z.boolean().optional(),
+                tags: z
+                    .array(z.string().trim().min(1).max(40))
+                    .max(5)
+                    .optional()
             })
             .refine(
                 (body) => Object.keys(body).length > 0,
