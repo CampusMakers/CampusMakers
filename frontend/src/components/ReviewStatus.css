@@ -1,0 +1,20 @@
+.review-status form {
+    display: grid;
+    gap: 8px;
+}
+.review-status textarea {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid #817364;
+    border-radius: 8px;
+    padding: 10px;
+    font: inherit;
+    resize: vertical;
+}
+.review-status textarea[aria-invalid="true"] {
+    border: 2px solid #b42318;
+}
+.review-status [role="alert"] {
+    color: #b42318;
+    margin: 0;
+}

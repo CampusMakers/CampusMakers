@@ -1,3 +1,4 @@
+import { goBack } from "../services/navigation";
 import { useEffect, useState } from "react";
 import { PostComposer } from "./SellerTools";
 import SellerListingForm from "./SellerListingForm";
@@ -96,7 +97,7 @@ export default function SellerDemo() {
     const shownPosts = posts.filter(post => Boolean(post.is_event) === (tab === "Events"));
     return (
         <section className="seller-demo-page">
-            <button type="button" className="cart-back" onClick={() => { window.location.hash = "home"; }}>← Back to Home</button>
+            <button type="button" className="cart-back" onClick={() => { goBack("home"); }}>← Back</button>
             <p className="seller-demo-banner">SELLER STUDIO PREVIEW — sample data, browser-only changes, no production access</p>
             <div className="seller-demo-header">
                 <span className="seller-demo-avatar">CM</span>

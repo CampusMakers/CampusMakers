@@ -1,8 +1,10 @@
+/* Seller listing form — Campus Makers */
 .seller-listing-page {
     width: 100%;
     max-width: 780px;
+    min-width: 0;
     margin: 0 auto;
-    padding: 20px 0 40px;
+    padding: 20px clamp(12px, 3vw, 28px) 40px;
     box-sizing: border-box;
     color: #3d2c1e;
 }
@@ -10,6 +12,7 @@
 .seller-listing-page-header {
     margin-bottom: 25px;
 }
+
 .seller-listing-back {
     padding: 8px 0;
     margin-bottom: 20px;
@@ -20,21 +23,25 @@
     font-weight: 700;
     cursor: pointer;
 }
+
 .seller-listing-back:hover {
     text-decoration: underline;
 }
+
 .seller-listing-title > span {
     color: #a36500;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 2px;
 }
+
 .seller-listing-title h2 {
     margin: 8px 0;
     color: #3d2c1e;
     font-size: 30px;
     font-weight: 800;
 }
+
 .seller-listing-title p {
     margin: 0;
     color: #85745e;
@@ -42,43 +49,56 @@
     line-height: 1.6;
 }
 
+/* Form sections and inputs */
 .seller-listing-section {
     display: flex;
     flex-direction: column;
     gap: 13px;
+    min-width: 0;
+    max-width: 100%;
     margin-bottom: 20px;
     padding: 24px;
+    box-sizing: border-box;
     border: 1px solid #e5d4b8;
     border-radius: 15px;
     background: #fff8eb;
+    container-type: inline-size;
 }
+
 .seller-listing-section h3 {
     margin: 0 0 3px;
     color: #3d2c1e;
     font-size: 18px;
     font-weight: 800;
 }
+
 .seller-listing-section-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
 }
+
 .seller-listing-section-header span {
     color: #a36500;
     font-size: 12px;
     font-weight: 700;
 }
+
 .seller-listing-section label {
     color: #3d2c1e;
     font-size: 12px;
     font-weight: 700;
 }
+
 .seller-listing-helper {
     margin: 0;
     color: #85745e;
     font-size: 11px;
     line-height: 1.6;
 }
+
 .seller-listing-section input:not([type="file"]),
 .seller-listing-section textarea,
 .seller-listing-section select {
@@ -94,10 +114,19 @@
     font: inherit;
     font-size: 13px;
 }
+
 .seller-listing-section textarea {
     resize: vertical;
     line-height: 1.6;
 }
+
+.seller-listing-section input[type="checkbox"],
+.seller-listing-section input[type="radio"] {
+    display: inline-block;
+    width: auto;
+    accent-color: #a77324;
+}
+
 .seller-listing-section input:focus-visible,
 .seller-listing-section textarea:focus-visible,
 .seller-listing-section select:focus-visible,
@@ -106,13 +135,14 @@
     outline: 2px solid #a36500;
     outline-offset: 3px;
 }
+
 .seller-listing-character-count {
     text-align: right;
     color: #85745e;
     font-size: 10px;
 }
 
-/* Photos: square previews, change cover, remove individual photo. */
+/* Compact photo grid: 4 / 3 / 2 columns based on form width. */
 .seller-listing-file-input {
     position: absolute;
     width: 1px;
@@ -121,51 +151,159 @@
     opacity: 0;
     pointer-events: none;
 }
+
 .seller-listing-photo-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
     gap: 10px;
+    width: 100%;
+    min-width: 0;
 }
+
 .seller-listing-photo-card,
 .seller-listing-add-photo,
 .seller-listing-empty-photo {
     position: relative;
-    aspect-ratio: 1;
+    width: 100%;
     min-width: 0;
+    height: auto;
+    aspect-ratio: 1 / 1;
     overflow: hidden;
     box-sizing: border-box;
     border-radius: 10px;
 }
+
 .seller-listing-photo-card {
     border: 1px solid #d9c6a8;
     background: #ead6ad;
 }
-.seller-listing-photo-card img {
+
+.seller-listing-photo-card > img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
 }
+
+/* Badge or Set cover button in the top-left. */
+.seller-listing-photo-card .seller-listing-cover-label,
+.seller-listing-photo-card .seller-listing-set-cover {
+    position: absolute;
+    z-index: 2;
+    top: 6px;
+    left: 6px;
+    max-width: calc(100% - 46px);
+    padding: 5px 7px;
+    border: 0;
+    border-radius: 6px;
+    background: #805516;
+    color: #fffaf0;
+    font-size: 10px;
+    line-height: 1.2;
+    font-weight: 700;
+}
+
+.seller-listing-photo-card .seller-listing-set-cover {
+    cursor: pointer;
+}
+
+/* Always-visible X in the top-right to delete one photo. */
+.seller-listing-photo-card > .seller-listing-photo-remove {
+    position: absolute;
+    z-index: 3;
+    top: 5px;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(50 34 22 / 88%);
+    color: #fff;
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.seller-listing-photo-card
+    > .seller-listing-photo-remove:hover {
+    background: #a63c30;
+}
+
+/* Reorder buttons stay in the bottom corners of each thumbnail. */
+.seller-listing-photo-card .seller-listing-photo-actions {
+    position: absolute;
+    z-index: 2;
+    inset: auto 5px 5px;
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.seller-listing-photo-card
+    .seller-listing-photo-actions
+    > button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: rgb(255 248 235 / 94%);
+    color: #704b18;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.seller-listing-photo-card
+    .seller-listing-photo-actions
+    > button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.seller-listing-photo-card button:focus-visible {
+    outline: 2px solid #b77c22;
+    outline-offset: -2px;
+}
+
 .seller-listing-add-photo {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 10px;
+    padding: 8px;
     border: 2px dashed #ba9f79;
     background: #f4e7d0;
     color: #704b18;
     cursor: pointer;
 }
+
 .seller-listing-add-photo:hover {
     background: #ead6ad;
 }
+
 .seller-listing-add-photo > span:last-child {
     font-size: 11px;
     font-weight: 700;
     text-align: center;
 }
+
 .seller-listing-camera {
     display: flex;
     align-items: center;
@@ -177,6 +315,7 @@
     font-size: 23px;
     font-weight: 600;
 }
+
 .seller-listing-empty-photo {
     display: flex;
     align-items: center;
@@ -186,72 +325,86 @@
     color: #b0a08d;
     font-size: 11px;
 }
-.seller-listing-cover-label {
-    position: absolute;
-    top: 7px;
-    left: 7px;
-    padding: 5px 8px;
-    border-radius: 5px;
-    background: #a36500;
-    color: white;
-    font-size: 10px;
-    font-weight: 800;
-}
-.seller-listing-photo-actions {
-    position: absolute;
-    inset: auto 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 5px;
-    padding: 6px;
-    background: rgba(39, 28, 18, 0.78);
-}
-.seller-listing-photo-actions button {
-    padding: 5px 7px;
-    border: none;
-    border-radius: 5px;
-    background: #fff8eb;
-    color: #704b18;
-    font-size: 9px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.seller-listing-photo-actions button:last-child {
-    margin-left: auto;
-    padding: 3px 7px;
-    font-size: 15px;
-}
 
+/* Form layout and correctly aligned price prefix. */
 .seller-listing-field-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, 205px), 1fr)
+    );
+    gap: 18px;
+    min-width: 0;
+    max-width: 100%;
 }
+
 .seller-listing-field-grid > div {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
+    display: grid;
+    align-content: start;
+    gap: 8px;
     min-width: 0;
 }
+
+/* One seamless price field with a dedicated dollar prefix. */
 .seller-listing-price-input {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
     border: 1px solid #d9c6a8;
     border-radius: 9px;
     background: #fffdf7;
 }
-.seller-listing-price-input span {
-    padding-left: 15px;
+
+.seller-listing-price-input::before {
+    content: "$";
+    display: flex;
+    flex: 0 0 34px;
+    align-items: center;
+    justify-content: center;
     color: #704b18;
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 700;
+    background: #fffdf7;
+    pointer-events: none;
 }
-.seller-listing-price-input input {
-    flex: 1;
-    border: none !important;
-    background: transparent !important;
+
+.seller-listing-section .seller-listing-price-input > input {
+    display: block;
+    flex: 1 1 0%;
+    width: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 13px 14px 13px 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    background: #fffdf7 !important;
+    box-shadow: none !important;
 }
+
+/* Highlight only the outside edge, not the internal number field. */
+.seller-listing-price-input:focus-within {
+    border-color: #a36500;
+    outline: 2px solid #a36500;
+    outline-offset: 2px;
+}
+
+.seller-listing-section
+    .seller-listing-price-input
+    > input:focus,
+.seller-listing-section
+    .seller-listing-price-input
+    > input:focus-visible {
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: #fffdf7 !important;
+}
+
 .seller-listing-error {
     margin-bottom: 15px;
     padding: 14px;
@@ -262,40 +415,50 @@
     font-size: 12px;
     line-height: 1.6;
 }
+
 .seller-listing-bottom-actions {
     display: flex;
-    justify-content: space-between;
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-top: 24px;
 }
+
 .seller-listing-bottom-actions button {
-    flex: 1;
-    padding: 15px 18px;
-    border-radius: 11px;
+    flex: 1 1 155px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 12px 18px;
+    border-radius: 10px;
     font-size: 13px;
     font-weight: 800;
     cursor: pointer;
 }
+
 .seller-listing-draft-button {
     border: 1px solid #a36500;
     background: #fff8eb;
     color: #704b18;
 }
+
 .seller-listing-draft-button:hover {
     background: #ead6ad;
 }
+
 .seller-listing-publish-button {
     border: 1px solid #a36500;
     background: #a36500;
     color: white;
 }
+
 .seller-listing-publish-button:hover {
     background: #80501a;
 }
-.seller-listing-bottom-actions button:disabled {
-    opacity: 0.5;
+
+.seller-listing-page button:disabled {
+    opacity: 0.55;
     cursor: not-allowed;
 }
+
 .seller-listing-demo-note {
     margin: 16px 0 0;
     text-align: center;
@@ -303,7 +466,7 @@
     font-size: 11px;
 }
 
-/* R03: Own listings get management buttons, not buyer Save buttons. */
+/* Buttons for managing a seller's existing listing. */
 .profile-listing-management {
     display: flex;
     align-items: center;
@@ -312,6 +475,7 @@
     margin-top: 12px;
     border-top: 1px solid #e5d4b8;
 }
+
 .profile-listing-management button {
     flex: 1;
     min-width: 0;
@@ -324,17 +488,21 @@
     font-weight: 700;
     cursor: pointer;
 }
+
 .profile-listing-management .profile-listing-edit {
     background: #a36500;
     border-color: #a36500;
     color: #fff;
 }
+
 .profile-listing-management .profile-listing-edit:hover {
     background: #80501a;
 }
+
 .profile-listing-management .profile-listing-delete:hover {
     background: #f1e0d6;
 }
+
 .profile-listings-empty {
     padding: 20px;
     color: #85745e;
@@ -342,98 +510,42 @@
     font-size: 13px;
 }
 
-@media (max-width: 480px) {
-    .seller-listing-page {
-        padding: 12px 0 30px;
-    }
-    .seller-listing-section {
-        padding: 16px;
-    }
+/* Photo columns respond to the actual form width, not the window width. */
+@container (max-width: 610px) {
     .seller-listing-photo-grid {
-        gap: 7px;
-    }
-    .seller-listing-field-grid {
-        grid-template-columns: 1fr;
-    }
-    .seller-listing-title h2 {
-        font-size: 25px;
-    }
-    .seller-listing-bottom-actions {
-        gap: 9px;
-    }
-    .seller-listing-bottom-actions button {
-        padding: 13px 9px;
-        font-size: 12px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-/* Keep native controls and photo actions readable at every screen width. */
-.seller-listing-page {
-    padding-inline: clamp(12px, 3vw, 28px);
-}
-.seller-listing-field-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-}
-.seller-listing-field-grid > div {
-    min-width: 0;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-}
-.seller-listing-section-header {
-    gap: 12px;
-    flex-wrap: wrap;
-}
-.seller-listing-section input[type="checkbox"],
-.seller-listing-section input[type="radio"] {
-    width: auto;
-    display: inline-block;
-    accent-color: #a77324;
-}
-.seller-listing-bottom-actions {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-.seller-listing-bottom-actions button {
-    flex: 1 1 180px;
-    min-height: 46px;
-    font: inherit;
-    border-radius: 10px;
-    padding: 12px 18px;
-    cursor: pointer;
-}
-.seller-listing-page button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-.seller-listing-price-input {
-    position: relative;
-}
-.seller-listing-price-input input {
-    padding-left: 34px;
-}
-.seller-listing-price-input > span {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-}
-@media (max-width: 540px) {
-    .seller-listing-field-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .seller-listing-section {
-        padding: 16px;
-    }
+@container (max-width: 410px) {
     .seller-listing-photo-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+@media (max-width: 540px) {
+    .seller-listing-page {
+        padding-top: 12px;
+        padding-bottom: 30px;
+    }
+
+    .seller-listing-section {
+        padding: 16px;
+    }
+
+    .seller-listing-title h2 {
+        font-size: 25px;
+    }
+
     .seller-listing-section input:not([type="file"]),
     .seller-listing-section select,
     .seller-listing-section textarea {
         font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .seller-listing-bottom-actions > button {
+        flex-basis: 100%;
     }
 }

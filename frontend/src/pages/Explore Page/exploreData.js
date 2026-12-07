@@ -139,8 +139,13 @@ export const explorePosts = [
         id: 15,
         type: "image",
         creator: "@maya.makes",
-        collaborators: ["@maya.makes", "@flora.studio", "@campusnotes"],
-        caption: "Our campus print swap is almost ready — thanks @flora.studio and @campusnotes!",
+        collaborators: [
+            "@maya.makes",
+            "@flora.studio",
+            "@campusnotes"
+        ],
+        caption:
+            "Our campus print swap is almost ready — thanks @flora.studio and @campusnotes!",
         tags: ["Collaboration", "Printmaking", "Community"],
         tone: "lavender",
         layout: "wide"
@@ -149,8 +154,13 @@ export const explorePosts = [
         id: 16,
         type: "video",
         creator: "@devwithlee",
-        collaborators: ["@devwithlee", "@noah.builds", "@builtbykai"],
-        caption: "A tiny prototype sprint with @noah.builds and @builtbykai.",
+        collaborators: [
+            "@devwithlee",
+            "@noah.builds",
+            "@builtbykai"
+        ],
+        caption:
+            "A tiny prototype sprint with @noah.builds and @builtbykai.",
         tags: ["Collaboration", "Coding", "Prototype"],
         tone: "blue",
         layout: "vertical"
@@ -169,8 +179,13 @@ export const explorePosts = [
         id: 18,
         type: "text",
         creator: "@themakersclub",
-        collaborators: ["@themakersclub", "@campusmakers", "@ava.collects"],
-        caption: "Join @themakersclub, @campusmakers, and @ava.collects for a community make-and-share this Friday.",
+        collaborators: [
+            "@themakersclub",
+            "@campusmakers",
+            "@ava.collects"
+        ],
+        caption:
+            "Join @themakersclub, @campusmakers, and @ava.collects for a community make-and-share this Friday.",
         tags: ["Collaboration", "Community"],
         layout: "standard"
     },
@@ -178,8 +193,13 @@ export const explorePosts = [
         id: 19,
         type: "image",
         creator: "@threadedbyani",
-        collaborators: ["@threadedbyani", "@makeswithmia", "@flora.studio"],
-        caption: "Color, clay, and fiber experiments with @makeswithmia and @flora.studio.",
+        collaborators: [
+            "@threadedbyani",
+            "@makeswithmia",
+            "@flora.studio"
+        ],
+        caption:
+            "Color, clay, and fiber experiments with @makeswithmia and @flora.studio.",
         tags: ["Collaboration", "Fiber art", "Ceramics"],
         tone: "mint",
         layout: "portrait"
@@ -189,7 +209,8 @@ export const explorePosts = [
         type: "text",
         creator: "@campusnotes",
         collaborators: ["@campusnotes", "@maya.makes"],
-        caption: "A small creative reset from @campusnotes and @maya.makes: make room for your next idea.",
+        caption:
+            "A small creative reset from @campusnotes and @maya.makes: make room for your next idea.",
         tags: ["Collaboration", "Tips"],
         layout: "tall"
     },
@@ -198,7 +219,8 @@ export const explorePosts = [
         type: "image",
         creator: "@maya.makes",
         collaborators: ["@maya.makes", "@flora.studio"],
-        caption: "Come by our print swap and mini market. We will have fresh prints, cards, and small originals ready for pickup.",
+        caption:
+            "Come by our print swap and mini market. We will have fresh prints, cards, and small originals ready for pickup.",
         tags: ["Event", "Printmaking", "Market"],
         tone: "lavender",
         layout: "featured",
@@ -210,8 +232,22 @@ export const explorePosts = [
         event_ends_at: "2026-11-14T15:00:00-08:00",
         event_posts: ["15", "17"],
         event_listings: [
-            { id: "101", name: "Ash Droplet Chawan", creator: sellerSavedItems[0].creator, price: 28, image: sellerSavedItems[0].image, availability: "event" },
-            { id: "103", name: "Conservatory Riso #4", creator: sellerSavedItems[2].creator, price: 18, image: sellerSavedItems[2].image, availability: "preorder" }
+            {
+                id: "101",
+                name: "Ash Droplet Chawan",
+                creator: sellerSavedItems[0].creator,
+                price: 28,
+                image: sellerSavedItems[0].image,
+                availability: "event"
+            },
+            {
+                id: "103",
+                name: "Conservatory Riso #4",
+                creator: sellerSavedItems[2].creator,
+                price: 18,
+                image: sellerSavedItems[2].image,
+                availability: "preorder"
+            }
         ],
         event_slots: []
     },
@@ -220,7 +256,8 @@ export const explorePosts = [
         type: "text",
         creator: "@devwithlee",
         collaborators: ["@devwithlee", "@noah.builds"],
-        caption: "Bring your half-finished project to our friendly prototype clinic. Reserve a short feedback session with a maker mentor.",
+        caption:
+            "Bring your half-finished project to our friendly prototype clinic. Reserve a short feedback session with a maker mentor.",
         tags: ["Event", "Coding", "Prototyping"],
         layout: "tall",
         is_event: true,
@@ -231,14 +268,23 @@ export const explorePosts = [
         event_ends_at: "2026-11-18T16:00:00-08:00",
         event_posts: ["3", "16"],
         event_listings: [],
-        event_slots: ["1:00 PM - 1:20 PM", "1:30 PM - 1:50 PM", "2:00 PM - 2:20 PM"]
+        event_slots: [
+            "1:00 PM - 1:20 PM",
+            "1:30 PM - 1:50 PM",
+            "2:00 PM - 2:20 PM"
+        ]
     },
     {
         id: 23,
         type: "video",
         creator: "@threadedbyani",
-        collaborators: ["@threadedbyani", "@makeswithmia", "@flora.studio"],
-        caption: "A relaxed afternoon of color, clay, and fiber. Shop small pieces, make something at the table, or reserve a one-on-one mini session.",
+        collaborators: [
+            "@threadedbyani",
+            "@makeswithmia",
+            "@flora.studio"
+        ],
+        caption:
+            "A relaxed afternoon of color, clay, and fiber. Shop small pieces, make something at the table, or reserve a one-on-one mini session.",
         tags: ["Event", "Fiber art", "Ceramics", "Community"],
         tone: "mint",
         layout: "wide",
@@ -250,17 +296,36 @@ export const explorePosts = [
         event_ends_at: "2026-11-21T16:00:00-08:00",
         event_posts: ["4", "19"],
         event_listings: [
-            { id: "102", name: "Woven Grid Tapestry", creator: sellerSavedItems[1].creator, price: 45, image: sellerSavedItems[1].image, availability: "both" },
-            { id: "104", name: "Kinetic Brass Dangles", creator: sellerSavedItems[3].creator, price: 32, image: sellerSavedItems[3].image, availability: "event" }
+            {
+                id: "102",
+                name: "Woven Grid Tapestry",
+                creator: sellerSavedItems[1].creator,
+                price: 45,
+                image: sellerSavedItems[1].image,
+                availability: "both"
+            },
+            {
+                id: "104",
+                name: "Kinetic Brass Dangles",
+                creator: sellerSavedItems[3].creator,
+                price: 32,
+                image: sellerSavedItems[3].image,
+                availability: "event"
+            }
         ],
-        event_slots: ["12:30 PM - Fiber color consult", "1:30 PM - Clay texture demo", "2:30 PM - Mini maker session"]
+        event_slots: [
+            "12:30 PM - Fiber color consult",
+            "1:30 PM - Clay texture demo",
+            "2:30 PM - Mini maker session"
+        ]
     },
     {
         id: 24,
         type: "text",
         creator: "@makeswithmia",
         collaborators: [],
-        caption: "Join me for a hands-on clay texture demo! I'll share my favorite techniques and answer your questions about working with clay.",
+        caption:
+            "Join me for a hands-on clay texture demo! I'll share my favorite techniques and answer your questions about working with clay.",
         tags: ["Event", "Ceramics", "Workshop"],
         layout: "standard",
         is_event: true,
@@ -271,13 +336,18 @@ export const explorePosts = [
         event_ends_at: "2026-12-02T16:00:00-08:00",
         event_posts: ["10"],
         event_listings: [],
-        event_slots: ["2:00 PM - 2:30 PM", "2:45 PM - 3:15 PM", "3:30 PM - 4:00 PM"]
+        event_slots: [
+            "2:00 PM - 2:30 PM",
+            "2:45 PM - 3:15 PM",
+            "3:30 PM - 4:00 PM"
+        ]
     },
     {
         id: 25,
         type: "text",
         creator: "@campusmakers",
-        caption: "Preparing for finishing touches and deployment of Campus Makers App",
+        caption:
+            "Preparing for finishing touches and deployment of Campus Makers App",
         tags: ["Campus update", "Announcement"],
         layout: "standard",
         is_admin_post: true,
@@ -289,39 +359,59 @@ export const explorePosts = [
 // Home's sample marketplace inventory is also part of discovery.  Keeping a
 // listing's own type lets Explore display it alongside maker posts without
 // making it look like a regular post.
-export const exploreListings = sellerSavedItems.map((listing) => ({
-    ...listing,
-    id: `listing-${listing.id}`,
-    type: "listing",
-    caption: listing.name,
-    tags: ["Product listing", "Marketplace"],
-    layout: "portrait",
-    tone: "peach"
-}));
+export const exploreListings = sellerSavedItems.map(
+    (listing) => ({
+        ...listing,
+        id: `listing-${listing.id}`,
+        type: "listing",
+        caption: listing.name,
+        tags: ["Product listing", "Marketplace"],
+        layout: "portrait",
+        tone: "peach"
+    })
+);
 
 export const postTags = (post) => post.tags || [post.tag];
 export const isAdminPostPinned = (post, now = Date.now()) =>
-    Boolean(post.is_admin_post && (post.admin_pinned || (post.admin_pinned_until && new Date(post.admin_pinned_until).getTime() > now)));
+    Boolean(
+        post.pinned ||
+        (post.is_admin_post &&
+            (post.admin_pinned ||
+                (post.admin_pinned_until &&
+                    new Date(
+                        post.admin_pinned_until
+                    ).getTime() > now)))
+    );
 
 export const createExploreFeed = () => {
     const items = [...explorePosts, ...exploreListings];
     const pinned = items.filter(isAdminPostPinned);
-    const normal = items.filter(item => !isAdminPostPinned(item)).sort(() => Math.random() - 0.5);
+    const normal = items
+        .filter((item) => !isAdminPostPinned(item))
+        .sort(() => Math.random() - 0.5);
     return [...pinned, ...normal];
 };
 export const currentExplorePostId = () => {
-    const id = window.location.hash.split("?")[0].match(/^#explore\/((?:(?:post-)?\d+|listing-[a-z0-9-]+))(?:\/event-details)?$/i)?.[1];
-    return id?.startsWith("post-") || id?.startsWith("listing-") ? id : Number(id) || null;
+    const id = window.location.hash
+        .split("?")[0]
+        .match(
+            /^#explore\/((?:(?:post-)?\d+|listing-[a-z0-9-]+))(?:\/event-details)?$/i
+        )?.[1];
+    return id?.startsWith("post-") || id?.startsWith("listing-")
+        ? id
+        : Number(id) || null;
 };
 export const currentSellerUsername = () => {
-    const creator = window.location.hash.split("?")[0].match(
-        /^#seller\/([^/]+)$/i
-    )?.[1];
+    const creator = window.location.hash
+        .split("?")[0]
+        .match(/^#seller\/([^/]+)$/i)?.[1];
     return creator ? `@${decodeURIComponent(creator)}` : null;
 };
 
 export const currentTagName = () => {
-    const tag = window.location.hash.split("?")[0].match(/^#tag\/([^/]+)$/i)?.[1];
+    const tag = window.location.hash
+        .split("?")[0]
+        .match(/^#tag\/([^/]+)$/i)?.[1];
     if (!tag) return null;
     try {
         return decodeURIComponent(tag);

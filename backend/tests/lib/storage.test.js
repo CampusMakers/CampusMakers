@@ -166,3 +166,14 @@ describe("deleteObject", () => {
         assert.equal(await statusOf(deleteObject("k")), 502);
     });
 });
+
+describe("hasPublicUrl", () => {
+    it("is true only for a real public URL", async () => {
+        const { hasPublicUrl } = await import("../../src/lib/storage.js");
+        assert.equal(hasPublicUrl(), true);
+        config.r2.publicUrl = "https://YOUR_PUBLIC_BUCKET_ID.r2.dev";
+        assert.equal(hasPublicUrl(), false);
+        config.r2.publicUrl = undefined;
+        assert.equal(hasPublicUrl(), false);
+    });
+});

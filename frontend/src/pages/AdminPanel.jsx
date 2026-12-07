@@ -2,29 +2,87 @@ import AdminMembers from "./AdminMembers";
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import "./AdminPanel.css";
+const reasons = [
+    "Privacy",
+    "Safety concerns",
+    "Prohibited content",
+    "Misleading information",
+    "Other"
+];
 export default function AdminPanel() {
     const [queue, setQueue] = useState({
         posts: [],
-        listings: []
+        listings: [],
+        events: [],
+        pendingCount: 0
     });
-    const [caption, setCaption] = useState("");
-    const [pinned, setPinned] = useState(true);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const refresh = () => api("/admin/queue").then(setQueue);
+    // Reports submitted through Settings.
+    const [reports, setReports] = useState([]);
+    const [reportsLoading, setReportsLoading] = useState(true);
+    const [reportsError, setReportsError] = useState("");
+    // Track which report is being updated.
+    const [updatingReportId, setUpdatingReportId] =
+        useState(null);
+    const [caption, setCaption] = useState(""),
+        [pinned, setPinned] = useState(true),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState("");
+    const [rejection, setRejection] = useState(null),
+        [reason, setReason] = useState([]),
+        [description, setDescription] = useState("");
     useEffect(() => {
-        let active = true;
-        api("/admin/queue")
-            .then((data) => {
-                if (active) setQueue(data);
-            })
-            .catch((e) => {
-                if (active) setError(e.message);
-            });
+        let live = true;
+        const refresh = () =>
+            api("/admin/queue")
+                .then((data) => {
+                    if (live) setQueue(data);
+                })
+                .catch((e) => {
+                    if (live) setError(e.message);
+                });
+        refresh();
+        const timer = setInterval(refresh, 30000);
         return () => {
-            active = false;
+            live = false;
+            clearInterval(timer);
         };
     }, []);
+
+    // Load user-submitted problem reports.
+    useEffect(() => {
+        let cancelled = false;
+
+        api("/admin/reports")
+            .then((data) => {
+                if (cancelled) return;
+
+                if (!Array.isArray(data)) {
+                    throw new Error(
+                        "Invalid reports response."
+                    );
+                }
+
+                setReports(data);
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setReportsError(
+                        error.message ||
+                            "Unable to load reports."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setReportsLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     async function act(path, method, body) {
         setBusy(true);
         setError("");
@@ -33,7 +91,7 @@ export default function AdminPanel() {
                 method,
                 body: JSON.stringify(body)
             });
-            await refresh();
+            setQueue(await api("/admin/queue"));
             window.dispatchEvent(
                 new Event("campus-makers-preview")
             );
@@ -45,26 +103,154 @@ export default function AdminPanel() {
             setBusy(false);
         }
     }
+    // Update a report's status in PostgreSQL.
+    async function updateReportStatus(reportId, status) {
+        if (updatingReportId !== null) return;
+
+        setUpdatingReportId(reportId);
+        setReportsError("");
+
+        try {
+            const updated = await api(
+                `/admin/reports/${reportId}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({ status })
+                }
+            );
+
+            // Update the report displayed in the Admin Panel.
+            setReports((current) =>
+                current.map((report) =>
+                    report.id === reportId
+                        ? { ...report, ...updated }
+                        : report
+                )
+            );
+        } catch (error) {
+            setReportsError(
+                error.message || "Unable to update report."
+            );
+        } finally {
+            setUpdatingReportId(null);
+        }
+    }
     return (
         <section className="admin-panel">
-            <h2>Community administration</h2>
+            <div className="admin-heading">
+                <h2>Community administration</h2>
+                {queue.pendingCount > 0 && (
+                    <span
+                        className="admin-notification"
+                        role="status"
+                        aria-label={`${queue.pendingCount} items awaiting approval`}>
+                        {queue.pendingCount}
+                    </span>
+                )}
+            </div>
             <p>
-                Review posts and listings before they appear
-                publicly. Editing approved content sends it back
-                for review.
+                New content needs one admin approval.
+                Reevaluation needs two distinct admin approvals
+                (a majority of three). Rejections require an
+                explanation. Creators may request reevaluation
+                once; a second rejection is final.
             </p>
             {error && <p role="alert">{error}</p>}
-            {["posts", "listings"].map((kind) => (
+            {/* Reports submitted through Settings. */}
+            <section className="admin-reports">
+                <h3>User Reports</h3>
+
+                {reportsLoading && (
+                    <p role="status">Loading reports...</p>
+                )}
+
+                {reportsError && (
+                    <p role="alert">{reportsError}</p>
+                )}
+
+                {!reportsLoading &&
+                    !reportsError &&
+                    reports.length === 0 && (
+                        <p>
+                            No problem reports have been
+                            submitted.
+                        </p>
+                    )}
+
+                {!reportsLoading &&
+                    reports.map((report) => (
+                        <article key={report.id}>
+                            <h4>{report.subject}</h4>
+
+                            <p>
+                                Reported by @
+                                {report.reporterUsername ||
+                                    "Unknown user"}
+                            </p>
+
+                            <p>
+                                Type: {report.type} · Submitted:{" "}
+                                {new Date(
+                                    report.createdAt
+                                ).toLocaleString()}
+                            </p>
+
+                            <p>{report.description}</p>
+
+                            <label
+                                htmlFor={`report-status-${report.id}`}>
+                                Report status
+                            </label>
+
+                            <select
+                                id={`report-status-${report.id}`}
+                                value={report.status}
+                                className="admin-report-status"
+
+                                disabled={
+                                    updatingReportId !== null
+                                }
+                                onChange={(event) =>
+                                    updateReportStatus(
+                                        report.id,
+                                        event.target.value
+                                    )
+                                }>
+                                <option value="open">
+                                    Open
+                                </option>
+                                <option value="in_review">
+                                    In Review
+                                </option>
+                                <option value="resolved">
+                                    Resolved
+                                </option>
+                                <option value="dismissed">
+                                    Dismissed
+                                </option>
+                            </select>
+
+                            {updatingReportId === report.id && (
+                                <p role="status">
+                                    Updating report...
+                                </p>
+                            )}
+                        </article>
+                    ))}
+            </section>
+            {["posts", "listings", "events"].map((kind) => (
                 <section key={kind}>
                     <h3>
                         {kind === "posts"
-                            ? "Posts and announcements"
-                            : "Listings awaiting approval"}
+                            ? "Posts awaiting approval"
+                            : kind === "events"
+                              ? "Events awaiting approval"
+                              : "Listings awaiting approval"}
                     </h3>
-                    {!queue[kind].length && (
+                    {!queue[kind]?.length && (
                         <p>No content waiting for review.</p>
                     )}
-                    {queue[kind].map((item) => (
+                    {queue[kind]?.map((item) => (
                         <article key={item.id}>
                             <h4>
                                 {item.title ||
@@ -73,11 +259,31 @@ export default function AdminPanel() {
                             <p>
                                 @{item.username} · {item.status}
                                 {item.pinned ? " · Pinned" : ""}
+                                {item.status === "pending"
+                                    ? ` · ${item.approvalCount || 0}/${item.rejectionCount > 0 ? 2 : 1} approvals`
+                                    : ""}
                             </p>
                             <p>
                                 {item.caption ||
                                     item.description}
                             </p>
+                            {item.appealExplanation && (
+                                <aside className="admin-appeal">
+                                    <strong>
+                                        Reevaluation request
+                                    </strong>
+                                    <p>
+                                        Previous rejection:{" "}
+                                        {item.rejectionReason} —{" "}
+                                        {
+                                            item.rejectionDescription
+                                        }
+                                    </p>
+                                    <p>
+                                        {item.appealExplanation}
+                                    </p>
+                                </aside>
+                            )}
                             {(item.image ||
                                 (item.type === "image" &&
                                     item.mediaUrl)) && (
@@ -98,51 +304,163 @@ export default function AdminPanel() {
                                 </a>
                             )}
                             <div className="admin-actions">
-                                <button
-                                    disabled={busy}
-                                    onClick={() =>
-                                        act(
-                                            `/admin/${kind}/${item.id}`,
-                                            "PATCH",
-                                            {
-                                                status: "approved"
-                                            }
-                                        )
-                                    }>
-                                    Approve
-                                </button>
-                                <button
-                                    disabled={busy}
-                                    onClick={() =>
-                                        act(
-                                            `/admin/${kind}/${item.id}`,
-                                            "PATCH",
-                                            {
-                                                status: "rejected"
-                                            }
-                                        )
-                                    }>
-                                    Reject
-                                </button>
-                                {kind === "posts" && (
-                                    <button
-                                        disabled={busy}
-                                        onClick={() =>
-                                            act(
-                                                `/admin/posts/${item.id}`,
-                                                "PATCH",
-                                                {
-                                                    status: "approved",
-                                                    pinned: !item.pinned
-                                                }
-                                            )
-                                        }>
-                                        {item.pinned
-                                            ? "Unpin"
-                                            : "Approve and pin"}
-                                    </button>
+                                {item.status === "pending" && (
+                                    <>
+                                        <button
+                                            disabled={busy}
+                                            onClick={() =>
+                                                act(
+                                                    `/admin/${kind}/${item.id}`,
+                                                    "PATCH",
+                                                    {
+                                                        status: "approved"
+                                                    }
+                                                )
+                                            }>
+                                            Approve
+                                        </button>
+                                        <button
+                                            disabled={busy}
+                                            onClick={() => {
+                                                setRejection({
+                                                    kind,
+                                                    id: item.id
+                                                });
+                                                setReason([]);
+                                                setDescription(
+                                                    ""
+                                                );
+                                            }}>
+                                            Reject
+                                        </button>
+                                    </>
                                 )}
                             </div>
+                            {rejection?.kind === kind &&
+                                rejection.id === item.id && (
+                                    <form
+                                        onSubmit={async (e) => {
+                                            e.preventDefault();
+                                            if (
+                                                await act(
+                                                    `/admin/${kind}/${item.id}`,
+                                                    "PATCH",
+                                                    {
+                                                        status: "rejected",
+                                                        reason,
+                                                        description
+                                                    }
+                                                )
+                                            )
+                                                setRejection(
+                                                    null
+                                                );
+                                        }}>
+                                        <fieldset>
+                                            <legend>
+                                                Why is this
+                                                being rejected?
+                                            </legend>
+                                            <p>
+                                                Select all
+                                                reasons that
+                                                apply. Click a
+                                                selected reason
+                                                to remove it.
+                                            </p>
+                                            <div className="admin-actions">
+                                                {reasons.map(
+                                                    (value) => (
+                                                        <button
+                                                            type="button"
+                                                            key={
+                                                                value
+                                                            }
+                                                            className="admin-rejection-reason"
+                                                            aria-pressed={reason.includes(
+                                                                value
+                                                            )}
+                                                            onClick={() =>
+                                                                setReason(
+                                                                    (
+                                                                        selected
+                                                                    ) =>
+                                                                        selected.includes(
+                                                                            value
+                                                                        )
+                                                                            ? selected.filter(
+                                                                                  (
+                                                                                      entry
+                                                                                  ) =>
+                                                                                      entry !==
+                                                                                      value
+                                                                              )
+                                                                            : [
+                                                                                  ...selected,
+                                                                                  value
+                                                                              ]
+                                                                )
+                                                            }>
+                                                            <span
+                                                                className="admin-reason-indicator"
+                                                                aria-hidden="true">
+                                                                {reason.includes(
+                                                                    value
+                                                                )
+                                                                    ? "✓"
+                                                                    : ""}
+                                                            </span>
+                                                            {
+                                                                value
+                                                            }
+                                                        </button>
+                                                    )
+                                                )}
+                                            </div>
+                                            <label>
+                                                Explanation for
+                                                the creator
+                                                <textarea
+                                                    value={
+                                                        description
+                                                    }
+                                                    onChange={(
+                                                        e
+                                                    ) =>
+                                                        setDescription(
+                                                            e
+                                                                .target
+                                                                .value
+                                                        )
+                                                    }
+                                                    required
+                                                    maxLength={
+                                                        2000
+                                                    }
+                                                    rows={3}
+                                                />
+                                            </label>
+                                            <button
+                                                disabled={
+                                                    busy ||
+                                                    !reason.length ||
+                                                    !description.trim()
+                                                }>
+                                                Confirm
+                                                rejection
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setRejection(
+                                                        null
+                                                    )
+                                                }>
+                                                Cancel
+                                            </button>
+                                        </fieldset>
+                                    </form>
+                                )}
                         </article>
                     ))}
                 </section>
@@ -159,18 +477,19 @@ export default function AdminPanel() {
                     )
                         setCaption("");
                 }}>
-                <h3>Community announcement</h3>
-                <label htmlFor="announcement">
-                    Message for everyone
+                <h3>Create an admin post</h3>
+                <label>
+                    Message
+                    <textarea
+                        value={caption}
+                        onChange={(e) =>
+                            setCaption(e.target.value)
+                        }
+                        required
+                        maxLength={2200}
+                        rows={4}
+                    />
                 </label>
-                <textarea
-                    id="announcement"
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    maxLength={2200}
-                    required
-                    rows={4}
-                />
                 <label>
                     <input
                         type="checkbox"
@@ -179,7 +498,7 @@ export default function AdminPanel() {
                             setPinned(e.target.checked)
                         }
                     />{" "}
-                    Pin at the top of Home
+                    Pin at the top of Explore
                 </label>
                 <button disabled={busy}>
                     Publish announcement

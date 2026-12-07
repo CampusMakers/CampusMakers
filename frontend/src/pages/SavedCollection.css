@@ -1,0 +1,49 @@
+.saved-collection {
+    margin-top: 20px;
+}
+.saved-collection-card {
+    position: relative;
+    padding-bottom: 0;
+}
+.saved-collection-image,
+.saved-collection-placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: #e9dfc9;
+}
+.saved-collection-placeholder {
+    display: grid;
+    place-items: center;
+    color: #a18a69;
+}
+.saved-collection-placeholder svg {
+    width: 32px;
+    height: 32px;
+}
+.saved-collection-bookmark {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+.saved-collection-details {
+    padding: 12px;
+}
+.saved-collection-kind {
+    color: var(--collection-muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.saved-collection-details h4 {
+    margin: 6px 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.saved-collection-details p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--collection-accent);
+}
