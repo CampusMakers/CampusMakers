@@ -35,6 +35,7 @@ import {
 } from "../services/profileApi";
 import { updateSellerStore } from "../services/sellerApi";
 import { AUTH_CHANGE_EVENT } from "../services/authApi";
+import { api } from "../services/api";
 import { useFollows } from "../services/useFollows";
 import {
     createListing,
@@ -520,6 +521,53 @@ function Profile({
         false
     );
 
+    // Show the signed-in user's unread messages beside the inbox icon.
+    const [unreadMessages, setUnreadMessages] = useState(0);
+
+    useEffect(() => {
+        if (!user?.id) {
+            setUnreadMessages(0);
+            return;
+        }
+
+        let active = true;
+        let latestRequest = 0;
+
+        const refreshUnread = async () => {
+            const requestId = ++latestRequest;
+            try {
+                const data = await api("/conversations/unread-count");
+                if (active && requestId === latestRequest) {
+                    setUnreadMessages(
+                        Math.max(0, Number(data?.unreadCount) || 0)
+                    );
+                }
+            } catch {
+                // Retain the last known count if the network is unavailable.
+            }
+        };
+
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === "visible") {
+                void refreshUnread();
+            }
+        };
+
+        void refreshUnread();
+        const timer = window.setInterval(refreshUnread, 10000);
+        window.addEventListener("focus", refreshUnread);
+        window.addEventListener("campus-makers-messages-read", refreshUnread);
+        document.addEventListener("visibilitychange", refreshWhenVisible);
+
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshUnread);
+            window.removeEventListener("campus-makers-messages-read", refreshUnread);
+            document.removeEventListener("visibilitychange", refreshWhenVisible);
+        };
+    }, [user?.id]);
+
     // Messaging navigation
     const [showMessages, setShowMessages] = useNavigationView(
         "showMessages",
@@ -811,8 +859,10 @@ function Profile({
                 <div className="profile-toolbar-actions">
                     <button
                         type="button"
-                        className="profile-icon-button"
-                        aria-label="Messages"
+                        className="profile-icon-button profile-message-button"
+                        aria-label={unreadMessages > 0
+                            ? `Messages, ${unreadMessages} unread`
+                            : "Messages"}
                         title="Messages"
                         onClick={() => {
                             setNotice("");
@@ -824,6 +874,13 @@ function Profile({
                             setShowMessages(true);
                         }}>
                         ✉
+                        {unreadMessages > 0 && (
+                            <span
+                                className="profile-unread-badge"
+                                aria-hidden="true">
+                                {unreadMessages > 99 ? "99+" : unreadMessages}
+                            </span>
+                        )}
                     </button>
 
                     <button
