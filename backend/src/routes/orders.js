@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { many, transaction } from "../db/pool.js";
-import { badRequest, conflict } from "../lib/httpError.js";
+import {
+    badRequest,
+    conflict,
+    notFound
+} from "../lib/httpError.js";
 import {
     id,
     idParam,
@@ -73,6 +77,90 @@ router.get(
                 req.data.params.id,
                 req.user.id
             )
+        });
+    }
+);
+
+// Buyers can cancel unpaid, unfulfilled orders and must give a reason.
+router.post(
+    "/:id/cancel",
+    validate({
+        params: idParam,
+        body: z
+            .object({
+                reason: z.enum([
+                    "changed_mind",
+                    "ordered_by_mistake",
+                    "no_longer_needed",
+                    "pickup_conflict",
+                    "other"
+                ]),
+                details: z.string().trim().max(500).optional()
+            })
+            .refine(
+                (body) =>
+                    body.reason !== "other" ||
+                    Boolean(body.details),
+                "Please explain your reason for cancelling."
+            )
+    }),
+    async (req, res) => {
+        const orderId = req.data.params.id;
+        const { reason, details } = req.data.body;
+
+        await transaction(async (client) => {
+            // Lock the order to prevent double cancellation and restocking.
+            const { rows } = await client.query(
+                `select buyer_id, status, paid_at
+                 from orders where id = $1 for update`,
+                [orderId]
+            );
+            const order = rows[0];
+            if (!order || order.buyer_id !== req.user.id) {
+                throw notFound("Order not found");
+            }
+            if (
+                !["pending", "scheduled"].includes(order.status)
+            ) {
+                throw conflict(
+                    "This order can no longer be cancelled."
+                );
+            }
+            if (order.paid_at) {
+                throw conflict(
+                    "This order is already paid. Contact support to arrange a cancellation or refund."
+                );
+            }
+
+            await client.query(
+                `update orders
+                 set status = 'cancelled',
+                     cancellation_reason = $2,
+                     cancellation_details = $3,
+                     cancelled_by = 'buyer',
+                     updated_at = now()
+                 where id = $1`,
+                [orderId, reason, details || null]
+            );
+
+            // Return inventory only once, within the same transaction.
+            await client.query(
+                `update listings l
+                 set quantity = l.quantity + items.quantity,
+                     updated_at = now()
+                 from (
+                     select listing_id, sum(quantity)::integer as quantity
+                     from order_items
+                     where order_id = $1 and listing_id is not null
+                     group by listing_id
+                 ) items
+                 where l.id = items.listing_id`,
+                [orderId]
+            );
+        });
+
+        res.json({
+            data: await getOrder(orderId, req.user.id)
         });
     }
 );

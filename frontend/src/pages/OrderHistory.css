@@ -1,0 +1,66 @@
+/* Buyer cancellation prompt matches Campus Makers' warm UI. */
+.buyer-order-cancel-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 16px;
+    background: #fff8eb;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: #3d2c1e;
+}
+
+.buyer-order-cancel-form h5 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.buyer-order-cancel-form label {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.buyer-order-cancel-form select,
+.buyer-order-cancel-form textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fffdf8;
+    color: #3d2c1e;
+    font: inherit;
+}
+
+.buyer-order-cancel-form select:focus-visible,
+.buyer-order-cancel-form textarea:focus-visible {
+    outline: 2px solid #b77c22;
+    outline-offset: 2px;
+}
+
+.buyer-order-cancel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.buyer-order-cancel-actions button {
+    padding: 10px 14px;
+    border: 1px solid #704b18;
+    border-radius: 9px;
+    background: #fffdf8;
+    color: #704b18;
+    font: inherit;
+    cursor: pointer;
+}
+
+.buyer-order-cancel-actions .buyer-order-cancel-confirm {
+    background: #704b18;
+    color: #fff8eb;
+}
+
+.buyer-order-cancel-actions button:disabled {
+    cursor: wait;
+    opacity: 0.55;
+}

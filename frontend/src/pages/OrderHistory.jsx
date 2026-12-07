@@ -1,15 +1,32 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import "./BuyerPurchases.css";
+import "./OrderHistory.css";
+
+const cancellationReasons = [
+    { value: "changed_mind", label: "Changed my mind" },
+    { value: "ordered_by_mistake", label: "Ordered by mistake" },
+    { value: "no_longer_needed", label: "No longer need the item" },
+    { value: "pickup_conflict", label: "Pickup time doesn't work" },
+    { value: "other", label: "Other reason" }
+];
+
 export default function OrderHistory({
     active = false,
     role = "buyer"
 }) {
-    const [orders, setOrders] = useState([]),
-        [error, setError] = useState(""),
-        [loading, setLoading] = useState(true);
+    const [orders, setOrders] = useState([]);
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(null);
+    const [cancellingId, setCancellingId] = useState(null);
+    const [cancelReason, setCancelReason] = useState("");
+    const [cancelDetails, setCancelDetails] = useState("");
+
     useEffect(() => {
         let live = true;
+        setLoading(true);
+        setError("");
         api(
             `/orders?role=${role}&state=${active ? "active" : "all"}&limit=100`
         )
@@ -26,7 +43,50 @@ export default function OrderHistory({
             live = false;
         };
     }, [active, role]);
-    const [busy, setBusy] = useState(null);
+
+    function closeCancellation() {
+        setCancellingId(null);
+        setCancelReason("");
+        setCancelDetails("");
+    }
+
+    async function cancelBuyerOrder(event, orderId) {
+        event.preventDefault();
+        if (busy !== null || !cancelReason) return;
+        if (cancelReason === "other" && !cancelDetails.trim()) return;
+        if (
+            !window.confirm(
+                "Cancel this order? This cannot be undone. The items will return to inventory."
+            )
+        ) {
+            return;
+        }
+
+        setBusy(orderId);
+        setError("");
+        try {
+            const updated = await api(`/orders/${orderId}/cancel`, {
+                method: "POST",
+                body: JSON.stringify({
+                    reason: cancelReason,
+                    details: cancelDetails.trim() || undefined
+                })
+            });
+            setOrders((current) =>
+                active
+                    ? current.filter((order) => order.id !== orderId)
+                    : current.map((order) =>
+                          order.id === updated.id ? updated : order
+                      )
+            );
+            closeCancellation();
+        } catch (e) {
+            setError(e.message || "Unable to cancel this order.");
+        } finally {
+            setBusy(null);
+        }
+    }
+
     return (
         <section className="buyer-purchases-page profile-order-panel">
             <div className="profile-section-heading">
@@ -130,6 +190,84 @@ export default function OrderHistory({
                                 Cancel order
                             </button>
                         )}
+                    {role === "buyer" &&
+                        ["pending", "scheduled"].includes(order.status) &&
+                        !order.paidAt &&
+                        (cancellingId === order.id ? (
+                            <form
+                                className="buyer-order-cancel-form"
+                                onSubmit={(event) =>
+                                    cancelBuyerOrder(event, order.id)
+                                }>
+                                <h5>Cancel this order</h5>
+                                <label htmlFor={`cancel-reason-${order.id}`}>
+                                    Why are you cancelling?
+                                </label>
+                                <select
+                                    id={`cancel-reason-${order.id}`}
+                                    value={cancelReason}
+                                    required
+                                    disabled={busy !== null}
+                                    onChange={(event) =>
+                                        setCancelReason(event.target.value)
+                                    }>
+                                    <option value="">Select a reason</option>
+                                    {cancellationReasons.map((reason) => (
+                                        <option
+                                            key={reason.value}
+                                            value={reason.value}>
+                                            {reason.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <label htmlFor={`cancel-details-${order.id}`}>
+                                    {cancelReason === "other"
+                                        ? "Please explain your reason"
+                                        : "Additional details (optional)"}
+                                </label>
+                                <textarea
+                                    id={`cancel-details-${order.id}`}
+                                    rows={3}
+                                    maxLength={500}
+                                    required={cancelReason === "other"}
+                                    disabled={busy !== null}
+                                    value={cancelDetails}
+                                    onChange={(event) =>
+                                        setCancelDetails(event.target.value)
+                                    }
+                                    placeholder="Tell us more..."
+                                />
+                                <div className="buyer-order-cancel-actions">
+                                    <button
+                                        type="submit"
+                                        className="buyer-order-cancel-confirm"
+                                        disabled={busy !== null || !cancelReason}>
+                                        {busy === order.id
+                                            ? "Cancelling…"
+                                            : "Confirm cancellation"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={busy !== null}
+                                        onClick={closeCancellation}>
+                                        Keep order
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <button
+                                type="button"
+                                className="profile-section-button"
+                                disabled={busy !== null}
+                                onClick={() => {
+                                    setCancellingId(order.id);
+                                    setCancelReason("");
+                                    setCancelDetails("");
+                                    setError("");
+                                }}>
+                                Cancel order
+                            </button>
+                        ))}
                     {role === "buyer" &&
                         order.store?.owner?.username && (
                             <button
