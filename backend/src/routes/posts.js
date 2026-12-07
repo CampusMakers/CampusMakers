@@ -258,7 +258,7 @@ router.patch(
             throw badRequest("Media is required");
         const row = await one(
             `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status='pending', review_round=review_round+1, pinned=false, announcement=false
+        moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end, pinned=false, announcement=false
         where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
             [
                 req.data.params.id,
@@ -291,11 +291,27 @@ router.delete(
 router.post(
     "/:id/resubmit",
     requireAuth,
-    validate({ params: idParam }),
+    validate({
+        params: idParam,
+        body: z.object({
+            explanation: z
+                .string()
+                .trim()
+                .min(
+                    1,
+                    "Explain why this content should be approved"
+                )
+                .max(2000)
+        })
+    }),
     async (req, res) => {
         const row = await one(
-            `update posts set moderation_status='pending', review_round=review_round+1 where id=$1 and author_id=$2 and moderation_status='rejected' and rejection_count < 2 returning id`,
-            [req.data.params.id, req.user.id]
+            `update posts set moderation_status='pending', review_round=review_round+1, appeal_explanation=$3 where id=$1 and author_id=$2 and moderation_status='rejected' and rejection_count < 2 returning id`,
+            [
+                req.data.params.id,
+                req.user.id,
+                req.data.body.explanation
+            ]
         );
         if (!row)
             throw badRequest(

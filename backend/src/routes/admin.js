@@ -4,28 +4,32 @@ import { z } from "zod";
 import { many, one, transaction } from "../db/pool.js";
 import { requireAdmin } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
+import { badRequest } from "../lib/httpError.js";
 import { id } from "../lib/schemas.js";
-import { reviewContent } from "../lib/moderation.js";
+import {
+    reviewContent,
+    rejectionReasonSchema
+} from "../lib/moderation.js";
 const router = Router();
 router.use(requireAdmin);
 router.use("/members", adminMembers);
 router.get("/queue", async (req, res) => {
     const posts =
         await many(`select p.id, p.caption, p.media_url as "mediaUrl", p.type,
-        p.moderation_status as status, p.pinned, p.announcement, u.username,
+        p.moderation_status as status, p.rejection_count as "rejectionCount", p.rejection_reason as "rejectionReason", p.rejection_description as "rejectionDescription", p.appeal_explanation as "appealExplanation", p.pinned, p.announcement, u.username,
         (select count(*)::int from moderation_votes v where v.kind='posts' and v.content_id=p.id and v.review_round=p.review_round) as "approvalCount"
         from posts p join users u on u.id=p.author_id
-        where p.moderation_status='pending' or p.moderation_status='approved'
-        order by (p.moderation_status='pending') desc, p.created_at desc limit 100`);
+        where p.moderation_status='pending'
+        order by p.created_at desc limit 100`);
     const listings =
         await many(`select l.id, l.title, l.description, l.price,
-        l.moderation_status as status, u.username,
+        l.moderation_status as status, l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription", l.appeal_explanation as "appealExplanation", u.username,
         (select count(*)::int from moderation_votes v where v.kind='listings' and v.content_id=l.id and v.review_round=l.review_round) as "approvalCount",
         (select url from listing_images where listing_id=l.id order by position limit 1) as image
         from listings l join stores s on s.id=l.store_id join users u on u.id=s.owner_id
         where l.moderation_status='pending' order by l.created_at limit 100`);
     const events =
-        await many(`select e.id, e.title, e.description, e.moderation_status as status, u.username,
+        await many(`select e.id, e.title, e.description, e.moderation_status as status, e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription", e.appeal_explanation as "appealExplanation", u.username,
       (select count(*)::int from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round) as "approvalCount"
       from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by) order by e.created_at`);
     const counts = await one(
@@ -41,6 +45,24 @@ router.get("/queue", async (req, res) => {
     });
 });
 router.patch(
+    "/posts/:id/pin",
+    validate({
+        params: z.object({ id }),
+        body: z.object({ pinned: z.boolean() })
+    }),
+    async (req, res) => {
+        const row = await one(
+            "update posts set pinned=$2 where id=$1 and moderation_status='approved' returning id, pinned",
+            [req.data.params.id, req.data.body.pinned]
+        );
+        if (!row)
+            throw badRequest(
+                "Only approved posts or event posts can be pinned"
+            );
+        res.json({ data: row });
+    }
+);
+router.patch(
     "/:kind/:id",
     validate({
         params: z.object({
@@ -51,15 +73,7 @@ router.patch(
             .object({
                 status: z.enum(["approved", "rejected"]),
                 pinned: z.boolean().optional(),
-                reason: z
-                    .enum([
-                        "Privacy",
-                        "Safety concerns",
-                        "Prohibited content",
-                        "Misleading information",
-                        "Other"
-                    ])
-                    .optional(),
+                reason: rejectionReasonSchema.optional(),
                 description: z
                     .string()
                     .trim()
@@ -71,7 +85,7 @@ router.patch(
                 (body) =>
                     body.status !== "rejected" ||
                     (body.reason && body.description),
-                "Choose a rejection reason and provide an explanation"
+                "Choose at least one rejection reason and provide an explanation"
             )
     }),
     async (req, res) => {

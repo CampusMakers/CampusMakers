@@ -336,7 +336,7 @@ router.patch(
 
         const updated = await one(
             `update listings set
-                 moderation_status = 'pending', review_round=review_round+1,
+                 moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end,
                  title = coalesce($2, title),
                  description = case when $3::boolean then $4 else description end,
                  category_id = case when $5::boolean then $6::bigint else category_id end,
@@ -404,11 +404,27 @@ router.delete(
 router.post(
     "/:id/resubmit",
     requireSeller,
-    validate({ params: idParam }),
+    validate({
+        params: idParam,
+        body: z.object({
+            explanation: z
+                .string()
+                .trim()
+                .min(
+                    1,
+                    "Explain why this content should be approved"
+                )
+                .max(2000)
+        })
+    }),
     async (req, res) => {
         const row = await one(
-            `update listings set moderation_status='pending', review_round=review_round+1 where id=$1 and store_id=$2 and moderation_status='rejected' and rejection_count < 2 returning id`,
-            [req.data.params.id, req.store.id]
+            `update listings set moderation_status='pending', review_round=review_round+1, appeal_explanation=$3 where id=$1 and store_id=$2 and moderation_status='rejected' and rejection_count < 2 returning id`,
+            [
+                req.data.params.id,
+                req.store.id,
+                req.data.body.explanation
+            ]
         );
         if (!row)
             throw badRequest(

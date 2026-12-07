@@ -437,3 +437,8 @@ update posts set rejection_count=1 where moderation_status='rejected' and reject
 update listings set rejection_count=1 where moderation_status='rejected' and rejection_count=0;
 
 update events set rejection_count=1 where moderation_status='rejected' and rejection_count=0;
+
+-- Seller explanations accompany the single allowed appeal.
+alter table posts add column if not exists appeal_explanation text;
+alter table listings add column if not exists appeal_explanation text;
+alter table events add column if not exists appeal_explanation text;

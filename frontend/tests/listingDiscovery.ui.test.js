@@ -193,3 +193,198 @@ test("buyer opens the same published listing from Explore and sees its product d
         })
     );
 });
+
+test("reevaluation requires an explanation and sends it to admins", async () => {
+    const { default: ReviewStatus } =
+        await server.ssrLoadModule(
+            "/src/components/ReviewStatus.jsx"
+        );
+    let request;
+    globalThis.fetch = async (url, options) => {
+        request = { url, body: JSON.parse(options.body) };
+        return new Response(
+            JSON.stringify({ data: { id: 42 } }),
+            { headers: { "Content-Type": "application/json" } }
+        );
+    };
+    render(
+        createElement(ReviewStatus, {
+            kind: "posts",
+            item: {
+                id: "post-42",
+                moderationStatus: "rejected",
+                rejectionCount: 1,
+                rejectionReason: "Privacy",
+                rejectionDescription: "Remove the address."
+            }
+        })
+    );
+    const user = userEvent.setup();
+    await user.click(
+        screen.getByRole("button", {
+            name: "Request reevaluation"
+        })
+    );
+    assert.match(
+        screen.getByRole("alert").textContent,
+        /Explain why/
+    );
+    assert.equal(request, undefined);
+    await user.type(
+        screen.getByLabelText(
+            "Why should this content be approved?"
+        ),
+        "I removed the private address."
+    );
+    await user.click(
+        screen.getByRole("button", {
+            name: "Request reevaluation"
+        })
+    );
+    assert.ok(
+        String(request.url).endsWith("/posts/42/resubmit")
+    );
+    assert.equal(
+        request.body.explanation,
+        "I removed the private address."
+    );
+    assert.match(
+        screen.getByRole("status").textContent,
+        /Submitted for reevaluation/
+    );
+});
+
+test("twice rejected content has no reevaluation form", async () => {
+    const { default: ReviewStatus } =
+        await server.ssrLoadModule(
+            "/src/components/ReviewStatus.jsx"
+        );
+    render(
+        createElement(ReviewStatus, {
+            kind: "posts",
+            item: {
+                id: 42,
+                moderationStatus: "rejected",
+                rejectionCount: 2
+            }
+        })
+    );
+    assert.equal(
+        screen.queryByRole("button", {
+            name: "Request reevaluation"
+        }),
+        null
+    );
+    assert.ok(screen.getByText(/cannot be submitted again/));
+});
+
+test("admins pin and unpin approved event cards without opening the post; buyers cannot see the control", async () => {
+    const { act, waitFor } =
+        await import("@testing-library/react");
+    const { PostCard } = await server.ssrLoadModule(
+        "/src/pages/Explore Page/Explore.jsx"
+    );
+    const { usePreviewUser } = await server.ssrLoadModule(
+        "/src/services/usePreviewUser.js"
+    );
+    let role = "admin";
+    let opened = 0;
+    const requests = [];
+    globalThis.fetch = async (url, options = {}) => {
+        const path = new URL(url, "http://localhost").pathname;
+        let payload;
+        if (path === "/api/auth/get-session")
+            payload = { user: { id: "viewer", role } };
+        else if (path === "/api/users/me")
+            payload = { data: { id: "viewer", role } };
+        else if (path === "/api/admin/posts/42/pin") {
+            const body = JSON.parse(options.body);
+            requests.push(body);
+            payload = { data: { id: 42, pinned: body.pinned } };
+        } else if (path === "/api/saved-posts/42") {
+            requests.push({ save: options.method });
+            payload = { data: {} };
+        } else payload = { data: [] };
+        return new Response(JSON.stringify(payload), {
+            headers: { "Content-Type": "application/json" }
+        });
+    };
+    const post = {
+        id: "post-42",
+        type: "text",
+        caption: "Campus event",
+        creator: "@maker",
+        is_event: true,
+        moderationStatus: "approved",
+        pinned: false
+    };
+    function View() {
+        const { user } = usePreviewUser();
+        return createElement(
+            "div",
+            null,
+            createElement(
+                "span",
+                { "data-testid": "viewer-role" },
+                user?.role || "guest"
+            ),
+            createElement(PostCard, {
+                post,
+                onOpenPost: () => opened++,
+                onOpenSeller: () => {}
+            })
+        );
+    }
+    render(createElement(View));
+    await act(async () => {
+        window.dispatchEvent(
+            new dom.window.Event("campus-makers-auth-change")
+        );
+    });
+    const user = userEvent.setup();
+    await user.click(
+        await screen.findByRole("button", {
+            name: "Pin post for everyone"
+        })
+    );
+    assert.equal(opened, 0);
+    assert.equal(screen.queryByRole("alert"), null);
+    assert.deepEqual(requests[0], { pinned: true });
+    const unpin = await screen.findByRole("button", {
+        name: "Unpin post for everyone"
+    });
+    assert.equal(unpin.getAttribute("aria-pressed"), "true");
+    await user.click(unpin);
+    assert.deepEqual(requests[1], { pinned: false });
+    assert.equal(opened, 0);
+    role = "buyer";
+    await act(async () => {
+        window.dispatchEvent(
+            new dom.window.Event("campus-makers-auth-change")
+        );
+    });
+    await waitFor(() =>
+        assert.equal(
+            screen.getByTestId("viewer-role").textContent,
+            "buyer"
+        )
+    );
+    assert.equal(
+        screen.queryByRole("button", {
+            name: "Pin post for everyone"
+        }),
+        null
+    );
+    await user.click(
+        screen.getByRole("button", {
+            name: "Save to collection"
+        })
+    );
+    assert.deepEqual(requests.at(-1), { save: "PUT" });
+    assert.ok(
+        await screen.findByRole("button", {
+            name: "Remove from saved"
+        })
+    );
+    assert.equal(opened, 0);
+});

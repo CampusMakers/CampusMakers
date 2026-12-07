@@ -65,3 +65,103 @@
     ) {
     padding-right: 56px;
 }
+
+/* Keep post actions compact and aligned without shifting the header on hover. */
+.explore-card-body > .save-control {
+    top: 7px;
+    right: 7px;
+}
+.explore-card-body > .save-control .bookmark-button {
+    width: 28px;
+    height: 28px;
+}
+.explore-card-body > .save-control svg {
+    width: 16px;
+    height: 16px;
+}
+.explore-card-body:has(> .save-control)
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 42px;
+}
+.explore-card-body:has(> .admin-post-pin):has(> .save-control)
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 75px;
+}
+@media (hover: hover) and (pointer: fine) {
+    .explore-card-body > :is(.save-control, .admin-post-pin) {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 120ms ease;
+    }
+    .explore-card:hover
+        .explore-card-body
+        > :is(.save-control, .admin-post-pin),
+    .explore-card:focus-within
+        .explore-card-body
+        > :is(.save-control, .admin-post-pin),
+    .explore-card-body
+        > :is(.save-control, .admin-post-pin):has(
+            [role="alert"]
+        ) {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+/* Touch users have no hover: retain visible, larger tap targets. */
+@media (hover: none), (pointer: coarse) {
+    .explore-card-body > .save-control .bookmark-button,
+    .explore-card-body > .admin-post-pin button {
+        width: 36px;
+        height: 36px;
+    }
+    .explore-card-body:has(> .admin-post-pin) > .save-control {
+        right: 48px;
+    }
+    .explore-card-body:has(> .save-control)
+        > :is(
+            .explore-creator-link,
+            .explore-authors,
+            .admin-card-bar,
+            .event-card-bar
+        ) {
+        padding-right: 50px;
+    }
+    .explore-card-body:has(> .admin-post-pin):has(
+            > .save-control
+        )
+        > :is(
+            .explore-creator-link,
+            .explore-authors,
+            .admin-card-bar,
+            .event-card-bar
+        ) {
+        padding-right: 91px;
+    }
+}
+
+/* Only the first event-header row shares space with hover actions. */
+.explore-card-body:has(> .save-control) > .event-card-bar,
+.explore-card-body:has(> .admin-post-pin):has(> .save-control)
+    > .event-card-bar {
+    padding: 10px;
+}
+.explore-card-body:has(> .save-control)
+    > .event-card-bar
+    > span:first-child {
+    margin-right: 32px;
+}
+.explore-card-body:has(> .admin-post-pin):has(> .save-control)
+    > .event-card-bar
+    > span:first-child {
+    margin-right: 65px;
+}

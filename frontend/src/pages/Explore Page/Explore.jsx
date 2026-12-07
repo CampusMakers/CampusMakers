@@ -1,3 +1,5 @@
+import { usePreviewUser } from "../../services/usePreviewUser";
+import AdminPostPin from "../../components/AdminPostPin";
 import { useNavigationView } from "../../services/useNavigationView";
 import SalePrice from "../../components/SalePrice";
 import SaveButton from "../../components/SaveButton";
@@ -458,8 +460,10 @@ export function PostCard({
     onOpenPost,
     onOpenSeller,
     viewerId,
-    allowSave = false
+    allowSave = true,
+    allowPin = true
 }) {
+    const { user } = usePreviewUser();
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
     const isAdminPost = Boolean(
@@ -474,6 +478,8 @@ export function PostCard({
             tabIndex="0"
             onClick={openPost}
             onKeyDown={(event) => {
+                if (event.target !== event.currentTarget)
+                    return;
                 if (
                     event.key === "Enter" ||
                     event.key === " "
@@ -483,10 +489,11 @@ export function PostCard({
                 }
             }}>
             <div className="explore-card-body">
+                {allowPin && <AdminPostPin post={post} />}
                 {allowSave && (
                     <SaveButton
                         item={post}
-                        viewerId={viewerId}
+                        viewerId={viewerId ?? user?.id}
                     />
                 )}
                 {post.demo && (
@@ -684,7 +691,7 @@ export function ExplorePage({
                 {pinnedPosts.length > 0 && (
                     <section
                         className="explore-admin-pinned"
-                        aria-label="Pinned admin posts">
+                        aria-label="Pinned posts">
                         {pinnedPosts.map((post) => (
                             <PostCard
                                 key={post.id}
@@ -1374,7 +1381,11 @@ export function SellerProfilePage({
     initialTab = "Posts"
 }) {
     const [profile, setProfile] = useState(null);
-    const [activeTab, setActiveTab] = useNavigationView(`seller-tab-${seller}`, initialTab, true);
+    const [activeTab, setActiveTab] = useNavigationView(
+        `seller-tab-${seller}`,
+        initialTab,
+        true
+    );
     const [messageNotice, setMessageNotice] = useState("");
     const username = seller.replace(/^@/, "");
     const follow = useFollows(profile?.id, viewerId);

@@ -1,3 +1,23 @@
+import { z } from "zod";
+const rejectionReason = z.enum([
+    "Privacy",
+    "Safety concerns",
+    "Prohibited content",
+    "Misleading information",
+    "Other"
+]);
+// Keep existing single-reason clients and stored feedback compatible.
+export const rejectionReasonSchema = z
+    .union([
+        rejectionReason,
+        z.array(rejectionReason).min(1).max(5)
+    ])
+    .transform((value) =>
+        Array.isArray(value)
+            ? [...new Set(value)].join("; ")
+            : value
+    );
+
 import { conflict, notFound } from "./httpError.js";
 
 export const reviewKinds = ["posts", "listings", "events"];
@@ -77,7 +97,8 @@ export async function reviewContent(
         "select count(*)::int as count from moderation_votes where kind=$1 and content_id=$2 and review_round=$3",
         [kind, id, item.review_round]
     );
-    const approved = votes.count >= 2;
+    const requiredApprovals = item.rejection_count > 0 ? 2 : 1;
+    const approved = votes.count >= requiredApprovals;
     await client.query(
         `update ${kind} set moderation_status=$2${kind === "posts" ? ", pinned=case when $2='approved' then coalesce($3,pinned) else false end" : ""} where id=$1`,
         kind === "posts"
@@ -92,6 +113,7 @@ export async function reviewContent(
     return {
         id,
         status: approved ? "approved" : "pending",
-        approvalCount: votes.count
+        approvalCount: votes.count,
+        requiredApprovals
     };
 }

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reviewContent } from "../../src/lib/moderation.js";
+import {
+    reviewContent,
+    rejectionReasonSchema
+} from "../../src/lib/moderation.js";
 function database() {
     const item = {
         moderation_status: "pending",
@@ -44,21 +47,26 @@ const approve = (db, adminId) =>
         adminId,
         status: "approved"
     });
-test("one admin cannot approve their own vote twice; two distinct admins publish", async () => {
+test("one admin approves initial content", async () => {
     const db = database();
+    assert.equal((await approve(db, "a")).status, "approved");
+});
+test("reevaluation needs two distinct admins; duplicate votes do not count", async () => {
+    const db = database();
+    db.item.rejection_count = 1;
     assert.equal((await approve(db, "a")).status, "pending");
     assert.equal((await approve(db, "a")).approvalCount, 1);
     assert.equal((await approve(db, "b")).status, "approved");
 });
 test("new review round does not reuse old votes", async () => {
     const db = database();
+    db.item.rejection_count = 1;
     await approve(db, "a");
     db.item.review_round++;
     assert.equal((await approve(db, "b")).status, "pending");
 });
 test("rejection records creator feedback and closes the current round", async () => {
     const db = database();
-    await approve(db, "a");
     await reviewContent(db, {
         kind: "posts",
         id: 1,
@@ -74,4 +82,53 @@ test("rejection records creator feedback and closes the current round", async ()
         "Remove the personal address."
     );
     await assert.rejects(approve(db, "c"), { status: 409 });
+});
+
+test("a second rejection permanently closes review", async () => {
+    const db = database();
+    db.item.rejection_count = 1;
+    await reviewContent(db, {
+        kind: "posts",
+        id: 1,
+        adminId: "a",
+        status: "rejected",
+        reason: "Privacy",
+        description: "The address is still visible."
+    });
+    assert.equal(db.item.rejection_count, 2);
+    await assert.rejects(approve(db, "b"), { status: 409 });
+});
+
+test("multiple rejection reasons are validated and preserved in seller feedback", async () => {
+    const db = database();
+    const reason = rejectionReasonSchema.parse([
+        "Privacy",
+        "Safety concerns",
+        "Privacy"
+    ]);
+    await reviewContent(db, {
+        kind: "posts",
+        id: 1,
+        adminId: "a",
+        status: "rejected",
+        reason,
+        description:
+            "Remove personal information and unsafe instructions."
+    });
+    assert.equal(db.item.reason, "Privacy; Safety concerns");
+    assert.equal(db.item.rejection_count, 1);
+});
+test("rejection reasons reject empty or unknown selections and accept old single reasons", () => {
+    assert.equal(
+        rejectionReasonSchema.safeParse([]).success,
+        false
+    );
+    assert.equal(
+        rejectionReasonSchema.safeParse(["Unknown"]).success,
+        false
+    );
+    assert.equal(
+        rejectionReasonSchema.parse("Privacy"),
+        "Privacy"
+    );
 });

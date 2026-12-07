@@ -12,7 +12,9 @@ export default function SaveButton({ item, viewerId }) {
     const id = String(item.id).replace(/^(post|listing)-/, "");
     useEffect(() => {
         let live = true;
-        if (viewerId)
+        setSaved(false);
+        setError("");
+        if (viewerId && /^\d+$/.test(id))
             api(`/${kind}/${id}`)
                 .then((entry) => {
                     if (live) setSaved(entry.isSaved);
@@ -65,11 +67,7 @@ export default function SaveButton({ item, viewerId }) {
                 }}>
                 <BookmarkIcon filled={saved} />
             </button>
-            {error && (
-                <small role="alert">
-                    {error}
-                </small>
-            )}
+            {error && <small role="alert">{error}</small>}
         </span>
     );
 }

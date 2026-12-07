@@ -1,3 +1,5 @@
+import AdminPostPin from "../components/AdminPostPin";
+import SaveButton from "../components/SaveButton";
 import { goBack } from "../services/navigation";
 import { useNavigationView } from "../services/useNavigationView";
 import SalePrice from "../components/SalePrice";
@@ -338,7 +340,9 @@ function Profile({
             );
 
             setNotice(
-                "Listing updated and submitted for admin approval."
+                updated.moderationStatus === "rejected"
+                    ? "Listing updated. Add an explanation below to request reevaluation."
+                    : "Listing updated and submitted for admin approval."
             );
         } else {
             const saved = await createListing({
@@ -1129,7 +1133,65 @@ function Profile({
                                             <div
                                                 className="profile-own-post"
                                                 key={post.id}>
+                                                <div className="profile-post-actions">
+                                                    <SaveButton
+                                                        item={
+                                                            post
+                                                        }
+                                                        viewerId={
+                                                            user?.id
+                                                        }
+                                                    />
+                                                    <AdminPostPin
+                                                        post={
+                                                            post
+                                                        }
+                                                    />
+                                                    <details className="profile-post-menu">
+                                                        <summary aria-label="Post options">
+                                                            ⋯
+                                                        </summary>
+
+                                                        <div className="profile-post-menu-options">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    openEditPost(
+                                                                        post
+                                                                    )
+                                                                }>
+                                                                ✎
+                                                                Edit
+                                                                Post
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="profile-post-menu-delete"
+                                                                disabled={
+                                                                    deletingPostId ===
+                                                                    post.id
+                                                                }
+                                                                onClick={() =>
+                                                                    deletePost(
+                                                                        post
+                                                                    )
+                                                                }>
+                                                                {deletingPostId ===
+                                                                post.id
+                                                                    ? "Deleting..."
+                                                                    : "Delete Post"}
+                                                            </button>
+                                                        </div>
+                                                    </details>
+                                                </div>
                                                 <PostCard
+                                                    allowSave={
+                                                        false
+                                                    }
+                                                    allowPin={
+                                                        false
+                                                    }
                                                     post={toExploreCardPost(
                                                         post
                                                     )}
@@ -1164,43 +1226,6 @@ function Profile({
                                                         )
                                                     }
                                                 />
-                                                <details className="profile-post-menu">
-                                                    <summary aria-label="Post options">
-                                                        ⋯
-                                                    </summary>
-
-                                                    <div className="profile-post-menu-options">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                openEditPost(
-                                                                    post
-                                                                )
-                                                            }>
-                                                            ✎
-                                                            Edit
-                                                            Post
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="profile-post-menu-delete"
-                                                            disabled={
-                                                                deletingPostId ===
-                                                                post.id
-                                                            }
-                                                            onClick={() =>
-                                                                deletePost(
-                                                                    post
-                                                                )
-                                                            }>
-                                                            {deletingPostId ===
-                                                            post.id
-                                                                ? "Deleting..."
-                                                                : "Delete Post"}
-                                                        </button>
-                                                    </div>
-                                                </details>
                                             </div>
                                         ))}
                                     </div>

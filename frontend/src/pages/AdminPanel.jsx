@@ -21,7 +21,7 @@ export default function AdminPanel() {
         [busy, setBusy] = useState(false),
         [error, setError] = useState("");
     const [rejection, setRejection] = useState(null),
-        [reason, setReason] = useState(""),
+        [reason, setReason] = useState([]),
         [description, setDescription] = useState("");
     useEffect(() => {
         let live = true;
@@ -74,17 +74,18 @@ export default function AdminPanel() {
                 )}
             </div>
             <p>
-                Content needs two distinct admin approvals.
-                Rejections require an explanation. Creators may
-                request reevaluation once; a second rejection is
-                final.
+                New content needs one admin approval.
+                Reevaluation needs two distinct admin approvals
+                (a majority of three). Rejections require an
+                explanation. Creators may request reevaluation
+                once; a second rejection is final.
             </p>
             {error && <p role="alert">{error}</p>}
             {["posts", "listings", "events"].map((kind) => (
                 <section key={kind}>
                     <h3>
                         {kind === "posts"
-                            ? "Posts and pinned announcements"
+                            ? "Posts awaiting approval"
                             : kind === "events"
                               ? "Events awaiting approval"
                               : "Listings awaiting approval"}
@@ -102,13 +103,30 @@ export default function AdminPanel() {
                                 @{item.username} · {item.status}
                                 {item.pinned ? " · Pinned" : ""}
                                 {item.status === "pending"
-                                    ? ` · ${item.approvalCount || 0}/2 approvals`
+                                    ? ` · ${item.approvalCount || 0}/${item.rejectionCount > 0 ? 2 : 1} approvals`
                                     : ""}
                             </p>
                             <p>
                                 {item.caption ||
                                     item.description}
                             </p>
+                            {item.appealExplanation && (
+                                <aside className="admin-appeal">
+                                    <strong>
+                                        Reevaluation request
+                                    </strong>
+                                    <p>
+                                        Previous rejection:{" "}
+                                        {item.rejectionReason} —{" "}
+                                        {
+                                            item.rejectionDescription
+                                        }
+                                    </p>
+                                    <p>
+                                        {item.appealExplanation}
+                                    </p>
+                                </aside>
+                            )}
                             {(item.image ||
                                 (item.type === "image" &&
                                     item.mediaUrl)) && (
@@ -151,7 +169,7 @@ export default function AdminPanel() {
                                                     kind,
                                                     id: item.id
                                                 });
-                                                setReason("");
+                                                setReason([]);
                                                 setDescription(
                                                     ""
                                                 );
@@ -160,26 +178,6 @@ export default function AdminPanel() {
                                         </button>
                                     </>
                                 )}
-                                {kind === "posts" &&
-                                    item.status ===
-                                        "approved" && (
-                                        <button
-                                            disabled={busy}
-                                            onClick={() =>
-                                                act(
-                                                    `/admin/posts/${item.id}`,
-                                                    "PATCH",
-                                                    {
-                                                        status: "approved",
-                                                        pinned: !item.pinned
-                                                    }
-                                                )
-                                            }>
-                                            {item.pinned
-                                                ? "Unpin"
-                                                : "Pin on Explore"}
-                                        </button>
-                                    )}
                             </div>
                             {rejection?.kind === kind &&
                                 rejection.id === item.id && (
@@ -206,6 +204,13 @@ export default function AdminPanel() {
                                                 Why is this
                                                 being rejected?
                                             </legend>
+                                            <p>
+                                                Select all
+                                                reasons that
+                                                apply. Click a
+                                                selected reason
+                                                to remove it.
+                                            </p>
                                             <div className="admin-actions">
                                                 {reasons.map(
                                                     (value) => (
@@ -214,15 +219,40 @@ export default function AdminPanel() {
                                                             key={
                                                                 value
                                                             }
-                                                            aria-pressed={
-                                                                reason ===
+                                                            className="admin-rejection-reason"
+                                                            aria-pressed={reason.includes(
                                                                 value
-                                                            }
+                                                            )}
                                                             onClick={() =>
                                                                 setReason(
-                                                                    value
+                                                                    (
+                                                                        selected
+                                                                    ) =>
+                                                                        selected.includes(
+                                                                            value
+                                                                        )
+                                                                            ? selected.filter(
+                                                                                  (
+                                                                                      entry
+                                                                                  ) =>
+                                                                                      entry !==
+                                                                                      value
+                                                                              )
+                                                                            : [
+                                                                                  ...selected,
+                                                                                  value
+                                                                              ]
                                                                 )
                                                             }>
+                                                            <span
+                                                                className="admin-reason-indicator"
+                                                                aria-hidden="true">
+                                                                {reason.includes(
+                                                                    value
+                                                                )
+                                                                    ? "✓"
+                                                                    : ""}
+                                                            </span>
                                                             {
                                                                 value
                                                             }
@@ -256,7 +286,7 @@ export default function AdminPanel() {
                                             <button
                                                 disabled={
                                                     busy ||
-                                                    !reason ||
+                                                    !reason.length ||
                                                     !description.trim()
                                                 }>
                                                 Confirm
