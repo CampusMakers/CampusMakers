@@ -103,6 +103,10 @@ create table if not exists stores (
     updated_at timestamptz not null default now()
 );
 
+-- Shop names must be unique, regardless of capitalization or surrounding spaces.
+create unique index if not exists stores_name_unique
+    on stores (lower(btrim(name)));
+
 
 -- Tracks pending university email verification requests.
 create table if not exists store_email_verifications (
@@ -230,6 +234,61 @@ create table if not exists post_tags (
     tag_id bigint not null references tags (id) on delete cascade,
     primary key (post_id, tag_id)
 );
+
+-- Connect product listings to existing Campus Makers tags.
+create table if not exists listing_tags (
+    listing_id bigint not null references listings(id) on delete cascade,
+    tag_id bigint not null references tags(id) on delete cascade,
+    primary key (listing_id, tag_id)
+);
+
+-- Improve queries for listings associated with a tag.
+create index if not exists listing_tags_tag_id_idx
+    on listing_tags (tag_id);
+
+alter table listing_tags enable row level security;
+
+-- Store tags followed by individual Campus Makers users.
+create table if not exists user_tag_follows (
+    user_id text not null references users(id) on delete cascade,
+    tag_id bigint not null references tags(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, tag_id)
+);
+
+-- Store problem reports submitted by Campus Makers users.
+create table if not exists user_reports (
+    id bigint generated always as identity primary key,
+    reporter_id text references users(id) on delete set null,
+    type text not null check (
+        type in ('product', 'user', 'app', 'other', 'contact')
+    ),
+    subject text not null check (
+        char_length(trim(subject)) between 1 and 120
+    ),
+    description text not null check (
+        char_length(trim(description)) between 1 and 2000
+    ),
+    status text not null default 'open' check (
+        status in ('open', 'in_review', 'resolved', 'dismissed')
+    ),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create index if not exists user_reports_reporter_id_idx
+    on user_reports (reporter_id);
+
+create index if not exists user_reports_status_created_at_idx
+    on user_reports (status, created_at desc);
+
+alter table user_reports enable row level security;
+
+-- Support looking up followers of a particular tag.
+create index if not exists user_tag_follows_tag_id_idx
+    on user_tag_follows (tag_id);
+
+alter table user_tag_follows enable row level security;
 
 create table if not exists post_likes (
     user_id text not null references users (id) on delete cascade,
@@ -369,3 +428,65 @@ create table if not exists listing_comments (
     created_at timestamptz not null default now()
 );
 alter table post_comments add column if not exists parent_id bigint references post_comments(id) on delete cascade;
+
+-- Review rounds retain rejection history and require independent admin votes.
+alter table events add column if not exists moderation_status text not null default 'pending' check (moderation_status in ('pending','approved','rejected'));
+alter table posts add column if not exists review_round integer not null default 1;
+alter table posts add column if not exists rejection_count integer not null default 0;
+alter table posts add column if not exists rejection_reason text;
+alter table posts add column if not exists rejection_description text;
+alter table listings add column if not exists review_round integer not null default 1;
+alter table listings add column if not exists rejection_count integer not null default 0;
+alter table listings add column if not exists rejection_reason text;
+alter table listings add column if not exists rejection_description text;
+alter table events add column if not exists review_round integer not null default 1;
+alter table events add column if not exists rejection_count integer not null default 0;
+alter table events add column if not exists rejection_reason text;
+alter table events add column if not exists rejection_description text;
+create table if not exists moderation_votes (
+ kind text not null check (kind in ('posts','listings','events')),
+ content_id bigint not null,
+ review_round integer not null,
+ admin_id text not null references users(id) on delete cascade,
+ primary key (kind,content_id,review_round,admin_id)
+);
+alter table moderation_votes enable row level security;
+alter table listings add column if not exists sale_price numeric(12,2) check (sale_price >= 0 and sale_price < price);
+create table if not exists saved_posts (
+ user_id text not null references users(id) on delete cascade,
+ post_id bigint not null references posts(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key (user_id,post_id)
+);
+alter table saved_posts enable row level security;
+
+update posts set rejection_count=1 where moderation_status='rejected' and rejection_count=0;
+
+update listings set rejection_count=1 where moderation_status='rejected' and rejection_count=0;
+
+update events set rejection_count=1 where moderation_status='rejected' and rejection_count=0;
+
+-- Seller explanations accompany the single allowed appeal.
+alter table posts add column if not exists appeal_explanation text;
+alter table listings add column if not exists appeal_explanation text;
+alter table events add column if not exists appeal_explanation text;
+-- Buyer cancellations: save the reason, optional details and initiator.
+alter table orders add column if not exists cancellation_reason text
+    check (cancellation_reason in (
+        'changed_mind', 'ordered_by_mistake', 'no_longer_needed',
+        'pickup_conflict', 'other'
+    ));
+alter table orders add column if not exists cancellation_details text
+    check (char_length(cancellation_details) <= 500);
+alter table orders add column if not exists cancelled_by text
+    check (cancelled_by in ('buyer', 'seller', 'system'));
+
+
+-- Seller drafts stay private until published for admin review.
+alter table listings add column if not exists is_draft boolean not null default false;
+alter table listings add column if not exists draft_details jsonb not null default '{}'::jsonb;
+create index if not exists listings_store_drafts_idx on listings (store_id, created_at desc) where is_draft;
+
+-- Optional product color, kept for published listings and drafts.
+alter table listings add column if not exists color text
+    check (color is null or char_length(color) <= 100);

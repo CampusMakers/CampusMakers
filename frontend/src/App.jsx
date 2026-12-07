@@ -1,3 +1,4 @@
+import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
 import {
     useEffect,
@@ -605,7 +606,7 @@ function App() {
                             window.location.hash = `checkout/${encodeURIComponent(id)}`;
                         }}
                         onContinue={() => {
-                            window.location.hash = "explore";
+                            goBack("explore");
                         }}
                     />
                 )}
@@ -619,9 +620,7 @@ function App() {
                         item={cartItems.find(
                             (item) => item.id === checkoutItemId
                         )}
-                        onBack={() => {
-                            window.location.hash = "cart";
-                        }}
+                        onBack={() => goBack("cart")}
                     />
                 )}
                 {page === "Home" && (
@@ -644,21 +643,14 @@ function App() {
                             user={user}
                             viewerId={user?.id}
                             products={allListings}
-                            backLabel={
-                                linkedEventDetails
-                                    ? "Back to Post"
-                                    : profileListingReturn
-                                      ? "Back to Profile"
-                                      : postSource === "home"
-                                        ? "Back to Home"
-                                        : "Back to Explore"
-                            }
-                            onBack={() => {
-                                window.location.hash =
+                            backLabel="Back"
+                            onBack={() =>
+                                goBack(
                                     linkedEventDetails ||
-                                    profileListingReturn ||
-                                    postSource;
-                            }}
+                                        profileListingReturn ||
+                                        postSource
+                                )
+                            }
                             onOpenProduct={(id) =>
                                 openPost(id, postSource)
                             }
@@ -681,14 +673,7 @@ function App() {
                             joinedEventIds={joinedEventIds}
                             onJoinEvent={joinEvent}
                             onLeaveEvent={leaveEvent}
-                            eventDetailsBackLabel={
-                                eventBackTarget === "calendar"
-                                    ? "Back to Calendar"
-                                    : eventBackTarget ===
-                                        "profile"
-                                      ? "Back to Profile"
-                                      : "Back to Explore"
-                            }
+                            eventDetailsBackLabel="Back"
                             onEventUpdated={(post) =>
                                 setPublishedPosts((current) =>
                                     current.map((item) =>
@@ -712,30 +697,17 @@ function App() {
                                     )[1];
                                 window.location.hash = `explore/${id}/event-details${query ? `?${query}` : ""}`;
                             }}
-                            backLabel={
-                                eventDetailsOpen &&
-                                eventBackTarget
-                                    ? eventBackTarget ===
-                                      "calendar"
-                                        ? "Back to Calendar"
-                                        : "Back to Profile"
-                                    : linkedEventDetails
-                                      ? "Back to Post"
-                                      : profileFeedUser
-                                        ? "Back to Profile"
-                                        : postSource === "home"
-                                          ? "Back to Home"
-                                          : "Back to Explore"
-                            }
-                            onBack={() => {
-                                window.location.hash =
+                            backLabel="Back"
+                            onBack={() =>
+                                goBack(
                                     (eventDetailsOpen &&
                                         eventBackTarget) ||
-                                    linkedEventDetails ||
-                                    (profileFeedUser
-                                        ? `seller/${encodeURIComponent(profileFeedUser.slice(1))}`
-                                        : postSource);
-                            }}
+                                        linkedEventDetails ||
+                                        (profileFeedUser
+                                            ? `seller/${encodeURIComponent(profileFeedUser.slice(1))}`
+                                            : postSource)
+                                )
+                            }
                             profileFeed={profileFeedPosts}
                             profileFeedUser={profileFeedUser}
                             canReply={Boolean(
@@ -755,11 +727,11 @@ function App() {
                                     });
                                 window.location.hash = `explore/${id}?${query}`;
                             }}
-                            onBackFromEventDetails={() => {
-                                window.location.hash =
-                                    eventBackTarget ||
-                                    "explore";
-                            }}
+                            onBackFromEventDetails={() =>
+                                goBack(
+                                    eventBackTarget || "explore"
+                                )
+                            }
                             onOpenSeller={openSeller}
                             onOpenTag={openTag}
                             relatedPosts={allPosts}
@@ -781,9 +753,7 @@ function App() {
                         tag={selectedTag}
                         posts={[...allPosts, ...publicListings]}
                         viewerId={user?.id}
-                        onBack={() => {
-                            window.location.hash = "explore";
-                        }}
+                        onBack={() => goBack("explore")}
                         onOpenPost={openPost}
                         onOpenSeller={openSeller}
                     />
@@ -832,14 +802,8 @@ function App() {
                             window.location.hash = `explore/${id}?${query}`;
                         }}
                         onOpenSeller={openSeller}
-                        backLabel={
-                            postSource === "home"
-                                ? "Back to Home"
-                                : "Back to Explore"
-                        }
-                        onBack={() => {
-                            window.location.hash = postSource;
-                        }}
+                        backLabel="Back"
+                        onBack={() => goBack(postSource)}
                         onMessageSeller={() => {
                             const username =
                                 selectedSeller.replace(

@@ -36,10 +36,16 @@ const r2 = () => {
     return client;
 };
 
+// True when R2_PUBLIC_URL points at a public bucket domain (r2.dev or custom).
+export const hasPublicUrl = () => {
+    const base = config.r2.publicUrl;
+    return Boolean(base) && !base.includes("YOUR_PUBLIC_BUCKET_ID");
+};
+
 // General marketplace uploads still require a separately approved public-media URL.
 export const publicUrlFor = (key) => {
     const base = config.r2.publicUrl;
-    if (!base || base.includes("YOUR_PUBLIC_BUCKET_ID")) {
+    if (!hasPublicUrl()) {
         throw new HttpError(
             503,
             "Public media URL is not configured"

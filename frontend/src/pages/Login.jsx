@@ -1,3 +1,4 @@
+import { goBack } from "../services/navigation";
 import { finishLogin } from "../services/loginFlow";
 import { useRef, useState } from "react";
 import "./Login.css";
@@ -534,9 +535,9 @@ export default function Login() {
                 href="#home"
                 onClick={(event) => {
                     event.preventDefault();
-                    finishLogin(true);
+                    goBack("home");
                 }}>
-                ← Back to Home
+                ← Back
             </a>
         </section>
     );

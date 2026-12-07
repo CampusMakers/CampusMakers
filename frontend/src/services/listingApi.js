@@ -19,9 +19,7 @@ async function readResponse(response, fallback) {
     return payload;
 }
 
-/**
- * Convert backend listing data into the format used by Seller Mode.
- */
+/** Convert the backend listing into the Seller Mode format. */
 export function toSellerListing(listing) {
     return {
         id: listing.id,
@@ -31,19 +29,38 @@ export function toSellerListing(listing) {
         categoryId: listing.category?.id ?? null,
         quantity: Number(listing.quantity),
         price: Number(listing.price),
+        originalPrice: Number(
+            listing.originalPrice ?? listing.price
+        ),
+        salePrice: listing.salePrice,
+        moderationStatus: listing.moderationStatus,
+        rejectionCount: listing.rejectionCount,
+        rejectionReason: listing.rejectionReason,
+        rejectionDescription: listing.rejectionDescription,
+        // Preserve optional work-in-progress fields for private drafts.
+        condition: listing.draftDetails?.condition || "New",
+        color:
+            listing.color ?? listing.draftDetails?.color ?? "",
+        pickupLocation:
+            listing.draftDetails?.pickupLocation || "",
+        maxPerOrder: listing.draftDetails?.maxPerOrder ?? 1,
+        // Keep tags and draft state when reopening the edit form.
+        tags: Array.isArray(listing.tags) ? listing.tags : [],
+        isDraft: Boolean(listing.isDraft),
         images: (listing.images || []).map(
             (image) => image.url
         ),
-        status:
-            listing.moderationStatus !== "approved"
-                ? listing.moderationStatus === "rejected"
-                    ? "Rejected"
-                    : "Pending approval"
-                : listing.status === "active"
-                  ? "Active"
-                  : listing.status === "sold_out"
-                    ? "Sold Out"
-                    : "Inactive"
+        status: listing.isDraft
+            ? "Draft"
+            : listing.moderationStatus !== "approved"
+              ? listing.moderationStatus === "rejected"
+                  ? "Rejected"
+                  : "Pending approval"
+              : listing.status === "active"
+                ? "Active"
+                : listing.status === "sold_out"
+                  ? "Sold Out"
+                  : "Inactive"
     };
 }
 
@@ -66,7 +83,7 @@ export async function getStoreListings(storeId) {
     return payload.data.map(toSellerListing);
 }
 
-// Create a listing using the existing backend endpoint.
+// Create a published listing or private draft.
 export async function createListing(listingData) {
     const response = await authFetch(
         `${API_ORIGIN}/api/listings`,
@@ -85,7 +102,7 @@ export async function createListing(listingData) {
     return toSellerListing(payload.data);
 }
 
-// Update a listing owned by the signed-in seller.
+// Update the listing, including its photos, tags and draft status.
 export async function updateListing(listingId, listingData) {
     const response = await authFetch(
         `${API_ORIGIN}/api/listings/${listingId}`,
@@ -104,7 +121,6 @@ export async function updateListing(listingId, listingData) {
     return toSellerListing(payload.data);
 }
 
-// Delete a listing using the existing backend endpoint.
 export async function deleteListing(listingId) {
     const response = await authFetch(
         `${API_ORIGIN}/api/listings/${listingId}`,
@@ -114,21 +130,16 @@ export async function deleteListing(listingId) {
     await readResponse(response, "Unable to delete listing.");
 }
 
-/**
- * Upload a seller listing photo to private R2 storage
- * through our authenticated backend.
- */
+/** Upload a listing photo through the existing authenticated R2 endpoint. */
 export async function uploadListingPhoto(file) {
     const allowedTypes = [
         "image/jpeg",
         "image/png",
         "image/webp"
     ];
-
     if (!allowedTypes.includes(file.type)) {
         throw new Error("Choose a JPG, PNG, or WebP image.");
     }
-
     if (file.size > 4 * 1024 * 1024) {
         throw new Error(
             "Listing photos must be 4 MB or smaller."
@@ -140,10 +151,7 @@ export async function uploadListingPhoto(file) {
 
     const response = await authFetch(
         `${API_ORIGIN}/api/uploads/listing-photos`,
-        {
-            method: "POST",
-            body: form
-        }
+        { method: "POST", body: form }
     );
 
     const payload = await readResponse(
@@ -152,7 +160,6 @@ export async function uploadListingPhoto(file) {
     );
 
     const url = payload?.data?.url;
-
     if (
         typeof url !== "string" ||
         !/^https?:\/\//.test(url) ||
@@ -162,34 +169,24 @@ export async function uploadListingPhoto(file) {
     ) {
         throw new Error("Invalid listing photo URL returned.");
     }
-
     return url;
 }
 
-/**
- * Load listing categories and their IDs from the database.
- */
 export async function getListingCategories() {
     const response = await fetch(
         `${API_ORIGIN}/api/categories`
     );
-
     const payload = await readResponse(
         response,
         "Unable to load listing categories."
     );
-
     if (!Array.isArray(payload?.data)) {
         throw new Error("Invalid listing categories response.");
     }
-
     return payload.data;
 }
 
-/**
- * Load published listings for Home and Explore.
- * Convert backend records into the existing product-card format.
- */
+/** Published listings for Home and Explore (drafts are filtered by API). */
 export async function getPublicListings() {
     const response = await fetch(
         `${API_ORIGIN}/api/listings?status=active&limit=100`,
@@ -200,14 +197,12 @@ export async function getPublicListings() {
         response,
         "Unable to load published listings."
     );
-
     if (!Array.isArray(payload?.data)) {
         throw new Error("Invalid listings response.");
     }
 
     return payload.data.map((listing) => {
         const item = toSellerListing(listing);
-
         return {
             ...item,
             id: `listing-${item.id}`,
@@ -215,7 +210,9 @@ export async function getPublicListings() {
             creator: `@${listing.store?.owner?.username || "maker"}`,
             type: "listing",
             caption: item.name,
-            tags: [],
+            tags: Array.isArray(listing.tags)
+                ? listing.tags
+                : [],
             layout: "portrait",
             tone: "peach",
             store: listing.store

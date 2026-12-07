@@ -12,6 +12,17 @@ const router = Router();
 
 router.use(requireAuth);
 
+// Total unread incoming messages for the current signed-in user.
+router.get("/unread-count", async (req, res) => {
+    const row = await one(
+        `select count(*)::int as "unreadCount"
+         from messages
+         where receiver_id = $1 and read_at is null`,
+        [req.user.id]
+    );
+    res.json({ data: { unreadCount: row?.unreadCount ?? 0 } });
+});
+
 const findPartner = async (name) => {
     const partner = await one(
         `select id, username, name, image from users where username = $1`,

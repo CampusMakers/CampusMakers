@@ -1,23 +1,28 @@
-import { before, after, afterEach, test } from 'node:test';
-import { strict as assert } from 'node:assert';
-import { createElement } from 'react';
-import { fileURLToPath } from 'node:url';
-import { JSDOM } from 'jsdom';
-import { createServer } from 'vite';
+import { before, after, afterEach, test } from "node:test";
+import { strict as assert } from "node:assert";
+import { createElement } from "react";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
 
-const listingName = 'Campus Test Mug';
-const listingDescription = 'Hand-thrown stoneware mug with a blue glaze.';
+const listingName = "Campus Test Mug";
+const listingDescription =
+    "Hand-thrown stoneware mug with a blue glaze.";
 const listing = {
     id: 987654,
-    post_type: 'listing',
-    creator: '@campus_test_maker',
-    name: listingName,
-    caption: listingName,
+    title: listingName,
     description: listingDescription,
-    category: 'Ceramics',
-    price: 28,
-    created_at: '2026-01-01T00:00:00.000Z'
+    category: { id: 1, name: "Ceramics" },
+    price: 21,
+    originalPrice: 28,
+    salePrice: 21,
+    quantity: 5,
+    status: "active",
+    moderationStatus: "approved",
+    images: [],
+    store: { id: 1, owner: { username: "campus_test_maker" } }
 };
+const originalFetch = globalThis.fetch;
 let dom;
 let server;
 let App;
@@ -28,38 +33,67 @@ let cleanup;
 let userEvent;
 
 function seedPublishedListing() {
-    dom.window.localStorage.setItem('campusMakersCelestePreview', JSON.stringify({
-        maker_posts: [listing]
-    }));
+    globalThis.fetch = async (url) => {
+        const path = new URL(url, "http://localhost").pathname;
+        const data =
+            path === "/api/listings"
+                ? [listing]
+                : path === "/api/auth/get-session"
+                  ? null
+                  : [];
+        return new Response(JSON.stringify({ data }), {
+            headers: { "Content-Type": "application/json" }
+        });
+    };
 }
 
 before(async () => {
-    dom = new JSDOM('<!doctype html><html><body></body></html>', {
-        url: 'http://localhost/#home'
-    });
-    for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'MutationObserver', 'getComputedStyle', 'localStorage']) {
+    dom = new JSDOM(
+        "<!doctype html><html><body></body></html>",
+        {
+            url: "http://localhost/#home"
+        }
+    );
+    for (const key of [
+        "window",
+        "document",
+        "navigator",
+        "HTMLElement",
+        "Element",
+        "Node",
+        "MutationObserver",
+        "getComputedStyle",
+        "localStorage"
+    ]) {
         Object.defineProperty(globalThis, key, {
             configurable: true,
-            value: key === 'getComputedStyle'
-                ? dom.window.getComputedStyle.bind(dom.window)
-                : dom.window[key]
+            value:
+                key === "getComputedStyle"
+                    ? dom.window.getComputedStyle.bind(
+                          dom.window
+                      )
+                    : dom.window[key]
         });
     }
     dom.window.scrollTo = () => {};
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    ({ render, screen, within, cleanup } = await import('@testing-library/react'));
-    ({ default: userEvent } = await import('@testing-library/user-event'));
+    ({ render, screen, within, cleanup } =
+        await import("@testing-library/react"));
+    ({ default: userEvent } =
+        await import("@testing-library/user-event"));
     server = await createServer({
-        root: fileURLToPath(new URL('..', import.meta.url)),
+        root: fileURLToPath(new URL("..", import.meta.url)),
         server: { middlewareMode: true, ws: false },
-        appType: 'custom',
+        appType: "custom",
         optimizeDeps: { noDiscovery: true, include: [] }
     });
-    ({ default: App } = await server.ssrLoadModule('/src/App.jsx'));
+    ({ default: App } =
+        await server.ssrLoadModule("/src/App.jsx"));
 });
 
 afterEach(() => {
     cleanup?.();
+    globalThis.fetch = originalFetch;
     dom?.window.localStorage.clear();
 });
 
@@ -68,42 +102,289 @@ after(async () => {
     dom?.window.close();
 });
 
-test('buyer opens a published preview listing from Home and sees its product details', async () => {
-    dom.window.location.hash = '#home';
+test("buyer opens a published listing from Home and sees its product details", async () => {
+    dom.window.location.hash = "#home";
     seedPublishedListing();
     render(createElement(App));
     const user = userEvent.setup();
-    const home = await screen.findByRole('main', { name: 'Home page' });
-    const card = await within(home).findByRole('link', { name: /Campus Test Mug/ });
+    const home = await screen.findByRole("main", {
+        name: "Home page"
+    });
+    const card = await within(home).findByRole("link", {
+        name: /Campus Test Mug/
+    });
     assert.ok(card);
 
     await user.click(card);
 
-    const detail = await screen.findByRole('main', { name: 'Explore page' });
-    assert.ok(within(detail).getByRole('heading', { name: listingName, level: 2 }));
+    const detail = await screen.findByRole("main", {
+        name: "Explore page"
+    });
+    assert.ok(
+        within(detail).getByRole("heading", {
+            name: listingName,
+            level: 2
+        })
+    );
     assert.ok(within(detail).getByText(listingDescription));
-    assert.ok(within(detail).getByText('Ceramics'));
-    assert.ok(within(detail.querySelector('.explore-post-detail')).getByText('$28.00'));
-    assert.ok(within(detail).getByRole('button', { name: /Back to Home/ }));
+    assert.ok(within(detail).getByText("Ceramics"));
+    assert.ok(within(detail).getByText("25% off"));
+    assert.ok(
+        within(detail).getByText("$28.00", { selector: "del" })
+    );
+    assert.ok(
+        within(
+            detail.querySelector(".product-detail-page")
+        ).getByText("$21.00")
+    );
+    assert.ok(
+        within(detail).getByRole("button", {
+            name: /^← Back$/
+        })
+    );
 });
 
-test('buyer opens the same published preview listing from Explore and sees its product details', async () => {
-    dom.window.location.hash = '#explore';
+test("buyer opens the same published listing from Explore and sees its product details", async () => {
+    dom.window.location.hash = "#explore";
     seedPublishedListing();
     render(createElement(App));
     const user = userEvent.setup();
-    const explore = await screen.findByRole('main', { name: 'Explore page' });
-    await user.click(within(explore).getByRole('button', { name: 'Filter' }));
-    await user.click(within(explore).getByRole('button', { name: 'Products' }));
-    const card = await within(explore).findByRole('link', { name: /Campus Test Mug/ });
+    const explore = await screen.findByRole("main", {
+        name: "Explore page"
+    });
+    await user.click(
+        within(explore).getByRole("button", { name: "Filter" })
+    );
+    await user.click(
+        within(explore).getByRole("button", {
+            name: "Products"
+        })
+    );
+    const card = await within(explore).findByRole("link", {
+        name: /Campus Test Mug/
+    });
     assert.ok(card);
 
     await user.click(card);
 
-    const detail = await screen.findByRole('main', { name: 'Explore page' });
-    assert.ok(within(detail).getByRole('heading', { name: listingName, level: 2 }));
+    const detail = await screen.findByRole("main", {
+        name: "Explore page"
+    });
+    assert.ok(
+        within(detail).getByRole("heading", {
+            name: listingName,
+            level: 2
+        })
+    );
     assert.ok(within(detail).getByText(listingDescription));
-    assert.ok(within(detail).getByText('Ceramics'));
-    assert.ok(within(detail.querySelector('.explore-post-detail')).getByText('$28.00'));
-    assert.ok(within(detail).getByRole('button', { name: /Back to Explore/ }));
+    assert.ok(within(detail).getByText("Ceramics"));
+    assert.ok(within(detail).getByText("25% off"));
+    assert.ok(
+        within(detail).getByText("$28.00", { selector: "del" })
+    );
+    assert.ok(
+        within(
+            detail.querySelector(".product-detail-page")
+        ).getByText("$21.00")
+    );
+    assert.ok(
+        within(detail).getByRole("button", {
+            name: /^← Back$/
+        })
+    );
+});
+
+test("reevaluation requires an explanation and sends it to admins", async () => {
+    const { default: ReviewStatus } =
+        await server.ssrLoadModule(
+            "/src/components/ReviewStatus.jsx"
+        );
+    let request;
+    globalThis.fetch = async (url, options) => {
+        request = { url, body: JSON.parse(options.body) };
+        return new Response(
+            JSON.stringify({ data: { id: 42 } }),
+            { headers: { "Content-Type": "application/json" } }
+        );
+    };
+    render(
+        createElement(ReviewStatus, {
+            kind: "posts",
+            item: {
+                id: "post-42",
+                moderationStatus: "rejected",
+                rejectionCount: 1,
+                rejectionReason: "Privacy",
+                rejectionDescription: "Remove the address."
+            }
+        })
+    );
+    const user = userEvent.setup();
+    await user.click(
+        screen.getByRole("button", {
+            name: "Request reevaluation"
+        })
+    );
+    assert.match(
+        screen.getByRole("alert").textContent,
+        /Explain why/
+    );
+    assert.equal(request, undefined);
+    await user.type(
+        screen.getByLabelText(
+            "Why should this content be approved?"
+        ),
+        "I removed the private address."
+    );
+    await user.click(
+        screen.getByRole("button", {
+            name: "Request reevaluation"
+        })
+    );
+    assert.ok(
+        String(request.url).endsWith("/posts/42/resubmit")
+    );
+    assert.equal(
+        request.body.explanation,
+        "I removed the private address."
+    );
+    assert.match(
+        screen.getByRole("status").textContent,
+        /Submitted for reevaluation/
+    );
+});
+
+test("twice rejected content has no reevaluation form", async () => {
+    const { default: ReviewStatus } =
+        await server.ssrLoadModule(
+            "/src/components/ReviewStatus.jsx"
+        );
+    render(
+        createElement(ReviewStatus, {
+            kind: "posts",
+            item: {
+                id: 42,
+                moderationStatus: "rejected",
+                rejectionCount: 2
+            }
+        })
+    );
+    assert.equal(
+        screen.queryByRole("button", {
+            name: "Request reevaluation"
+        }),
+        null
+    );
+    assert.ok(screen.getByText(/cannot be submitted again/));
+});
+
+test("admins pin and unpin approved event cards without opening the post; buyers cannot see the control", async () => {
+    const { act, waitFor } =
+        await import("@testing-library/react");
+    const { PostCard } = await server.ssrLoadModule(
+        "/src/pages/Explore Page/Explore.jsx"
+    );
+    const { usePreviewUser } = await server.ssrLoadModule(
+        "/src/services/usePreviewUser.js"
+    );
+    let role = "admin";
+    let opened = 0;
+    const requests = [];
+    globalThis.fetch = async (url, options = {}) => {
+        const path = new URL(url, "http://localhost").pathname;
+        let payload;
+        if (path === "/api/auth/get-session")
+            payload = { user: { id: "viewer", role } };
+        else if (path === "/api/users/me")
+            payload = { data: { id: "viewer", role } };
+        else if (path === "/api/admin/posts/42/pin") {
+            const body = JSON.parse(options.body);
+            requests.push(body);
+            payload = { data: { id: 42, pinned: body.pinned } };
+        } else if (path === "/api/saved-posts/42") {
+            requests.push({ save: options.method });
+            payload = { data: {} };
+        } else payload = { data: [] };
+        return new Response(JSON.stringify(payload), {
+            headers: { "Content-Type": "application/json" }
+        });
+    };
+    const post = {
+        id: "post-42",
+        type: "text",
+        caption: "Campus event",
+        creator: "@maker",
+        is_event: true,
+        moderationStatus: "approved",
+        pinned: false
+    };
+    function View() {
+        const { user } = usePreviewUser();
+        return createElement(
+            "div",
+            null,
+            createElement(
+                "span",
+                { "data-testid": "viewer-role" },
+                user?.role || "guest"
+            ),
+            createElement(PostCard, {
+                post,
+                onOpenPost: () => opened++,
+                onOpenSeller: () => {}
+            })
+        );
+    }
+    render(createElement(View));
+    await act(async () => {
+        window.dispatchEvent(
+            new dom.window.Event("campus-makers-auth-change")
+        );
+    });
+    const user = userEvent.setup();
+    await user.click(
+        await screen.findByRole("button", {
+            name: "Pin post for everyone"
+        })
+    );
+    assert.equal(opened, 0);
+    assert.equal(screen.queryByRole("alert"), null);
+    assert.deepEqual(requests[0], { pinned: true });
+    const unpin = await screen.findByRole("button", {
+        name: "Unpin post for everyone"
+    });
+    assert.equal(unpin.getAttribute("aria-pressed"), "true");
+    await user.click(unpin);
+    assert.deepEqual(requests[1], { pinned: false });
+    assert.equal(opened, 0);
+    role = "buyer";
+    await act(async () => {
+        window.dispatchEvent(
+            new dom.window.Event("campus-makers-auth-change")
+        );
+    });
+    await waitFor(() =>
+        assert.equal(
+            screen.getByTestId("viewer-role").textContent,
+            "buyer"
+        )
+    );
+    assert.equal(
+        screen.queryByRole("button", {
+            name: "Pin post for everyone"
+        }),
+        null
+    );
+    await user.click(
+        screen.getByRole("button", {
+            name: "Save to collection"
+        })
+    );
+    assert.deepEqual(requests.at(-1), { save: "PUT" });
+    assert.ok(
+        await screen.findByRole("button", {
+            name: "Remove from saved"
+        })
+    );
+    assert.equal(opened, 0);
 });
