@@ -470,3 +470,13 @@ update events set rejection_count=1 where moderation_status='rejected' and rejec
 alter table posts add column if not exists appeal_explanation text;
 alter table listings add column if not exists appeal_explanation text;
 alter table events add column if not exists appeal_explanation text;
+-- Buyer cancellations: save the reason, optional details and initiator.
+alter table orders add column if not exists cancellation_reason text
+    check (cancellation_reason in (
+        'changed_mind', 'ordered_by_mistake', 'no_longer_needed',
+        'pickup_conflict', 'other'
+    ));
+alter table orders add column if not exists cancellation_details text
+    check (char_length(cancellation_details) <= 500);
+alter table orders add column if not exists cancelled_by text
+    check (cancelled_by in ('buyer', 'seller', 'system'));
