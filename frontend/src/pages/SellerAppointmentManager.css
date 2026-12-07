@@ -144,7 +144,7 @@
     --seller-border: #d4b98e;
     --seller-surface: #fff8eb;
     box-sizing: border-box;
-    width: min(100%, 620px);
+    width: min(100%, 444px);
     max-height: min(90vh, 760px);
     overflow-y: auto;
     padding: 22px;
@@ -411,6 +411,10 @@
 .appointment-editor-page {
     position: fixed;
     inset: 0;
+    left: max(0px, calc((100% - 480px) / 2));
+    right: auto;
+    width: 100%;
+    max-width: 480px;
     z-index: 2000;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -419,10 +423,10 @@
 }
 .appointment-editor-content {
     box-sizing: border-box;
-    width: min(100%, 820px);
+    width: 100%;
     min-height: 100%;
     margin: 0 auto;
-    padding: 28px clamp(16px, 4vw, 40px) 64px;
+    padding: 24px 18px calc(112px + env(safe-area-inset-bottom, 0px));
 }
 .appointment-editor-header {
     display: flex;
@@ -433,7 +437,7 @@
 }
 .appointment-editor-header h1 {
     margin: 0;
-    font-size: clamp(24px, 4vw, 32px);
+    font-size: 24px;
 }
 .appointment-editor-header button {
     padding: 0;
@@ -740,33 +744,32 @@
     outline-offset: 2px;
 }
 
-@media (max-width: 560px) {
-    .appointment-editor-content form {
-        padding: 16px;
-    }
-    .appointment-form-grid {
-        grid-template-columns: 1fr;
-    }
+/* Keep the appointment layout at the original mobile page dimensions. */
+.appointment-editor-content form {
+    padding: 16px;
+}
+.appointment-form-grid {
+    grid-template-columns: 1fr;
+}
 
-    .appointment-schedule-card {
-        flex-direction: column;
-    }
-    .appointment-slot {
-        grid-template-columns: 78px minmax(0, 1fr);
-    }
-    .appointment-slot > .profile-action-button,
-    .appointment-slot > .profile-status {
-        grid-column: 2;
-        justify-self: start;
-    }
-    .appointment-weekdays {
-        grid-template-columns: 1fr;
-    }
-    .appointment-month-grid > button {
-        min-height: 48px;
-        padding: 3px;
-    }
-    .appointment-month-grid small {
-        font-size: 8px;
-    }
+.appointment-schedule-card {
+    flex-direction: column;
+}
+.appointment-slot {
+    grid-template-columns: 78px minmax(0, 1fr);
+}
+.appointment-slot > .profile-action-button,
+.appointment-slot > .profile-status {
+    grid-column: 2;
+    justify-self: start;
+}
+.appointment-weekdays {
+    grid-template-columns: 1fr;
+}
+.appointment-month-grid > button {
+    min-height: 48px;
+    padding: 3px;
+}
+.appointment-month-grid small {
+    font-size: 8px;
 }
