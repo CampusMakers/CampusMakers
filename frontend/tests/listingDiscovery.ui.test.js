@@ -388,3 +388,113 @@ test("admins pin and unpin approved event cards without opening the post; buyers
     );
     assert.equal(opened, 0);
 });
+
+test("seller appointments load backend data, persist removal, and remain removed after remount", async () => {
+    const { default: Manager } = await server.ssrLoadModule(
+        "/src/pages/SellerAppointmentManager.jsx"
+    );
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    let slots = [
+        {
+            id: "501",
+            title: "Server appointment",
+            starts_at: now.toISOString(),
+            ends_at: new Date(
+                now.getTime() + 3600000
+            ).toISOString(),
+            status: "Available",
+            price: 15,
+            time_zone: "UTC",
+            payment_method: "in_person",
+            form_id: "form-1"
+        }
+    ];
+    const calls = [];
+    globalThis.fetch = async (url, options = {}) => {
+        const path = new URL(url, "http://localhost").pathname;
+        calls.push({ path, method: options.method || "GET" });
+        let data;
+        if (path === "/api/appointments/preferences")
+            data = {
+                days: [],
+                start: "09:00",
+                end: "17:00",
+                location: "",
+                activeFormId: "form-1",
+                forms: [
+                    {
+                        id: "form-1",
+                        name: "Server form",
+                        description: "",
+                        questions: []
+                    }
+                ]
+            };
+        else if (options.method === "PATCH") {
+            slots = slots.map((slot) => ({
+                ...slot,
+                ...JSON.parse(options.body)
+            }));
+            data = slots[0];
+        } else data = slots;
+        return new Response(JSON.stringify({ data }), {
+            headers: { "Content-Type": "application/json" }
+        });
+    };
+    const user = userEvent.setup();
+    const mounted = render(
+        createElement(Manager, { user: { id: "seller" } })
+    );
+    assert.ok(await screen.findByText("Server form"));
+    await user.click(
+        await screen.findByLabelText(
+            "Options for Server appointment"
+        )
+    );
+    const menu = screen
+        .getByLabelText("Options for Server appointment")
+        .closest("details");
+    await user.click(
+        within(menu).getByRole("button", { name: "Delete" })
+    );
+    await screen.findByText("Time slot removed.");
+    assert.equal(slots[0].status, "Unavailable");
+    assert.ok(
+        calls.some(
+            (c) =>
+                c.path === "/api/appointments/501" &&
+                c.method === "PATCH"
+        )
+    );
+    mounted.unmount();
+    render(createElement(Manager, { user: { id: "seller" } }));
+    await screen.findByText("Server form");
+    assert.equal(
+        screen.queryByLabelText(
+            "Options for Server appointment"
+        ),
+        null
+    );
+});
+
+test("appointment API failure is displayed instead of reading browser-only data", async () => {
+    const { default: Manager } = await server.ssrLoadModule(
+        "/src/pages/SellerAppointmentManager.jsx"
+    );
+    globalThis.fetch = async () =>
+        new Response(
+            JSON.stringify({
+                error: { message: "Database unavailable" }
+            }),
+            {
+                status: 503,
+                headers: { "Content-Type": "application/json" }
+            }
+        );
+    render(createElement(Manager, { user: { id: "seller" } }));
+    assert.match(
+        (await screen.findByRole("alert")).textContent,
+        /Database unavailable/
+    );
+});

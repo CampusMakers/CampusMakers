@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { previewStore } from "../services/previewStore";
+import {
+    loadAppointments,
+    loadAppointmentPreferences,
+    saveAppointmentPreferences,
+    createAppointments,
+    updateAppointment
+} from "../services/appointmentsApi";
 import {
     deviceTimeZone,
     formatScheduledTime
@@ -667,31 +673,22 @@ export default function SellerAppointmentManager({ user }) {
 
     useEffect(() => {
         let active = true;
+        setLoading(true);
+        setError("");
+        setItems([]);
+        setPreferences(DEFAULT_PREFERENCES);
         async function load() {
             try {
                 const [appointments, settings] =
                     await Promise.all([
-                        previewStore
-                            .from("maker_appointments")
-                            .select("*")
-                            .eq("seller_id", user.id)
-                            .order("starts_at"),
-                        previewStore
-                            .from(
-                                "maker_appointment_preferences"
-                            )
-                            .select("*")
-                            .eq("seller_id", user.id)
-                            .maybeSingle()
+                        loadAppointments(),
+                        loadAppointmentPreferences()
                     ]);
-                if (appointments.error)
-                    throw appointments.error;
-                if (settings.error) throw settings.error;
                 if (active) {
-                    setItems(appointments.data || []);
+                    setItems(appointments || []);
                     setPreferences({
                         ...DEFAULT_PREFERENCES,
-                        ...settings.data
+                        ...settings
                     });
                 }
             } catch (failure) {
@@ -777,15 +774,7 @@ export default function SellerAppointmentManager({ user }) {
         setBusy(true);
         setError("");
         try {
-            const { data, error: failure } = await previewStore
-                .from("maker_appointment_preferences")
-                .upsert(
-                    { ...next, seller_id: user.id },
-                    { onConflict: "seller_id" }
-                )
-                .select()
-                .single();
-            if (failure) throw failure;
+            const data = await saveAppointmentPreferences(next);
             setPreferences({ ...DEFAULT_PREFERENCES, ...data });
             setNotice(message);
             if (onSaved) onSaved();
@@ -989,16 +978,9 @@ export default function SellerAppointmentManager({ user }) {
         setBusy(true);
         setError("");
         try {
-            const { data, error: failure } = await previewStore
-                .from("maker_appointments")
-                .insert(
-                    generated.slots.map((slot) => ({
-                        ...slot,
-                        seller_id: user.id
-                    }))
-                )
-                .select();
-            if (failure) throw failure;
+            const data = await createAppointments(
+                generated.slots
+            );
             setItems((current) => [
                 ...current,
                 ...(data || [])
@@ -1060,17 +1042,9 @@ export default function SellerAppointmentManager({ user }) {
             setBusy(true);
             setError("");
             try {
-                const { data, error: failure } =
-                    await previewStore
-                        .from("maker_appointments")
-                        .insert(
-                            generated.slots.map((slot) => ({
-                                ...slot,
-                                seller_id: user.id
-                            }))
-                        )
-                        .select();
-                if (failure) throw failure;
+                const data = await createAppointments(
+                    generated.slots
+                );
                 setItems((current) => [
                     ...current,
                     ...(data || [])
@@ -1156,19 +1130,10 @@ export default function SellerAppointmentManager({ user }) {
                     ? { regular_start: draft.regular_start }
                     : {})
             };
-            const query = draft.id
-                ? previewStore
-                      .from("maker_appointments")
-                      .update(values)
-                      .eq("id", draft.id)
-                      .eq("seller_id", user.id)
-                : previewStore
-                      .from("maker_appointments")
-                      .insert(values);
-            const { data, error: failure } = await query
-                .select()
-                .single();
-            if (failure) throw failure;
+            const data = await updateAppointment(
+                draft.id,
+                values
+            );
             setItems((current) =>
                 draft.id
                     ? current.map((item) =>
@@ -1209,15 +1174,10 @@ export default function SellerAppointmentManager({ user }) {
                     ? { cancellation_reason: reason.trim() }
                     : {})
             };
-            const query = previewStore
-                .from("maker_appointments")
-                .update(values)
-                .eq("id", item.id)
-                .eq("seller_id", user.id);
-            const { data, error: failure } = await query
-                .select()
-                .single();
-            if (failure) throw failure;
+            const data = await updateAppointment(
+                item.id,
+                values
+            );
             setItems((current) =>
                 current.map((row) =>
                     row.id === item.id ? data : row

@@ -1,3 +1,4 @@
+import appointments from "./appointments.js";
 import savedPosts from "./savedPosts.js";
 import listingActivity from "./listingActivity.js";
 import admin from "./admin.js";
@@ -30,6 +31,7 @@ import users from "./users.js";
 
 const router = Router();
 router.use("/admin", admin);
+router.use("/appointments", appointments);
 
 router.use("/health", health);
 router.use("/users", users);
