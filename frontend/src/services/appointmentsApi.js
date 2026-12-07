@@ -17,3 +17,8 @@ export const updateAppointment = (id, changes) =>
         method: "PATCH",
         body: JSON.stringify(changes)
     });
+
+export const loadSellerAppointments = (username) =>
+    api(
+        `/appointments/seller/${encodeURIComponent(username.replace(/^@/, ""))}`
+    );

@@ -1,0 +1,18 @@
+.public-appointments {
+    display: grid;
+    gap: 12px;
+}
+.public-appointment {
+    padding: 16px;
+    border: 1px solid #dfcbb0;
+    border-radius: 14px;
+    background: #fff8eb;
+    overflow-wrap: anywhere;
+}
+.public-appointment h3 {
+    margin: 0 0 8px;
+}
+.public-appointment p {
+    margin: 6px 0;
+    line-height: 1.45;
+}

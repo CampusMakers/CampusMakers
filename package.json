@@ -23,7 +23,8 @@
         "simulator:ios": "node scripts/simulator.mjs",
         "simulator:android": "node scripts/android-simulator.mjs",
         "db:migrate:reviews": "node backend/scripts/migrate-reviews.js",
-        "db:migrate:appointments": "node backend/scripts/migrate-appointments.js"
+        "db:migrate:appointments": "node backend/scripts/migrate-appointments.js",
+        "db:migrate:appointment-bookings": "node backend/scripts/migrate-appointment-bookings.js"
     },
     "devDependencies": {
         "prettier": "^3.9.7",

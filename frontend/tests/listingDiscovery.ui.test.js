@@ -498,3 +498,17 @@ test("appointment API failure is displayed instead of reading browser-only data"
         /Database unavailable/
     );
 });
+
+test("public appointment tab loads the selected seller's available slots", async () => {
+    const { default: PublicAppointments } = await server.ssrLoadModule("/src/pages/PublicAppointments.jsx");
+    let requested;
+    globalThis.fetch = async (url) => {
+        requested = String(url);
+        return new Response(JSON.stringify({ data: [{ id: "1", title: "Pottery consultation", starts_at: "2099-01-05T09:00:00Z", ends_at: "2099-01-05T10:00:00Z", location: "Campus studio", description: "Discuss a custom piece", price: 15 }] }), { headers: { "Content-Type": "application/json" } });
+    };
+    render(createElement(PublicAppointments, { username: "maker" }));
+    assert.ok(await screen.findByRole("heading", { name: "Pottery consultation" }));
+    assert.ok(requested.endsWith("/appointments/seller/maker"));
+    assert.ok(screen.getByText("Campus studio"));
+    assert.ok(screen.getByText("$15.00"));
+});

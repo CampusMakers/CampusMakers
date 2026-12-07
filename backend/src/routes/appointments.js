@@ -1,9 +1,10 @@
+import appointmentBookings from "./appointmentBookings.js";
 import { Router } from "express";
 import { z } from "zod";
 import { many, one, transaction } from "../db/pool.js";
 import { requireSeller } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
-import { idParam } from "../lib/schemas.js";
+import { idParam, username } from "../lib/schemas.js";
 import { badRequest, notFound } from "../lib/httpError.js";
 import {
     preferencesSchema,
@@ -13,6 +14,34 @@ import {
     slotRow
 } from "../lib/appointments.js";
 const router = Router();
+// Public availability exposes only unbooked future slots, never buyer data.
+router.get(
+    "/seller/:username",
+    validate({ params: z.object({ username }) }),
+    async (req, res) => {
+        const rows = await many(
+            `select a.id,
+        a.data->>'title' as title, a.data->>'starts_at' as starts_at,
+        a.data->>'ends_at' as ends_at, a.data->>'time_zone' as time_zone,
+        a.data->>'location' as location, a.data->>'description' as description,
+        (a.data->>'price')::numeric as price,
+        a.data->>'form_id' as form_id, a.data->>'payment_method' as payment_method,
+        (select jsonb_build_object('id',f->>'id','name',f->>'name','description',f->>'description','questions',f->'questions')
+         from seller_appointment_preferences pref, jsonb_array_elements(pref.data->'forms') f
+         where pref.seller_id=a.seller_id and f->>'id'=a.data->>'form_id' limit 1) as form
+        from seller_appointments a
+        join stores s on s.owner_id=a.seller_id
+        join users u on u.id=a.seller_id
+        where u.username=$1 and s.verified_at is not null and s.inactive_since is null
+        and a.data->>'status'='Available' and coalesce(a.data->>'buyer','')=''
+        and (a.data->>'starts_at')::timestamptz > now()
+        order by (a.data->>'starts_at')::timestamptz, a.id`,
+            [req.data.params.username]
+        );
+        res.json({ data: rows });
+    }
+);
+router.use(appointmentBookings);
 router.use(requireSeller);
 // All appointment writes lock the seller's store, serializing overlap checks.
 async function context(client, req) {
@@ -136,10 +165,10 @@ router.patch(
                 ].includes(current.status)
             )
                 throw badRequest("This appointment is closed");
-            const next = slotSchema.parse({
+            const next = { ...current, ...slotSchema.parse({
                 ...current,
                 ...req.data.body
-            });
+            }) };
             if ((next.buyer || "") !== (current.buyer || ""))
                 throw badRequest(
                     "Booking ownership cannot be changed here"
@@ -170,6 +199,10 @@ router.patch(
                 preferences,
                 { allowPast: !timeChanged }
             );
+            if (current.booking_id) {
+                if (!["Scheduled", "Confirmed", "Reschedule Requested", "Cancelled", "Completed"].includes(next.status)) throw badRequest("Cancel the booking before removing the slot");
+                await client.query("update appointment_bookings set status=$3, data=$4, updated_at=now() where id=$1 and seller_id=$2", [current.booking_id, req.user.id, next.status, JSON.stringify(next)]);
+            }
             const { rows } = await client.query(
                 "update seller_appointments set data=$3, updated_at=now() where id=$1 and seller_id=$2 returning *",
                 [current.id, req.user.id, JSON.stringify(next)]

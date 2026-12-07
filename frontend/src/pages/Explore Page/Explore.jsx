@@ -1,3 +1,4 @@
+import PublicAppointments from "../PublicAppointments";
 import { usePreviewUser } from "../../services/usePreviewUser";
 import AdminPostPin from "../../components/AdminPostPin";
 import { useNavigationView } from "../../services/useNavigationView";
@@ -1705,6 +1706,11 @@ export function SellerProfilePage({
                             No public listings to display.
                         </div>
                     )
+                ) : selectedTab === "Appointments" ? (
+                    <PublicAppointments
+                        key={username}
+                        username={username}
+                    />
                 ) : (
                     <div className="explore-empty">
                         No public {selectedTab.toLowerCase()} to
