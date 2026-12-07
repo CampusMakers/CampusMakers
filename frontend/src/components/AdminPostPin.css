@@ -1,0 +1,72 @@
+.admin-post-pin {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    z-index: 3;
+}
+.admin-post-pin button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #dfcbb0;
+    border-radius: 50%;
+    background: #fff8eb;
+    color: #704b18;
+    cursor: pointer;
+    box-shadow: 0 2px 6px #3d2c1e14;
+}
+.admin-post-pin button[aria-pressed="true"] {
+    background: #704b18;
+    color: #fff8eb;
+    border-color: #513611;
+}
+.admin-post-pin button:focus-visible {
+    outline: 3px solid #704b18;
+    outline-offset: 3px;
+}
+.admin-post-pin button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+.admin-post-pin svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.admin-post-pin small {
+    position: absolute;
+    top: 42px;
+    right: 0;
+    width: 190px;
+    padding: 8px;
+    border-radius: 8px;
+    background: #fff8eb;
+    color: #9a3324;
+}
+.explore-card-body:has(> .admin-post-pin) > .save-control {
+    right: 40px;
+}
+.explore-card-body:has(> .admin-post-pin)
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 42px;
+}
+.explore-card-body:has(> .admin-post-pin):has(> .save-control)
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 75px;
+}

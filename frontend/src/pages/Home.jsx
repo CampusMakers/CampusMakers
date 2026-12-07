@@ -1,3 +1,4 @@
+import SalePrice from "../components/SalePrice";
 import { usePreviewUser } from "../services/usePreviewUser";
 import { useState } from "react";
 import { PostCard } from "./Explore Page/Explore";
@@ -39,6 +40,7 @@ function ProductCard({ product, onOpen }) {
                 <p>{product.creator}</p>
                 <h3>{product.name}</h3>
                 <span>${product.price.toFixed(2)}</span>
+                <SalePrice item={product} />
             </div>
         </article>
     );
@@ -228,9 +230,7 @@ export default function Home({
                 aria-labelledby="home-updates-heading">
                 <div className="home-panel-heading">
                     <h2 id="home-updates-heading">
-                        {user
-                            ? "Follow a creator to see updates"
-                            : "Your creator updates"}
+                        Followed creators
                     </h2>
                 </div>
                 <p>

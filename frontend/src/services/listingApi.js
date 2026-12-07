@@ -31,6 +31,14 @@ export function toSellerListing(listing) {
         categoryId: listing.category?.id ?? null,
         quantity: Number(listing.quantity),
         price: Number(listing.price),
+        originalPrice: Number(
+            listing.originalPrice ?? listing.price
+        ),
+        salePrice: listing.salePrice,
+        moderationStatus: listing.moderationStatus,
+        rejectionCount: listing.rejectionCount,
+        rejectionReason: listing.rejectionReason,
+        rejectionDescription: listing.rejectionDescription,
         images: (listing.images || []).map(
             (image) => image.url
         ),

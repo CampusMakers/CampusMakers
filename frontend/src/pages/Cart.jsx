@@ -26,7 +26,7 @@ export function CartPage({
                 type="button"
                 className="cart-back"
                 onClick={onContinue}>
-                ← Continue exploring
+                ← Back
             </button>
             <div className="cart-title-row">
                 <h2 id="cart-heading">Your Cart</h2>
@@ -224,7 +224,7 @@ export function CheckoutPage({
         return (
             <section className="cart-page">
                 <h2>Item not found in cart</h2>
-                <button onClick={onBack}>Back to cart</button>
+                <button onClick={onBack}>Back</button>
             </section>
         );
     async function submit(event) {
@@ -261,7 +261,7 @@ export function CheckoutPage({
     return (
         <section className="cart-page">
             <button className="cart-back" onClick={onBack}>
-                ← Back to cart
+                ← Back
             </button>
             <h2>Checkout — {item.name}</h2>
             <p>

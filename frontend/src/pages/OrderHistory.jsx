@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import "./BuyerPurchases.css";
-export default function OrderHistory({ active = false }) {
+export default function OrderHistory({
+    active = false,
+    role = "buyer"
+}) {
     const [orders, setOrders] = useState([]),
         [error, setError] = useState(""),
         [loading, setLoading] = useState(true);
     useEffect(() => {
         let live = true;
         api(
-            `/orders?role=buyer&state=${active ? "active" : "all"}&limit=100`
+            `/orders?role=${role}&state=${active ? "active" : "all"}&limit=100`
         )
             .then((data) => {
                 if (live) setOrders(data);
@@ -22,7 +25,8 @@ export default function OrderHistory({ active = false }) {
         return () => {
             live = false;
         };
-    }, [active]);
+    }, [active, role]);
+    const [busy, setBusy] = useState(null);
     return (
         <section className="buyer-purchases-page profile-order-panel">
             <div className="profile-section-heading">
@@ -81,16 +85,62 @@ export default function OrderHistory({ active = false }) {
                             <strong>{order.pickupPin}</strong>
                         </p>
                     )}
-                    {order.store?.owner?.username && (
-                        <button
-                            type="button"
-                            className="profile-section-button"
-                            onClick={() => {
-                                window.location.hash = `profile/messages/${encodeURIComponent(order.store.owner.username)}`;
-                            }}>
-                            Message maker
-                        </button>
-                    )}
+                    {role === "seller" &&
+                        !["completed", "cancelled"].includes(
+                            order.status
+                        ) && (
+                            <button
+                                disabled={busy === order.id}
+                                onClick={async () => {
+                                    if (
+                                        !window.confirm(
+                                            "Cancel this order? The items will be returned to inventory."
+                                        )
+                                    )
+                                        return;
+                                    setBusy(order.id);
+                                    setError("");
+                                    try {
+                                        const updated =
+                                            await api(
+                                                `/orders/${order.id}`,
+                                                {
+                                                    method: "PATCH",
+                                                    body: JSON.stringify(
+                                                        {
+                                                            status: "cancelled"
+                                                        }
+                                                    )
+                                                }
+                                            );
+                                        setOrders((current) =>
+                                            current.map((o) =>
+                                                o.id ===
+                                                updated.id
+                                                    ? updated
+                                                    : o
+                                            )
+                                        );
+                                    } catch (e) {
+                                        setError(e.message);
+                                    } finally {
+                                        setBusy(null);
+                                    }
+                                }}>
+                                Cancel order
+                            </button>
+                        )}
+                    {role === "buyer" &&
+                        order.store?.owner?.username && (
+                            <button
+                                type="button"
+                                className="profile-section-button"
+                                onClick={() => {
+                                    window.location.hash = `profile/messages/${encodeURIComponent(order.store.owner.username)}`;
+                                }}>
+                                Message maker
+                            </button>
+                        )}
                 </article>
             ))}
         </section>

@@ -18,6 +18,8 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     --paper: #fbf0d5;
     --gold: #a77324;
     --border: #dfceaa;
@@ -48,4 +50,13 @@ a:focus-visible {
 }
 button:hover {
     filter: brightness(0.96);
+}
+
+/* Form controls fit narrow phones and avoid focus zoom on iPhone. */
+input, select, textarea {
+    max-width: 100%;
+    min-width: 0;
+}
+@media (pointer: coarse) {
+    input, select, textarea { font-size: max(16px, 1em); }
 }

@@ -56,10 +56,18 @@ export default function SellerListingForm({
             ? initialListing.tags.join(", ")
             : ""
     );
+    const [salePrice, setSalePrice] = useState(
+        initialListing?.salePrice == null
+            ? ""
+            : String(initialListing.salePrice)
+    );
     const [price, setPrice] = useState(
         initialListing?.price != null &&
             initialListing.price !== 0
-            ? String(initialListing.price)
+            ? String(
+                  initialListing.originalPrice ??
+                      initialListing.price
+              )
             : ""
     );
     const [pickupLocation, setPickupLocation] = useState(
@@ -178,6 +186,16 @@ export default function SellerListingForm({
         setError("");
         const title = name.trim();
         const enteredPrice = price.trim();
+        if (
+            salePrice !== "" &&
+            (!/^\d+(\.\d{1,2})?$/.test(salePrice) ||
+                Number(salePrice) >= Number(price))
+        ) {
+            setError(
+                "Sale price must be nonnegative, lower than the regular price, and have at most two decimal places."
+            );
+            return;
+        }
         const amount = Number(enteredPrice);
         const orderLimit = Number(maxPerOrder);
         const parsedTags = [
@@ -280,6 +298,8 @@ export default function SellerListingForm({
                 maxPerOrder: orderLimit,
                 tags: parsedTags,
                 price: enteredPrice ? amount : 0,
+                salePrice:
+                    salePrice === "" ? null : Number(salePrice),
                 pickupLocation: pickupLocation.trim(),
                 status,
                 images: orderedPhotos.map((photo) => photo.src)
@@ -555,7 +575,23 @@ export default function SellerListingForm({
 
             <section className="seller-listing-section">
                 <h3>Pricing</h3>
-                <label htmlFor="seller-price">Item Price</label>
+                <label htmlFor="seller-sale-price">
+                    Sale price (optional)
+                </label>
+                <input
+                    id="seller-sale-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={salePrice}
+                    onChange={(e) =>
+                        setSalePrice(e.target.value)
+                    }
+                    placeholder="Leave blank for no sale"
+                />
+                <label htmlFor="seller-price">
+                    Regular price
+                </label>
                 <div className="seller-listing-price-input">
                     <span>$</span>
                     <input

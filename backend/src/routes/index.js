@@ -1,3 +1,4 @@
+import savedPosts from "./savedPosts.js";
 import listingActivity from "./listingActivity.js";
 import admin from "./admin.js";
 import { Router } from "express";
@@ -42,6 +43,7 @@ router.use("/listings/:listingId/images", listingImages);
 router.use("/listings/:listingId/activity", listingActivity);
 router.use("/listings", listings);
 router.use("/saved-listings", savedListings);
+router.use("/saved-posts", savedPosts);
 router.use("/uploads", uploads);
 router.use("/orders", orderFulfillment);
 router.use("/orders", orders);

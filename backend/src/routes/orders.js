@@ -204,7 +204,7 @@ router.post(
 
             await client.query(
                 `insert into order_items (order_id, listing_id, title, quantity, unit_price)
-                 select $1, l.id, l.title, item.quantity, l.price
+                 select $1, l.id, l.title, item.quantity, coalesce(l.sale_price, l.price)
                  from unnest($2::bigint[], $3::int[]) as item (listing_id, quantity)
                  join listings l on l.id = item.listing_id`,
                 [
