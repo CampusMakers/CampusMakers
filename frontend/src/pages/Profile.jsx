@@ -938,25 +938,6 @@ function Profile({
                 </section>
             )}
 
-            {mode === "seller" && (
-                <div className="profile-appointment-actions">
-                    <button
-                        type="button"
-                        className="profile-action-button profile-action-primary"
-                        onClick={openCreatePost}>
-                        + Create post
-                    </button>
-                    <button
-                        type="button"
-                        className="profile-action-button"
-                        onClick={() =>
-                            setActiveTab("Appointments")
-                        }>
-                        Manage appointments
-                    </button>
-                </div>
-            )}
-
             {/* BECOME A SELLER */}
             {!isGuest && !hasSellerAccess && (
                 <section className="profile-seller-invite">
