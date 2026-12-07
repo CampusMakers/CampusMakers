@@ -9,10 +9,8 @@ import AdminPanel from "./AdminPanel";
 import { requestLogin } from "../services/loginFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import {
-    AppointmentManager,
-    PostComposer
-} from "./SellerTools";
+import { PostComposer } from "./SellerTools";
+import SellerAppointmentManager from "./SellerAppointmentManager";
 import ListingGallery from "./ListingGallery";
 
 import OrderHistory from "./OrderHistory";
@@ -1114,7 +1112,7 @@ function Profile({
                             setActiveTab(tab);
                             setNotice("");
                         }}>
-                        {tab}
+                        {tab === "Appointments" ? "Appt" : tab}
                     </button>
                 ))}
             </div>
@@ -1143,10 +1141,12 @@ function Profile({
                                         posts
                                     </span>
                                 </div>
-                                <p className="seller-section-description">
-                                    Share your latest work with
-                                    your campus.
-                                </p>
+                                {!postsError && myPosts.length === 0 && (
+                                    <p className="seller-section-description">
+                                        Share your latest work with
+                                        your campus.
+                                    </p>
+                                )}
                                 <button
                                     type="button"
                                     className="profile-action-button profile-action-primary seller-section-action"
@@ -1409,7 +1409,7 @@ function Profile({
                     {mode === "seller" &&
                         hasSellerAccess &&
                         activeTab === "Appointments" && (
-                            <AppointmentManager user={user} />
+                            <SellerAppointmentManager user={user} />
                         )}
 
                     {/* SELLER: HOSTED EVENTS */}
