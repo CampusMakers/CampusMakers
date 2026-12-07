@@ -16,10 +16,13 @@ import {
     deleteSellerComment,
     getMyRatings,
     updateMyRating,
+    getMyLikedPosts,
     getFollowedTags,
     followTag,
     unfollowTag as unfollowTagApi,
-    searchAvailableTags
+    searchAvailableTags,
+    submitProblemReport,
+    submitContactMessage
 } from "../services/settingsApi";
 
 const sections = [
@@ -33,7 +36,8 @@ const sections = [
     {
         id: "activities",
         title: "Manage Activities",
-        description: "Manage comments, replies, and ratings.",
+        description:
+            "Manage comments, replies, ratings, and liked posts.",
         icon: "☷"
     },
     {
@@ -130,6 +134,14 @@ function Settings({ onBack, profile, email, user }) {
     const ratingsPageRequest = useRef(null);
     // Track rating updates to prevent duplicate requests.
     const [ratingBusyId, setRatingBusyId] = useState(null);
+    // Approved posts and listings liked by the signed-in account.
+    const [likedPosts, setLikedPosts] = useState([]);
+    const [likedPostsTotal, setLikedPostsTotal] = useState(0);
+    const [likedPostsLoading, setLikedPostsLoading] =
+        useState(false);
+    const [likedPostsError, setLikedPostsError] = useState("");
+    const [likedPostsReload, setLikedPostsReload] = useState(0);
+    const likedPostsPageRequest = useRef(null);
     const [followedTags, setFollowedTags] = useState([]);
 
     // Real customer reviews for the signed-in seller's store.
@@ -163,7 +175,76 @@ function Settings({ onBack, profile, email, user }) {
     const [reportSubject, setReportSubject] = useState("");
     const [reportDescription, setReportDescription] =
         useState("");
-    const [reportPreview, setReportPreview] = useState(false);
+    // Track report submission and feedback.
+    const [reportSubmitting, setReportSubmitting] =
+        useState(false);
+    const [reportSuccess, setReportSuccess] = useState("");
+    const [reportError, setReportError] = useState("");
+    // Submit a problem report to the backend.
+    const handleReportSubmit = async (event) => {
+        event.preventDefault();
+        if (reportSubmitting) return;
+
+        setReportError("");
+        setReportSuccess("");
+        setReportSubmitting(true);
+
+        try {
+            await submitProblemReport({
+                type: reportType,
+                subject: reportSubject.trim(),
+                description: reportDescription.trim()
+            });
+
+            setReportSubject("");
+            setReportDescription("");
+            setReportSuccess(
+                "Your report was submitted successfully."
+            );
+        } catch (error) {
+            setReportError(
+                error.message || "Unable to submit your report."
+            );
+        } finally {
+            setReportSubmitting(false);
+        }
+    };
+    // Contact Us messages are stored in the admin support inbox.
+    const [contactTopic, setContactTopic] =
+        useState("question");
+    const [contactSubject, setContactSubject] = useState("");
+    const [contactMessage, setContactMessage] = useState("");
+    const [contactSending, setContactSending] = useState(false);
+    const [contactSuccess, setContactSuccess] = useState("");
+    const [contactError, setContactError] = useState("");
+
+    const handleContactSubmit = async (event) => {
+        event.preventDefault();
+        if (contactSending) return;
+
+        setContactError("");
+        setContactSuccess("");
+        setContactSending(true);
+
+        try {
+            await submitContactMessage({
+                topic: contactTopic,
+                subject: contactSubject.trim(),
+                message: contactMessage.trim()
+            });
+            setContactSubject("");
+            setContactMessage("");
+            setContactSuccess(
+                "Your message was submitted to Campus Makers support."
+            );
+        } catch (error) {
+            setContactError(
+                error.message || "Unable to send your message."
+            );
+        } finally {
+            setContactSending(false);
+        }
+    };
 
     const [logoutError, setLogoutError] = useState("");
     const [logoutBusy, setLogoutBusy] = useState(false);
@@ -620,6 +701,113 @@ function Settings({ onBack, profile, email, user }) {
         }
     }
 
+    // Fetch liked community posts and listings when Liked Posts is open.
+    useEffect(() => {
+        if (
+            activeSection !== "activities" ||
+            activityTab !== "liked"
+        ) {
+            return;
+        }
+
+        likedPostsPageRequest.current?.abort();
+        likedPostsPageRequest.current = null;
+
+        const controller = new AbortController();
+        let active = true;
+        setLikedPosts([]);
+        setLikedPostsTotal(0);
+        setLikedPostsError("");
+
+        if (!viewerId) {
+            setLikedPostsLoading(false);
+            setLikedPostsError(
+                "Sign in to view your liked posts."
+            );
+            return;
+        }
+
+        setLikedPostsLoading(true);
+        getMyLikedPosts({
+            limit: 20,
+            offset: 0,
+            signal: controller.signal
+        })
+            .then((result) => {
+                if (!active) return;
+                setLikedPosts(result.posts);
+                setLikedPostsTotal(result.total);
+            })
+            .catch((error) => {
+                if (!active || controller.signal.aborted)
+                    return;
+                setLikedPostsError(
+                    error.message ||
+                        "Unable to load liked posts."
+                );
+            })
+            .finally(() => {
+                if (active) setLikedPostsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+            likedPostsPageRequest.current?.abort();
+            likedPostsPageRequest.current = null;
+        };
+    }, [
+        activeSection,
+        activityTab,
+        viewerId,
+        likedPostsReload
+    ]);
+
+    // Fetch the next page without replacing existing liked posts.
+    async function loadMoreLikedPosts() {
+        if (
+            !viewerId ||
+            likedPostsLoading ||
+            likedPostsPageRequest.current ||
+            likedPosts.length === 0 ||
+            likedPosts.length >= likedPostsTotal
+        ) {
+            return;
+        }
+
+        const controller = new AbortController();
+        likedPostsPageRequest.current = controller;
+        setLikedPostsLoading(true);
+        setLikedPostsError("");
+
+        try {
+            const result = await getMyLikedPosts({
+                limit: 20,
+                offset: likedPosts.length,
+                signal: controller.signal
+            });
+            if (controller.signal.aborted) return;
+            setLikedPosts((current) => [
+                ...current,
+                ...result.posts
+            ]);
+            setLikedPostsTotal(result.total);
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            setLikedPostsError(
+                error.message ||
+                    "Unable to load more liked posts."
+            );
+        } finally {
+            if (likedPostsPageRequest.current === controller) {
+                likedPostsPageRequest.current = null;
+                if (!controller.signal.aborted) {
+                    setLikedPostsLoading(false);
+                }
+            }
+        }
+    }
+
     // Search for available tags when Following Tags is open.
     useEffect(() => {
         if (activeSection !== "tags") return;
@@ -910,7 +1098,8 @@ function Settings({ onBack, profile, email, user }) {
     const activityTabs = [
         { id: "comments", title: "My Comments" },
         { id: "seller", title: "Seller Comments" },
-        { id: "ratings", title: "My Ratings" }
+        { id: "ratings", title: "My Ratings" },
+        { id: "liked", title: "Liked Posts" }
     ];
 
     return (
@@ -1054,7 +1243,8 @@ function Settings({ onBack, profile, email, user }) {
                                 <p className="settings-description">
                                     View and manage your
                                     comments, public replies,
-                                    and product ratings.
+                                    product ratings, and liked
+                                    posts.
                                 </p>
 
                                 <div className="settings-tabs">
@@ -1766,6 +1956,173 @@ function Settings({ onBack, profile, email, user }) {
                                             )}
                                     </div>
                                 )}
+
+                                {activityTab === "liked" && (
+                                    <div className="settings-list">
+                                        <h4>Liked Posts</h4>
+                                        <p className="settings-description">
+                                            Community posts and
+                                            product listings
+                                            you've liked.
+                                        </p>
+
+                                        {likedPostsLoading &&
+                                            likedPosts.length ===
+                                                0 && (
+                                                <p
+                                                    className="settings-description"
+                                                    role="status">
+                                                    Loading
+                                                    liked
+                                                    posts...
+                                                </p>
+                                            )}
+
+                                        {likedPostsError && (
+                                            <p
+                                                className="settings-form-error"
+                                                role="alert">
+                                                {
+                                                    likedPostsError
+                                                }
+                                            </p>
+                                        )}
+
+                                        {!likedPostsLoading &&
+                                            !likedPostsError &&
+                                            likedPosts.length ===
+                                                0 && (
+                                                <p className="settings-empty">
+                                                    You haven't
+                                                    liked any
+                                                    published
+                                                    posts or
+                                                    listings
+                                                    yet.
+                                                </p>
+                                            )}
+
+                                        {likedPosts.map(
+                                            (post) => (
+                                                <article
+                                                    key={`${post.kind}-${post.postId || post.listingId}`}
+                                                    className="settings-activity-card">
+                                                    <span className="settings-card-meta">
+                                                        {post.kind ===
+                                                        "listing"
+                                                            ? "Listing"
+                                                            : "Post"}{" "}
+                                                        by @
+                                                        {post.authorUsername ||
+                                                            "maker"}
+                                                    </span>
+                                                    {post.caption && (
+                                                        <p>
+                                                            {
+                                                                post.caption
+                                                            }
+                                                        </p>
+                                                    )}
+                                                    {post.type ===
+                                                        "image" &&
+                                                        post.mediaUrl && (
+                                                            <img
+                                                                src={
+                                                                    post.mediaUrl
+                                                                }
+                                                                alt={
+                                                                    post.caption ||
+                                                                    "Liked content image"
+                                                                }
+                                                                loading="lazy"
+                                                                style={{
+                                                                    width: "100%",
+                                                                    maxHeight: 260,
+                                                                    objectFit:
+                                                                        "contain",
+                                                                    borderRadius: 10
+                                                                }}
+                                                            />
+                                                        )}
+                                                    {post.type ===
+                                                        "video" &&
+                                                        post.mediaUrl && (
+                                                            <video
+                                                                src={
+                                                                    post.mediaUrl
+                                                                }
+                                                                controls
+                                                                preload="metadata"
+                                                                style={{
+                                                                    width: "100%",
+                                                                    maxHeight: 260,
+                                                                    borderRadius: 10
+                                                                }}
+                                                            />
+                                                        )}
+                                                    {!!post.tags
+                                                        ?.length && (
+                                                        <p className="settings-card-meta">
+                                                            {post.tags
+                                                                .map(
+                                                                    (
+                                                                        tag
+                                                                    ) =>
+                                                                        `#${tag}`
+                                                                )
+                                                                .join(
+                                                                    " "
+                                                                )}
+                                                        </p>
+                                                    )}
+                                                </article>
+                                            )
+                                        )}
+
+                                        {likedPostsError &&
+                                            likedPosts.length ===
+                                                0 &&
+                                            viewerId && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={() =>
+                                                        setLikedPostsReload(
+                                                            (
+                                                                current
+                                                            ) =>
+                                                                current +
+                                                                1
+                                                        )
+                                                    }>
+                                                    Retry
+                                                    Loading
+                                                    Posts
+                                                </button>
+                                            )}
+
+                                        {likedPosts.length >
+                                            0 &&
+                                            likedPosts.length <
+                                                likedPostsTotal && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-action"
+                                                    onClick={
+                                                        loadMoreLikedPosts
+                                                    }
+                                                    disabled={
+                                                        likedPostsLoading
+                                                    }>
+                                                    {likedPostsLoading
+                                                        ? "Loading..."
+                                                        : likedPostsError
+                                                          ? "Retry Loading More"
+                                                          : "Load More Posts"}
+                                                </button>
+                                            )}
+                                    </div>
+                                )}
                             </>
                         )}
 
@@ -1984,18 +2341,11 @@ function Settings({ onBack, profile, email, user }) {
                                     app.
                                 </p>
 
-                                <p className="settings-note settings-demo-note">
-                                    Demo preview — this form
-                                    does not send or save
-                                    reports yet.
-                                </p>
-
                                 <form
                                     className="settings-form"
-                                    onSubmit={(event) => {
-                                        event.preventDefault();
-                                        setReportPreview(true);
-                                    }}>
+                                    onSubmit={
+                                        handleReportSubmit
+                                    }>
                                     <label
                                         className="settings-field"
                                         htmlFor="report-type">
@@ -2010,9 +2360,6 @@ function Settings({ onBack, profile, email, user }) {
                                             setReportType(
                                                 event.target
                                                     .value
-                                            );
-                                            setReportPreview(
-                                                false
                                             );
                                         }}>
                                         <option value="product">
@@ -2047,9 +2394,6 @@ function Settings({ onBack, profile, email, user }) {
                                                 event.target
                                                     .value
                                             );
-                                            setReportPreview(
-                                                false
-                                            );
                                         }}
                                     />
 
@@ -2074,27 +2418,33 @@ function Settings({ onBack, profile, email, user }) {
                                                 event.target
                                                     .value
                                             );
-                                            setReportPreview(
-                                                false
-                                            );
                                         }}
                                     />
 
                                     <button
                                         type="submit"
-                                        className="settings-action">
-                                        Preview Report
+                                        className="settings-action"
+                                        disabled={
+                                            reportSubmitting
+                                        }>
+                                        {reportSubmitting
+                                            ? "Submitting..."
+                                            : "Submit Report"}
                                     </button>
 
-                                    {reportPreview && (
+                                    {reportSuccess && (
                                         <p
                                             className="settings-note"
                                             role="status">
-                                            Your report form is
-                                            complete. This is a
-                                            demo preview;
-                                            nothing has been
-                                            submitted.
+                                            {reportSuccess}
+                                        </p>
+                                    )}
+
+                                    {reportError && (
+                                        <p
+                                            className="settings-form-error"
+                                            role="alert">
+                                            {reportError}
                                         </p>
                                     )}
                                 </form>
@@ -2130,15 +2480,138 @@ function Settings({ onBack, profile, email, user }) {
 
                                 <p className="settings-description">
                                     Have a question, suggestion,
-                                    or issue?
+                                    or feedback? Send our team a
+                                    message.
                                 </p>
 
-                                <p className="settings-note">
-                                    Our support contact details
-                                    will be available in a
-                                    future update.
-                                </p>
+                                <form
+                                    className="settings-form"
+                                    onSubmit={
+                                        handleContactSubmit
+                                    }>
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="contact-topic">
+                                        What is your message
+                                        about?
+                                    </label>
+                                    <select
+                                        id="contact-topic"
+                                        className="settings-input"
+                                        value={contactTopic}
+                                        disabled={
+                                            contactSending
+                                        }
+                                        onChange={(event) => {
+                                            setContactTopic(
+                                                event.target
+                                                    .value
+                                            );
+                                            setContactSuccess(
+                                                ""
+                                            );
+                                            setContactError("");
+                                        }}>
+                                        <option value="question">
+                                            General Question
+                                        </option>
+                                        <option value="feedback">
+                                            Feedback
+                                        </option>
+                                        <option value="suggestion">
+                                            Suggestion
+                                        </option>
+                                        <option value="other">
+                                            Other
+                                        </option>
+                                    </select>
 
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="contact-subject">
+                                        Subject
+                                    </label>
+                                    <input
+                                        id="contact-subject"
+                                        className="settings-input"
+                                        value={contactSubject}
+                                        maxLength={90}
+                                        required
+                                        disabled={
+                                            contactSending
+                                        }
+                                        placeholder="What can we help with?"
+                                        onChange={(event) => {
+                                            setContactSubject(
+                                                event.target
+                                                    .value
+                                            );
+                                            setContactSuccess(
+                                                ""
+                                            );
+                                            setContactError("");
+                                        }}
+                                    />
+
+                                    <label
+                                        className="settings-field"
+                                        htmlFor="contact-message">
+                                        Message
+                                    </label>
+                                    <textarea
+                                        id="contact-message"
+                                        className="settings-textarea"
+                                        rows={5}
+                                        maxLength={2000}
+                                        required
+                                        disabled={
+                                            contactSending
+                                        }
+                                        value={contactMessage}
+                                        placeholder="Write your message..."
+                                        onChange={(event) => {
+                                            setContactMessage(
+                                                event.target
+                                                    .value
+                                            );
+                                            setContactSuccess(
+                                                ""
+                                            );
+                                            setContactError("");
+                                        }}
+                                    />
+
+                                    <button
+                                        type="submit"
+                                        className="settings-action"
+                                        disabled={
+                                            contactSending
+                                        }>
+                                        {contactSending
+                                            ? "Sending..."
+                                            : "Send Message"}
+                                    </button>
+
+                                    {contactSuccess && (
+                                        <p
+                                            className="settings-note"
+                                            role="status">
+                                            {contactSuccess}
+                                        </p>
+                                    )}
+                                    {contactError && (
+                                        <p
+                                            className="settings-form-error"
+                                            role="alert">
+                                            {contactError}
+                                        </p>
+                                    )}
+                                </form>
+
+                                <p className="settings-description">
+                                    Need to report a listing,
+                                    user, or technical issue?
+                                </p>
                                 <button
                                     type="button"
                                     className="settings-action"

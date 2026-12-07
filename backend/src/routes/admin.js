@@ -4,7 +4,7 @@ import { z } from "zod";
 import { many, one, transaction } from "../db/pool.js";
 import { requireAdmin } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
-import { badRequest } from "../lib/httpError.js";
+import { badRequest, notFound } from "../lib/httpError.js";
 import { id } from "../lib/schemas.js";
 import {
     reviewContent,
@@ -13,6 +13,66 @@ import {
 const router = Router();
 router.use(requireAdmin);
 router.use("/members", adminMembers);
+// Allow admins to view submitted problem reports.
+router.get("/reports", async (req, res) => {
+    const reports = await many(
+        `select
+            r.id,
+            r.type,
+            r.subject,
+            r.description,
+            r.status,
+            r.created_at as "createdAt",
+            r.updated_at as "updatedAt",
+            u.username as "reporterUsername"
+         from user_reports r
+         left join users u on u.id = r.reporter_id
+         order by r.created_at desc, r.id desc
+         limit 100`
+    );
+
+    res.json({ data: reports });
+});
+
+// Allow admins to update a problem report's status.
+router.patch(
+    "/reports/:id",
+    validate({
+        params: z.object({ id }),
+        body: z.object({
+            status: z.enum([
+                "open",
+                "in_review",
+                "resolved",
+                "dismissed"
+            ])
+        })
+    }),
+    async (req, res) => {
+        const { id: reportId } = req.data.params;
+        const { status } = req.data.body;
+
+        const report = await one(
+            `update user_reports
+             set status = $2,
+                 updated_at = now()
+             where id = $1
+             returning
+                 id,
+                 type,
+                 subject,
+                 status,
+                 updated_at as "updatedAt"`,
+            [reportId, status]
+        );
+
+        if (!report) {
+            throw notFound("Report not found");
+        }
+
+        res.json({ data: report });
+    }
+);
 router.get("/queue", async (req, res) => {
     const posts =
         await many(`select p.id, p.caption, p.media_url as "mediaUrl", p.type,

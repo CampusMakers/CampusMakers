@@ -223,3 +223,66 @@ export async function searchAvailableTags(
 
     return tags;
 }
+
+// Submit a problem report to PostgreSQL.
+export async function submitProblemReport({
+    type,
+    subject,
+    description
+}) {
+    return api("/users/me/reports", {
+        method: "POST",
+        body: JSON.stringify({
+            type,
+            subject,
+            description
+        })
+    });
+}
+
+// Contact Us messages are available to admins in the reports inbox.
+export async function submitContactMessage({
+    topic,
+    subject,
+    message
+}) {
+    return api("/users/me/contact", {
+        method: "POST",
+        body: JSON.stringify({ topic, subject, message })
+    });
+}
+
+// Fetch approved community posts liked by the signed-in user.
+export async function getMyLikedPosts({
+    limit = 20,
+    offset = 0,
+    signal
+} = {}) {
+    const params = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset)
+    });
+
+    const response = await authFetch(
+        `${API_ORIGIN}/api/users/me/liked-posts?${params}`,
+        { signal }
+    );
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        throw new Error(
+            result?.error?.message ||
+                "Unable to load liked posts."
+        );
+    }
+    if (
+        !Array.isArray(result?.data) ||
+        typeof result?.pagination?.total !== "number"
+    ) {
+        throw new Error("Invalid liked posts response.");
+    }
+    return {
+        posts: result.data,
+        total: result.pagination.total
+    };
+}

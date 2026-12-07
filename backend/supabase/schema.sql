@@ -256,6 +256,34 @@ create table if not exists user_tag_follows (
     primary key (user_id, tag_id)
 );
 
+-- Store problem reports submitted by Campus Makers users.
+create table if not exists user_reports (
+    id bigint generated always as identity primary key,
+    reporter_id text references users(id) on delete set null,
+    type text not null check (
+        type in ('product', 'user', 'app', 'other', 'contact')
+    ),
+    subject text not null check (
+        char_length(trim(subject)) between 1 and 120
+    ),
+    description text not null check (
+        char_length(trim(description)) between 1 and 2000
+    ),
+    status text not null default 'open' check (
+        status in ('open', 'in_review', 'resolved', 'dismissed')
+    ),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create index if not exists user_reports_reporter_id_idx
+    on user_reports (reporter_id);
+
+create index if not exists user_reports_status_created_at_idx
+    on user_reports (status, created_at desc);
+
+alter table user_reports enable row level security;
+
 -- Support looking up followers of a particular tag.
 create index if not exists user_tag_follows_tag_id_idx
     on user_tag_follows (tag_id);
