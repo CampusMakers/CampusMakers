@@ -480,3 +480,13 @@ alter table orders add column if not exists cancellation_details text
     check (char_length(cancellation_details) <= 500);
 alter table orders add column if not exists cancelled_by text
     check (cancelled_by in ('buyer', 'seller', 'system'));
+
+
+-- Seller drafts stay private until published for admin review.
+alter table listings add column if not exists is_draft boolean not null default false;
+alter table listings add column if not exists draft_details jsonb not null default '{}'::jsonb;
+create index if not exists listings_store_drafts_idx on listings (store_id, created_at desc) where is_draft;
+
+-- Optional product color, kept for published listings and drafts.
+alter table listings add column if not exists color text
+    check (color is null or char_length(color) <= 100);
