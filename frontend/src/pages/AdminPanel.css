@@ -65,3 +65,94 @@
         grid-template-columns: 1fr;
     }
 }
+
+.admin-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+.admin-notification {
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: #a83232;
+    color: white;
+    font-weight: 700;
+}
+.admin-actions button[aria-pressed="true"] {
+    background: #513611;
+    color: white;
+}
+.review-status {
+    padding: 1rem;
+    background: #fff3e6;
+    border-radius: 0.75rem;
+    margin: 0.75rem 0;
+}
+
+.admin-panel .admin-rejection-reason {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 2px solid #704b18;
+    background: #704b18;
+    color: #fff;
+    font-weight: 600;
+}
+.admin-panel .admin-rejection-reason[aria-pressed="true"] {
+    border-color: #513611;
+    background: #513611;
+    color: #fff;
+    box-shadow: 0 3px 6px rgb(81 54 17 / 25%);
+    transform: translateY(-2px);
+}
+.admin-reason-indicator {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 13px;
+    line-height: 1;
+}
+.admin-panel .admin-rejection-reason:focus-visible {
+    outline: 3px solid #704b18;
+    outline-offset: 4px;
+}
+/* Match report status dropdown to Campus Makers styling. */
+.admin-panel .admin-report-status {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 12px 42px 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: #fffdf8;
+    color: #3d2c1e;
+    font: inherit;
+    appearance: none;
+    cursor: pointer;
+
+    /* Brown dropdown arrow. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23704b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 18px;
+
+    transition: border-color 0.2s ease;
+}
+
+.admin-panel .admin-report-status:focus-visible {
+    outline: 2px solid #b77c22;
+    outline-offset: 2px;
+}
+
+.admin-panel .admin-report-status:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}

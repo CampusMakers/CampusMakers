@@ -1,3 +1,4 @@
+import SalePrice from "../components/SalePrice";
 import { api } from "../services/api";
 import { requestLogin } from "../services/loginFlow";
 import { useEffect, useState } from "react";
@@ -195,6 +196,7 @@ export default function ProductDetail({
                         </dl>
                     )}
                     <div className="product-price-rating">
+                        <SalePrice item={product} />
                         <p className="product-detail-price">
                             $
                             {Number(product.price || 0).toFixed(

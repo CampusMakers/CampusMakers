@@ -46,20 +46,25 @@ export default function SellerListingForm({
         String(initialListing?.quantity ?? 1)
     );
     const [maxPerOrder, setMaxPerOrder] = useState(
-        String(
-            initialListing?.maxPerOrder ??
-                Math.min(5, initialListing?.quantity ?? 1)
-        )
+        String(initialListing?.maxPerOrder ?? 1)
     );
     const [tags, setTags] = useState(
         Array.isArray(initialListing?.tags)
             ? initialListing.tags.join(", ")
             : ""
     );
+    const [salePrice, setSalePrice] = useState(
+        initialListing?.salePrice == null
+            ? ""
+            : String(initialListing.salePrice)
+    );
     const [price, setPrice] = useState(
         initialListing?.price != null &&
             initialListing.price !== 0
-            ? String(initialListing.price)
+            ? String(
+                  initialListing.originalPrice ??
+                      initialListing.price
+              )
             : ""
     );
     const [pickupLocation, setPickupLocation] = useState(
@@ -173,11 +178,39 @@ export default function SellerListingForm({
             setCoverId(remaining[0]?.id ?? null);
     };
 
+    // Reorder photos without uploading them again.
+    const movePhoto = (photoId, direction) => {
+        setPhotos((current) => {
+            const index = current.findIndex(
+                (photo) => photo.id === photoId
+            );
+            const next = index + direction;
+            if (index < 0 || next < 0 || next >= current.length)
+                return current;
+            const reordered = [...current];
+            [reordered[index], reordered[next]] = [
+                reordered[next],
+                reordered[index]
+            ];
+            return reordered;
+        });
+    };
+
     const handleSubmit = async (status) => {
         if (saving || processingPhotos) return;
         setError("");
         const title = name.trim();
         const enteredPrice = price.trim();
+        if (
+            salePrice !== "" &&
+            (!/^\d+(\.\d{1,2})?$/.test(salePrice) ||
+                Number(salePrice) >= Number(price))
+        ) {
+            setError(
+                "Sale price must be nonnegative, lower than the regular price, and have at most two decimal places."
+            );
+            return;
+        }
         const amount = Number(enteredPrice);
         const orderLimit = Number(maxPerOrder);
         const parsedTags = [
@@ -189,14 +222,21 @@ export default function SellerListingForm({
             )
         ];
 
-        if (status === "Active" && !title) {
+        if (
+            status === "Active" &&
+            (title.length < 2 ||
+                title.toLowerCase() === "untitled draft")
+        ) {
             setError("Enter a product name before publishing.");
             return;
         }
 
         // New published listings need a photo, description, and category.
         // Existing sample listings can still be edited without adding missing mock fields.
-        if (status === "Active" && !isEditing) {
+        if (
+            status === "Active" &&
+            (!isEditing || initialListing?.isDraft)
+        ) {
             if (photos.length === 0) {
                 setError(
                     "Add at least one product photo before publishing."
@@ -231,14 +271,29 @@ export default function SellerListingForm({
             );
             return;
         }
-        const stockError = validateStockAndOrderLimit(
-            quantity,
-            maxPerOrder
-        );
+        const stockError =
+            status === "Draft"
+                ? null
+                : validateStockAndOrderLimit(
+                      quantity,
+                      maxPerOrder
+                  );
         if (stockError) {
             setError(stockError);
             return;
         }
+        if (
+            status === "Draft" &&
+            (!Number.isInteger(count) ||
+                count < 0 ||
+                count > 100000)
+        ) {
+            setError(
+                "Draft stock must be a nonnegative whole number."
+            );
+            return;
+        }
+
         if (parsedTags.length > 5) {
             setError(
                 "Use five tags or fewer, separated by commas."
@@ -280,6 +335,8 @@ export default function SellerListingForm({
                 maxPerOrder: orderLimit,
                 tags: parsedTags,
                 price: enteredPrice ? amount : 0,
+                salePrice:
+                    salePrice === "" ? null : Number(salePrice),
                 pickupLocation: pickupLocation.trim(),
                 status,
                 images: orderedPhotos.map((photo) => photo.src)
@@ -347,30 +404,64 @@ export default function SellerListingForm({
                                 src={photo.src}
                                 alt={`Listing photo ${index + 1}`}
                             />
-                            {coverId === photo.id && (
+
+                            {coverId === photo.id ? (
                                 <span className="seller-listing-cover-label">
                                     Cover
                                 </span>
-                            )}
-                            <div className="seller-listing-photo-actions">
-                                {coverId !== photo.id && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setCoverId(photo.id)
-                                        }>
-                                        Set Cover
-                                    </button>
-                                )}
+                            ) : (
                                 <button
                                     type="button"
-                                    aria-label={`Remove photo ${index + 1}`}
+                                    className="seller-listing-set-cover"
                                     onClick={() =>
-                                        removePhoto(photo.id)
+                                        setCoverId(photo.id)
                                     }>
-                                    ×
+                                    Set cover
                                 </button>
-                            </div>
+                            )}
+
+                            <button
+                                type="button"
+                                className="seller-listing-photo-remove"
+                                aria-label={`Remove photo ${index + 1}`}
+                                title="Remove photo"
+                                onClick={() =>
+                                    removePhoto(photo.id)
+                                }>
+                                ×
+                            </button>
+
+                            {photos.length > 1 && (
+                                <div className="seller-listing-photo-actions">
+                                    <button
+                                        type="button"
+                                        disabled={index === 0}
+                                        aria-label={`Move photo ${index + 1} earlier`}
+                                        onClick={() =>
+                                            movePhoto(
+                                                photo.id,
+                                                -1
+                                            )
+                                        }>
+                                        ←
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            index ===
+                                            photos.length - 1
+                                        }
+                                        aria-label={`Move photo ${index + 1} later`}
+                                        onClick={() =>
+                                            movePhoto(
+                                                photo.id,
+                                                1
+                                            )
+                                        }>
+                                        →
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     ))}
                     {photos.length < MAX_PHOTOS && (
@@ -489,6 +580,7 @@ export default function SellerListingForm({
                         </label>
                         <input
                             id="seller-color"
+                            maxLength={100}
                             value={color}
                             onChange={(event) =>
                                 setColor(event.target.value)
@@ -555,9 +647,24 @@ export default function SellerListingForm({
 
             <section className="seller-listing-section">
                 <h3>Pricing</h3>
-                <label htmlFor="seller-price">Item Price</label>
+                <label htmlFor="seller-sale-price">
+                    Sale price (optional)
+                </label>
+                <input
+                    id="seller-sale-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={salePrice}
+                    onChange={(e) =>
+                        setSalePrice(e.target.value)
+                    }
+                    placeholder="Leave blank for no sale"
+                />
+                <label htmlFor="seller-price">
+                    Regular price
+                </label>
                 <div className="seller-listing-price-input">
-                    <span>$</span>
                     <input
                         id="seller-price"
                         type="number"
@@ -619,8 +726,8 @@ export default function SellerListingForm({
                 </button>
             </div>
             <p className="seller-listing-demo-note">
-                Preview only: listing changes reset when the
-                page reloads.
+                Drafts are private. Published listings are sent
+                for admin approval.
             </p>
         </div>
     );

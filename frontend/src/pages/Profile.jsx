@@ -1,3 +1,10 @@
+import AdminPostPin from "../components/AdminPostPin";
+import SaveButton from "../components/SaveButton";
+import { goBack } from "../services/navigation";
+import { useNavigationView } from "../services/useNavigationView";
+import SalePrice from "../components/SalePrice";
+import SavedCollection from "./SavedCollection";
+import ReviewStatus from "../components/ReviewStatus";
 import AdminPanel from "./AdminPanel";
 import { requestLogin } from "../services/loginFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,27 +16,26 @@ import {
 import ListingGallery from "./ListingGallery";
 
 import OrderHistory from "./OrderHistory";
-import BuyerSaved from "./BuyerSaved";
 import BecomeSeller from "./BecomeSeller";
 import Settings from "./Settings";
 import EditProfile from "./EditProfile";
+import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
 import Messages from "./Messages";
 import Conversation from "./Conversation";
 import SellerListingForm from "./SellerListingForm";
 import { PostCard } from "./Explore Page/Explore";
 
-import { sellerSavedItems } from "./mockProfileData";
-
 import "./Profile.css";
 import "./SellerWorkspace.css";
 import "./ProfileSections.css";
 import { previewStore } from "../services/previewStore";
-import { uploadPhoto } from "../services/previewPhotos";
 import {
     updateMyProfile,
     uploadProfilePhoto
 } from "../services/profileApi";
+import { updateSellerStore } from "../services/sellerApi";
 import { AUTH_CHANGE_EVENT } from "../services/authApi";
+import { api } from "../services/api";
 import { useFollows } from "../services/useFollows";
 import {
     createListing,
@@ -105,26 +111,33 @@ function Profile({
                   },
         [user, isGuest]
     );
-    const [previewMode, setPreviewMode] = useState(() => {
-        const requestedMode = window.sessionStorage.getItem(
-            "campus-makers-login-mode"
-        );
+    const [previewMode, setPreviewMode] = useNavigationView(
+        "previewMode",
+        () => {
+            const requestedMode = window.sessionStorage.getItem(
+                "campus-makers-login-mode"
+            );
 
-        window.sessionStorage.removeItem(
-            "campus-makers-login-mode"
-        );
+            window.sessionStorage.removeItem(
+                "campus-makers-login-mode"
+            );
 
-        return sellerVerified && requestedMode === "seller"
-            ? "seller"
-            : "buyer";
-    });
+            return sellerVerified && requestedMode === "seller"
+                ? "seller"
+                : "buyer";
+        }
+    );
     const mode =
         previewMode === "admin" && user?.role === "admin"
             ? "admin"
             : sellerVerified && !isGuest
               ? previewMode
               : "buyer";
-    const [selectedTab, setActiveTab] = useState(null);
+    const [selectedTab, setActiveTab] = useNavigationView(
+        "selectedTab",
+        null,
+        true
+    );
     const [notice, setNotice] = useState("");
     const [connectionPanel, setConnectionPanel] =
         useState(null);
@@ -132,9 +145,16 @@ function Profile({
     const following = follow.following;
     const followers = follow.followers;
 
-    const [showComposer, setShowComposer] = useState(false);
+    const [showComposer, setShowComposer] = useNavigationView(
+        "showComposer",
+        false
+    );
 
-    const [editingPost, setEditingPost] = useState(null);
+    const [editingPost, setEditingPost] = useNavigationView(
+        "editingPost",
+        null,
+        true
+    );
 
     const openEditPost = (post) => {
         if (
@@ -227,8 +247,9 @@ function Profile({
 
     // R03: Dedicated create/edit screen for the seller's listings.
     const [showListingForm, setShowListingForm] =
-        useState(false);
-    const [editingListing, setEditingListing] = useState(null);
+        useNavigationView("showListingForm", false);
+    const [editingListing, setEditingListing] =
+        useNavigationView("editingListing", null, true);
 
     const openCreateListing = () => {
         setEditingListing(null);
@@ -243,44 +264,33 @@ function Profile({
     };
 
     const closeListingForm = () => {
-        setShowListingForm(false);
+        goBack("profile");
         setEditingListing(null);
     };
 
-    // Publish a listing using the existing backend.
+    // Create or update a listing; drafts stay private until published.
     const saveListing = async (listingData) => {
-        if (listingData.status === "Draft") {
-            throw new Error(
-                "Saving drafts is not supported by the backend yet."
-            );
-        }
-
-        if (!listingData.categoryId) {
+        const isDraft = listingData.status === "Draft";
+        if (!isDraft && !listingData.categoryId) {
             throw new Error("Select a valid listing category.");
         }
 
-        // Prevent silently discarding fields the backend cannot store.
-        const unsupported = [];
-
-        if (listingData.condition !== "New") {
-            unsupported.push("condition");
+        // Unimplemented marketplace fields are saved in drafts only.
+        if (!isDraft) {
+            const unsupported = [];
+            if (listingData.condition !== "New")
+                unsupported.push("condition");
+            if (listingData.pickupLocation)
+                unsupported.push("pickup location");
+            if (listingData.maxPerOrder !== 1) {
+                unsupported.push("maximum per order");
+            }
+            if (unsupported.length) {
+                throw new Error(
+                    `Cannot publish these details yet: ${unsupported.join(", ")}.`
+                );
+            }
         }
-        if (listingData.color) unsupported.push("color");
-        if (listingData.tags?.length) unsupported.push("tags");
-        if (listingData.pickupLocation) {
-            unsupported.push("pickup location");
-        }
-        if (listingData.maxPerOrder !== 1) {
-            unsupported.push("maximum per order");
-        }
-
-        if (unsupported.length) {
-            throw new Error(
-                `Cannot save these details yet: ${unsupported.join(", ")}.`
-            );
-        }
-
-        // Persist the fields supported by the listings API.
 
         const listingPayload = {
             title: listingData.name,
@@ -288,28 +298,31 @@ function Profile({
             categoryId: listingData.categoryId,
             type: "product",
             quantity: listingData.quantity,
-            price: listingData.price
+            price: listingData.price,
+            salePrice: listingData.salePrice,
+            color: listingData.color || null,
+            tags: listingData.tags,
+            imageUrls: listingData.images,
+            isDraft,
+            draftDetails: isDraft
+                ? {
+                      condition: listingData.condition,
+                      color: listingData.color,
+                      pickupLocation:
+                          listingData.pickupLocation,
+                      maxPerOrder: listingData.maxPerOrder
+                  }
+                : {}
         };
 
         if (editingListing) {
-            // The existing PATCH endpoint cannot update photos yet.
-            if (
-                JSON.stringify(listingData.images) !==
-                JSON.stringify(editingListing.images || [])
-            ) {
-                throw new Error(
-                    "Editing listing photos is not supported yet."
-                );
-            }
-
             const updated = await updateListing(
                 editingListing.id,
                 {
                     ...listingPayload,
-                    active: true
+                    active: !isDraft
                 }
             );
-
             setMyListings((current) =>
                 current.map((item) =>
                     item.id === editingListing.id
@@ -317,18 +330,21 @@ function Profile({
                         : item
                 )
             );
-
             setNotice(
-                "Listing updated and submitted for admin approval."
+                isDraft
+                    ? "Listing saved as a private draft."
+                    : updated.moderationStatus === "rejected"
+                      ? "Listing updated. Add an explanation below to request reevaluation."
+                      : "Listing updated and submitted for admin approval."
             );
         } else {
-            const saved = await createListing({
-                ...listingPayload,
-                imageUrls: listingData.images
-            });
-
+            const saved = await createListing(listingPayload);
             setMyListings((current) => [saved, ...current]);
-            setNotice("Listing submitted for admin approval.");
+            setNotice(
+                isDraft
+                    ? "Listing saved as a private draft."
+                    : "Listing submitted for admin approval."
+            );
         }
 
         closeListingForm();
@@ -355,9 +371,18 @@ function Profile({
     };
 
     const [showEditProfile, setShowEditProfile] =
-        useState(false);
+        useNavigationView("showEditProfile", false);
 
     const [profile, setProfile] = useState(initialProfile);
+
+    // Show a newly saved shop name immediately.
+    const [shopNameOverride, setShopNameOverride] =
+        useState(null);
+
+    // Clear the previous account's shop name when accounts change.
+    useEffect(() => {
+        setShopNameOverride(null);
+    }, [user?.id]);
 
     // Reflect account changes reloaded from the server after a refresh or save.
     useEffect(() => {
@@ -366,6 +391,7 @@ function Profile({
 
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [photoError, setPhotoError] = useState("");
+    const [cropFile, setCropFile] = useState(null);
     const photoInputRef = useRef(null);
 
     const saveProfile = async (updatedProfile) => {
@@ -373,13 +399,38 @@ function Profile({
             throw new Error("Sign in to edit your account.");
         }
 
+        // Update the store only when its name has changed.
+        const shopName = updatedProfile.shopName?.trim();
+        const currentShopName =
+            shopNameOverride ?? user?.store?.name ?? "";
+
+        if (
+            typeof shopName === "string" &&
+            shopName !== currentShopName.trim()
+        ) {
+            if (!user?.store?.id) {
+                throw new Error(
+                    "Your seller store could not be found."
+                );
+            }
+
+            const updatedStore = await updateSellerStore(
+                user.store.id,
+                shopName
+            );
+
+            // Reflect the saved name without waiting for a refresh.
+            setShopNameOverride(updatedStore.name);
+        }
+
         let image = updatedProfile.image || null;
+
         if (
             image instanceof Blob ||
             (typeof image === "string" &&
                 image.startsWith("data:"))
         ) {
-            // Upload the photo first, then save its public URL in the user record.
+            // Upload the photo before saving its URL.
             image = await uploadProfilePhoto(image);
         }
 
@@ -396,41 +447,141 @@ function Profile({
             bio: saved.bio || "",
             image: saved.image || ""
         });
+
         setShowEditProfile(false);
         setNotice("Profile saved to your account.");
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+
         return true;
     };
 
-    const changePhoto = async (event) => {
+    // Open the cropper instead of uploading the original picture.
+    const changePhoto = (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
+
         if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setPhotoError(
+                "Please select a JPG, PNG, or WebP image."
+            );
+            return;
+        }
+
+        setPhotoError("");
+        setShowAvatarPreview(false);
+        setCropFile(file);
+    };
+
+    // Save the adjusted photo using the existing profile API.
+    const applyCroppedPhoto = async (croppedImage) => {
+        if (uploadingPhoto) return;
+
         setUploadingPhoto(true);
         setPhotoError("");
+
         try {
-            const image = await uploadPhoto(file);
-            await saveProfile({ ...profile, image });
+            await saveProfile({
+                ...profile,
+                image: croppedImage
+            });
+
+            setCropFile(null);
         } catch (error) {
-            setPhotoError(error.message);
+            setPhotoError(
+                error.message ||
+                    "Unable to update profile picture."
+            );
+
+            setCropFile(null);
+            setShowAvatarPreview(true);
         } finally {
             setUploadingPhoto(false);
         }
     };
 
+    // Cancel editing without changing the saved picture.
+    const cancelPhotoCrop = () => {
+        if (uploadingPhoto) return;
+
+        setCropFile(null);
+        setShowAvatarPreview(true);
+    };
+
     // Settings page
-    const [showSettings, setShowSettings] = useState(false);
+    const [showSettings, setShowSettings] = useNavigationView(
+        "showSettings",
+        false
+    );
+
+    // Show the signed-in user's unread messages beside the inbox icon.
+    const [unreadMessages, setUnreadMessages] = useState(0);
+
+    useEffect(() => {
+        if (!user?.id) {
+            setUnreadMessages(0);
+            return;
+        }
+
+        let active = true;
+        let latestRequest = 0;
+
+        const refreshUnread = async () => {
+            const requestId = ++latestRequest;
+            try {
+                const data = await api("/conversations/unread-count");
+                if (active && requestId === latestRequest) {
+                    setUnreadMessages(
+                        Math.max(0, Number(data?.unreadCount) || 0)
+                    );
+                }
+            } catch {
+                // Retain the last known count if the network is unavailable.
+            }
+        };
+
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === "visible") {
+                void refreshUnread();
+            }
+        };
+
+        void refreshUnread();
+        const timer = window.setInterval(refreshUnread, 10000);
+        window.addEventListener("focus", refreshUnread);
+        window.addEventListener("campus-makers-messages-read", refreshUnread);
+        document.addEventListener("visibilitychange", refreshWhenVisible);
+
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshUnread);
+            window.removeEventListener("campus-makers-messages-read", refreshUnread);
+            document.removeEventListener("visibilitychange", refreshWhenVisible);
+        };
+    }, [user?.id]);
 
     // Messaging navigation
-    const [showMessages, setShowMessages] = useState(
+    const [showMessages, setShowMessages] = useNavigationView(
+        "showMessages",
         Boolean(initialConversation)
     );
 
     const [selectedConversation, setSelectedConversation] =
-        useState(initialConversation);
+        useNavigationView(
+            "selectedConversation",
+            initialConversation
+        );
     // Seller registration page
     const [showSellerSignup, setShowSellerSignup] =
-        useState(false);
+        useNavigationView("showSellerSignup", false);
 
     // Enlarged profile picture preview
     const [showAvatarPreview, setShowAvatarPreview] =
@@ -491,20 +642,14 @@ function Profile({
 
     const hasSellerAccess = sellerVerified;
     const canPreviewSeller = sellerVerified && !isGuest;
-    const [savedIds, setSavedIds] = useState(() =>
-        sellerVerified
-            ? []
-            : sellerSavedItems.map((item) => item.id)
-    );
-
     const tabs =
         mode === "seller"
             ? [
                   "Posts",
                   "Listings",
+                  "Orders",
                   "Appointments",
-                  "Events",
-                  "Saved"
+                  "Events"
               ]
             : ["Pickups", "Purchases", "Events", "Saved"];
 
@@ -546,59 +691,13 @@ function Profile({
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
     };
 
-    const showDemoNotice = (action) => {
-        setNotice(
-            `${action} will be available when the backend is connected.`
-        );
-    };
-
-    const toggleSaved = (id) => {
-        setSavedIds((current) =>
-            current.includes(id)
-                ? current.filter((savedId) => savedId !== id)
-                : [...current, id]
-        );
-    };
-
     // Display an individual conversation.
 
     if (selectedConversation) {
-        const params = new URLSearchParams(
-            window.location.hash.split("?")[1] || ""
-        );
-
-        const fromPickups = params.get("from") === "pickups";
-        const fromSeller = params.get("from") === "seller";
-        const sellerSource =
-            params.get("source") === "home"
-                ? "home"
-                : "explore";
-
         return (
             <Conversation
                 username={selectedConversation}
-                onBack={() => {
-                    if (fromPickups) {
-                        // Return to Buyer Pickups.
-                        window.location.hash = "profile";
-                    } else if (fromSeller) {
-                        // Return to the seller profile.
-                        const username =
-                            selectedConversation.replace(
-                                /^@/,
-                                ""
-                            );
-
-                        window.location.hash =
-                            `seller/${encodeURIComponent(username)}` +
-                            (sellerSource === "home"
-                                ? "?from=home"
-                                : "");
-                    } else {
-                        // Return to the Messages Inbox.
-                        setSelectedConversation(null);
-                    }
-                }}
+                onBack={() => goBack("profile")}
             />
         );
     }
@@ -607,7 +706,7 @@ function Profile({
     if (showMessages) {
         return (
             <Messages
-                onBack={() => setShowMessages(false)}
+                onBack={() => goBack("profile")}
                 onOpenConversation={(username) =>
                     setSelectedConversation(username)
                 }
@@ -621,7 +720,17 @@ function Profile({
             <div className="profile-page profile-saved-theme">
                 <EditProfile
                     profile={profile}
-                    onBack={() => setShowEditProfile(false)}
+                    sellerStore={
+                        mode === "seller" && user?.store
+                            ? {
+                                  ...user.store,
+                                  name:
+                                      shopNameOverride ??
+                                      user.store.name
+                              }
+                            : null
+                    }
+                    onBack={() => goBack("profile")}
                     onSave={saveProfile}
                 />
             </div>
@@ -636,7 +745,7 @@ function Profile({
                     user={user}
                     email={user.email}
                     profile={profile}
-                    onBack={() => setShowSettings(false)}
+                    onBack={() => goBack("profile")}
                 />
             </div>
         );
@@ -649,7 +758,7 @@ function Profile({
                 <BecomeSeller
                     user={user}
                     sellerVerified={sellerVerified}
-                    onBack={() => setShowSellerSignup(false)}
+                    onBack={() => goBack("profile")}
                     onRegistered={completeSellerSignup}
                     onStoreCreated={handleStoreCreated}
                 />
@@ -669,7 +778,7 @@ function Profile({
                         (post) => !post.is_event
                     )}
                     onCancel={() => {
-                        setShowComposer(false);
+                        goBack("profile");
                         setEditingPost(null);
                     }}
                     onPublished={(post) => {
@@ -750,8 +859,10 @@ function Profile({
                 <div className="profile-toolbar-actions">
                     <button
                         type="button"
-                        className="profile-icon-button"
-                        aria-label="Messages"
+                        className="profile-icon-button profile-message-button"
+                        aria-label={unreadMessages > 0
+                            ? `Messages, ${unreadMessages} unread`
+                            : "Messages"}
                         title="Messages"
                         onClick={() => {
                             setNotice("");
@@ -763,6 +874,13 @@ function Profile({
                             setShowMessages(true);
                         }}>
                         ✉
+                        {unreadMessages > 0 && (
+                            <span
+                                className="profile-unread-badge"
+                                aria-hidden="true">
+                                {unreadMessages > 99 ? "99+" : unreadMessages}
+                            </span>
+                        )}
                     </button>
 
                     <button
@@ -846,7 +964,13 @@ function Profile({
 
             {/* NAME, USERNAME AND BIO */}
             <div className="profile-bio">
-                <h3>{profile.name}</h3>
+                <h3>
+                    {mode === "seller"
+                        ? (shopNameOverride ??
+                          user?.store?.name ??
+                          profile.name)
+                        : profile.name}
+                </h3>
 
                 <p className="profile-username">
                     @{profile.username}
@@ -1039,7 +1163,65 @@ function Profile({
                                             <div
                                                 className="profile-own-post"
                                                 key={post.id}>
+                                                <div className="profile-post-actions">
+                                                    <SaveButton
+                                                        item={
+                                                            post
+                                                        }
+                                                        viewerId={
+                                                            user?.id
+                                                        }
+                                                    />
+                                                    <AdminPostPin
+                                                        post={
+                                                            post
+                                                        }
+                                                    />
+                                                    <details className="profile-post-menu">
+                                                        <summary aria-label="Post options">
+                                                            ⋯
+                                                        </summary>
+
+                                                        <div className="profile-post-menu-options">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    openEditPost(
+                                                                        post
+                                                                    )
+                                                                }>
+                                                                ✎
+                                                                Edit
+                                                                Post
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="profile-post-menu-delete"
+                                                                disabled={
+                                                                    deletingPostId ===
+                                                                    post.id
+                                                                }
+                                                                onClick={() =>
+                                                                    deletePost(
+                                                                        post
+                                                                    )
+                                                                }>
+                                                                {deletingPostId ===
+                                                                post.id
+                                                                    ? "Deleting..."
+                                                                    : "Delete Post"}
+                                                            </button>
+                                                        </div>
+                                                    </details>
+                                                </div>
                                                 <PostCard
+                                                    allowSave={
+                                                        false
+                                                    }
+                                                    allowPin={
+                                                        false
+                                                    }
                                                     post={toExploreCardPost(
                                                         post
                                                     )}
@@ -1055,43 +1237,25 @@ function Profile({
                                                     }}
                                                 />
 
-                                                <details className="profile-post-menu">
-                                                    <summary aria-label="Post options">
-                                                        ⋯
-                                                    </summary>
-
-                                                    <div className="profile-post-menu-options">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                openEditPost(
-                                                                    post
-                                                                )
-                                                            }>
-                                                            ✎
-                                                            Edit
-                                                            Post
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="profile-post-menu-delete"
-                                                            disabled={
-                                                                deletingPostId ===
-                                                                post.id
+                                                <ReviewStatus
+                                                    item={post}
+                                                    kind="posts"
+                                                    onResubmitted={() =>
+                                                        onPostUpdated?.(
+                                                            {
+                                                                ...post,
+                                                                id: String(
+                                                                    post.id
+                                                                ).replace(
+                                                                    /^post-/,
+                                                                    ""
+                                                                ),
+                                                                moderationStatus:
+                                                                    "pending"
                                                             }
-                                                            onClick={() =>
-                                                                deletePost(
-                                                                    post
-                                                                )
-                                                            }>
-                                                            {deletingPostId ===
-                                                            post.id
-                                                                ? "Deleting..."
-                                                                : "Delete Post"}
-                                                        </button>
-                                                    </div>
-                                                </details>
+                                                        )
+                                                    }
+                                                />
                                             </div>
                                         ))}
                                     </div>
@@ -1165,6 +1329,40 @@ function Profile({
                                                     }
                                                 </span>
 
+                                                <SalePrice
+                                                    item={
+                                                        listing
+                                                    }
+                                                />
+                                                {!listing.isDraft && (
+                                                    <ReviewStatus
+                                                        item={
+                                                            listing
+                                                        }
+                                                        kind="listings"
+                                                        onResubmitted={() =>
+                                                            setMyListings(
+                                                                (
+                                                                    current
+                                                                ) =>
+                                                                    current.map(
+                                                                        (
+                                                                            p
+                                                                        ) =>
+                                                                            p.id ===
+                                                                            listing.id
+                                                                                ? {
+                                                                                      ...p,
+                                                                                      moderationStatus:
+                                                                                          "pending",
+                                                                                      status: "Pending approval"
+                                                                                  }
+                                                                                : p
+                                                                    )
+                                                            )
+                                                        }
+                                                    />
+                                                )}
                                                 {/* Seller management actions: no Save icon on owned listings. */}
                                                 <div className="profile-listing-management">
                                                     <button
@@ -1203,6 +1401,10 @@ function Profile({
                             </section>
                         )}
 
+                    {mode === "seller" &&
+                        activeTab === "Orders" && (
+                            <OrderHistory role="seller" />
+                        )}
                     {/* SELLER: APPOINTMENTS */}
                     {mode === "seller" &&
                         hasSellerAccess &&
@@ -1273,16 +1475,6 @@ function Profile({
                             </section>
                         )}
 
-                    {/* SELLER: SAVED */}
-                    {mode === "seller" &&
-                        hasSellerAccess &&
-                        activeTab === "Saved" && (
-                            <section className="profile-empty-tab">
-                                <h3>
-                                    No saved items to display
-                                </h3>
-                            </section>
-                        )}
                     {/* BUYER: PICKUPS */}
                     {mode === "buyer" &&
                         activeTab === "Pickups" && (
@@ -1375,12 +1567,7 @@ function Profile({
                     {/* BUYER: SAVED */}
                     {mode === "buyer" &&
                         activeTab === "Saved" && (
-                            <BuyerSaved
-                                savedItems={sellerSavedItems}
-                                savedIds={savedIds}
-                                onToggleSaved={toggleSaved}
-                                onDemoAction={showDemoNotice}
-                            />
+                            <SavedCollection />
                         )}
                 </>
             )}
@@ -1452,6 +1639,14 @@ function Profile({
                         )}
                     </div>
                 </div>
+            )}
+            {cropFile && (
+                <ProfilePhotoCropper
+                    file={cropFile}
+                    onApply={applyCroppedPhoto}
+                    onCancel={cancelPhotoCrop}
+                    saving={uploadingPhoto}
+                />
             )}
         </div>
     );

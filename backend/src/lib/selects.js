@@ -4,12 +4,16 @@ const userJson = (alias) =>
 export const listingSelect = (params, viewerId) => `
     select
         l.id,
+        l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription",
         l.moderation_status as "moderationStatus",
+        l.is_draft as "isDraft",
+        l.draft_details as "draftDetails",
+        l.color as "color",
         l.title,
         l.description,
         l.type,
         l.quantity,
-        l.price,
+        coalesce(l.sale_price, l.price) as price, l.price as "originalPrice", l.sale_price as "salePrice",
         case
             when l.inactive_since is not null or s.inactive_since is not null then 'inactive'
             when l.quantity = 0 then 'sold_out'
@@ -24,6 +28,12 @@ export const listingSelect = (params, viewerId) => `
             from listing_images i
             where i.listing_id = l.id
         ), '[]'::json) as images,
+        coalesce((
+            select json_agg(t.name order by t.name)
+            from listing_tags lt
+            join tags t on t.id = lt.tag_id
+            where lt.listing_id = l.id
+        ), '[]'::json) as tags,
         ${viewerId ? `exists (select 1 from saved_listings sl where sl.listing_id = l.id and sl.user_id = ${params.add(viewerId)})` : "false"} as "isSaved",
         count(*) over ()::int as "totalCount"
     from listings l
@@ -32,13 +42,15 @@ export const listingSelect = (params, viewerId) => `
     left join categories c on c.id = l.category_id`;
 
 export const activeListing =
-    "l.inactive_since is null and s.inactive_since is null and l.moderation_status = 'approved'";
+    "l.inactive_since is null and s.inactive_since is null and l.moderation_status = 'approved' and not l.is_draft";
 
 export const postSelect = (params, viewerId) => `
     select
         po.id,
+        po.rejection_count as "rejectionCount", po.rejection_reason as "rejectionReason", po.rejection_description as "rejectionDescription",
         po.moderation_status as "moderationStatus",
         po.pinned, po.announcement, po.metadata,
+        ${viewerId ? `exists (select 1 from saved_posts sp where sp.post_id=po.id and sp.user_id=${params.add(viewerId)})` : "false"} as "isSaved",
         po.type,
         po.caption,
         po.media_url as "mediaUrl",
@@ -108,6 +120,8 @@ export const eventSelect = (params, viewerId) => {
     return `
     select
         e.id,
+        e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription",
+        e.moderation_status as "moderationStatus",
         e.title,
         e.description,
         e.starts_at as "startsAt",
