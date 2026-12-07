@@ -1262,3 +1262,31 @@
     .profile-own-post .explore-card-body > :is(.explore-creator-link, .explore-authors, .admin-card-bar) { min-height: 50px; }
     .profile-own-post .event-card-bar > span:first-child { min-height: 32px; }
 }
+
+/* Unread message count displayed on the Profile inbox icon. */
+.profile-toolbar-actions .profile-message-button {
+    position: relative;
+    overflow: visible;
+}
+
+.profile-toolbar-actions .profile-unread-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #b63830;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 0 0 2px #fff8eb;
+    pointer-events: none;
+}

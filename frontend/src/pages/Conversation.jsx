@@ -54,7 +54,15 @@ export default function Conversation({ username, onBack }) {
                 // Mark received messages as read.
                 // A read-status failure should not prevent
                 // the conversation from displaying.
-                markConversationRead(username).catch(() => {});
+                markConversationRead(username)
+                    .then(() => {
+                        if (!cancelled) {
+                            window.dispatchEvent(
+                                new Event("campus-makers-messages-read")
+                            );
+                        }
+                    })
+                    .catch(() => {});
             } catch (err) {
                 if (cancelled) return;
 
