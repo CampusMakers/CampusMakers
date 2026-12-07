@@ -6,6 +6,9 @@ export const listingSelect = (params, viewerId) => `
         l.id,
         l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription",
         l.moderation_status as "moderationStatus",
+        l.is_draft as "isDraft",
+        l.draft_details as "draftDetails",
+        l.color as "color",
         l.title,
         l.description,
         l.type,
@@ -39,7 +42,7 @@ export const listingSelect = (params, viewerId) => `
     left join categories c on c.id = l.category_id`;
 
 export const activeListing =
-    "l.inactive_since is null and s.inactive_since is null and l.moderation_status = 'approved'";
+    "l.inactive_since is null and s.inactive_since is null and l.moderation_status = 'approved' and not l.is_draft";
 
 export const postSelect = (params, viewerId) => `
     select

@@ -87,13 +87,13 @@ router.get("/queue", async (req, res) => {
         (select count(*)::int from moderation_votes v where v.kind='listings' and v.content_id=l.id and v.review_round=l.review_round) as "approvalCount",
         (select url from listing_images where listing_id=l.id order by position limit 1) as image
         from listings l join stores s on s.id=l.store_id join users u on u.id=s.owner_id
-        where l.moderation_status='pending' order by l.created_at limit 100`);
+        where l.moderation_status='pending' and not l.is_draft order by l.created_at limit 100`);
     const events =
         await many(`select e.id, e.title, e.description, e.moderation_status as status, e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription", e.appeal_explanation as "appealExplanation", u.username,
       (select count(*)::int from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round) as "approvalCount"
       from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by) order by e.created_at`);
     const counts = await one(
-        `select (select count(*) from posts where moderation_status='pending') + (select count(*) from listings where moderation_status='pending') + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
+        `select (select count(*) from posts where moderation_status='pending') + (select count(*) from listings where moderation_status='pending' and not is_draft) + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
     );
     res.json({
         data: {

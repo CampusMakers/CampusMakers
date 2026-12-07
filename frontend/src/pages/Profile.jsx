@@ -267,39 +267,29 @@ function Profile({
         setEditingListing(null);
     };
 
-    // Publish a listing using the existing backend.
+    // Create or update a listing; drafts stay private until published.
     const saveListing = async (listingData) => {
-        if (listingData.status === "Draft") {
-            throw new Error(
-                "Saving drafts is not supported by the backend yet."
-            );
-        }
-
-        if (!listingData.categoryId) {
+        const isDraft = listingData.status === "Draft";
+        if (!isDraft && !listingData.categoryId) {
             throw new Error("Select a valid listing category.");
         }
 
-        // Prevent silently discarding fields the backend cannot store.
-        const unsupported = [];
-
-        if (listingData.condition !== "New") {
-            unsupported.push("condition");
+        // Unimplemented marketplace fields are saved in drafts only.
+        if (!isDraft) {
+            const unsupported = [];
+            if (listingData.condition !== "New")
+                unsupported.push("condition");
+            if (listingData.pickupLocation)
+                unsupported.push("pickup location");
+            if (listingData.maxPerOrder !== 1) {
+                unsupported.push("maximum per order");
+            }
+            if (unsupported.length) {
+                throw new Error(
+                    `Cannot publish these details yet: ${unsupported.join(", ")}.`
+                );
+            }
         }
-        if (listingData.color) unsupported.push("color");
-        if (listingData.pickupLocation) {
-            unsupported.push("pickup location");
-        }
-        if (listingData.maxPerOrder !== 1) {
-            unsupported.push("maximum per order");
-        }
-
-        if (unsupported.length) {
-            throw new Error(
-                `Cannot save these details yet: ${unsupported.join(", ")}.`
-            );
-        }
-
-        // Persist the fields supported by the listings API.
 
         const listingPayload = {
             title: listingData.name,
@@ -309,28 +299,29 @@ function Profile({
             quantity: listingData.quantity,
             price: listingData.price,
             salePrice: listingData.salePrice,
-            tags: listingData.tags
+            color: listingData.color || null,
+            tags: listingData.tags,
+            imageUrls: listingData.images,
+            isDraft,
+            draftDetails: isDraft
+                ? {
+                      condition: listingData.condition,
+                      color: listingData.color,
+                      pickupLocation:
+                          listingData.pickupLocation,
+                      maxPerOrder: listingData.maxPerOrder
+                  }
+                : {}
         };
 
         if (editingListing) {
-            // The existing PATCH endpoint cannot update photos yet.
-            if (
-                JSON.stringify(listingData.images) !==
-                JSON.stringify(editingListing.images || [])
-            ) {
-                throw new Error(
-                    "Editing listing photos is not supported yet."
-                );
-            }
-
             const updated = await updateListing(
                 editingListing.id,
                 {
                     ...listingPayload,
-                    active: true
+                    active: !isDraft
                 }
             );
-
             setMyListings((current) =>
                 current.map((item) =>
                     item.id === editingListing.id
@@ -338,20 +329,21 @@ function Profile({
                         : item
                 )
             );
-
             setNotice(
-                updated.moderationStatus === "rejected"
-                    ? "Listing updated. Add an explanation below to request reevaluation."
-                    : "Listing updated and submitted for admin approval."
+                isDraft
+                    ? "Listing saved as a private draft."
+                    : updated.moderationStatus === "rejected"
+                      ? "Listing updated. Add an explanation below to request reevaluation."
+                      : "Listing updated and submitted for admin approval."
             );
         } else {
-            const saved = await createListing({
-                ...listingPayload,
-                imageUrls: listingData.images
-            });
-
+            const saved = await createListing(listingPayload);
             setMyListings((current) => [saved, ...current]);
-            setNotice("Listing submitted for admin approval.");
+            setNotice(
+                isDraft
+                    ? "Listing saved as a private draft."
+                    : "Listing submitted for admin approval."
+            );
         }
 
         closeListingForm();
@@ -1304,33 +1296,35 @@ function Profile({
                                                         listing
                                                     }
                                                 />
-                                                <ReviewStatus
-                                                    item={
-                                                        listing
-                                                    }
-                                                    kind="listings"
-                                                    onResubmitted={() =>
-                                                        setMyListings(
-                                                            (
-                                                                current
-                                                            ) =>
-                                                                current.map(
-                                                                    (
-                                                                        p
-                                                                    ) =>
-                                                                        p.id ===
-                                                                        listing.id
-                                                                            ? {
-                                                                                  ...p,
-                                                                                  moderationStatus:
-                                                                                      "pending",
-                                                                                  status: "Pending approval"
-                                                                              }
-                                                                            : p
-                                                                )
-                                                        )
-                                                    }
-                                                />
+                                                {!listing.isDraft && (
+                                                    <ReviewStatus
+                                                        item={
+                                                            listing
+                                                        }
+                                                        kind="listings"
+                                                        onResubmitted={() =>
+                                                            setMyListings(
+                                                                (
+                                                                    current
+                                                                ) =>
+                                                                    current.map(
+                                                                        (
+                                                                            p
+                                                                        ) =>
+                                                                            p.id ===
+                                                                            listing.id
+                                                                                ? {
+                                                                                      ...p,
+                                                                                      moderationStatus:
+                                                                                          "pending",
+                                                                                      status: "Pending approval"
+                                                                                  }
+                                                                                : p
+                                                                    )
+                                                            )
+                                                        }
+                                                    />
+                                                )}
                                                 {/* Seller management actions: no Save icon on owned listings. */}
                                                 <div className="profile-listing-management">
                                                     <button

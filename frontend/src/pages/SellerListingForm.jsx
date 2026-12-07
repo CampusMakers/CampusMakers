@@ -46,10 +46,7 @@ export default function SellerListingForm({
         String(initialListing?.quantity ?? 1)
     );
     const [maxPerOrder, setMaxPerOrder] = useState(
-        String(
-            initialListing?.maxPerOrder ??
-                Math.min(5, initialListing?.quantity ?? 1)
-        )
+        String(initialListing?.maxPerOrder ?? 1)
     );
     const [tags, setTags] = useState(
         Array.isArray(initialListing?.tags)
@@ -181,6 +178,24 @@ export default function SellerListingForm({
             setCoverId(remaining[0]?.id ?? null);
     };
 
+    // Reorder photos without uploading them again.
+    const movePhoto = (photoId, direction) => {
+        setPhotos((current) => {
+            const index = current.findIndex(
+                (photo) => photo.id === photoId
+            );
+            const next = index + direction;
+            if (index < 0 || next < 0 || next >= current.length)
+                return current;
+            const reordered = [...current];
+            [reordered[index], reordered[next]] = [
+                reordered[next],
+                reordered[index]
+            ];
+            return reordered;
+        });
+    };
+
     const handleSubmit = async (status) => {
         if (saving || processingPhotos) return;
         setError("");
@@ -207,14 +222,21 @@ export default function SellerListingForm({
             )
         ];
 
-        if (status === "Active" && !title) {
+        if (
+            status === "Active" &&
+            (title.length < 2 ||
+                title.toLowerCase() === "untitled draft")
+        ) {
             setError("Enter a product name before publishing.");
             return;
         }
 
         // New published listings need a photo, description, and category.
         // Existing sample listings can still be edited without adding missing mock fields.
-        if (status === "Active" && !isEditing) {
+        if (
+            status === "Active" &&
+            (!isEditing || initialListing?.isDraft)
+        ) {
             if (photos.length === 0) {
                 setError(
                     "Add at least one product photo before publishing."
@@ -249,14 +271,29 @@ export default function SellerListingForm({
             );
             return;
         }
-        const stockError = validateStockAndOrderLimit(
-            quantity,
-            maxPerOrder
-        );
+        const stockError =
+            status === "Draft"
+                ? null
+                : validateStockAndOrderLimit(
+                      quantity,
+                      maxPerOrder
+                  );
         if (stockError) {
             setError(stockError);
             return;
         }
+        if (
+            status === "Draft" &&
+            (!Number.isInteger(count) ||
+                count < 0 ||
+                count > 100000)
+        ) {
+            setError(
+                "Draft stock must be a nonnegative whole number."
+            );
+            return;
+        }
+
         if (parsedTags.length > 5) {
             setError(
                 "Use five tags or fewer, separated by commas."
@@ -367,30 +404,64 @@ export default function SellerListingForm({
                                 src={photo.src}
                                 alt={`Listing photo ${index + 1}`}
                             />
-                            {coverId === photo.id && (
+
+                            {coverId === photo.id ? (
                                 <span className="seller-listing-cover-label">
                                     Cover
                                 </span>
-                            )}
-                            <div className="seller-listing-photo-actions">
-                                {coverId !== photo.id && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setCoverId(photo.id)
-                                        }>
-                                        Set Cover
-                                    </button>
-                                )}
+                            ) : (
                                 <button
                                     type="button"
-                                    aria-label={`Remove photo ${index + 1}`}
+                                    className="seller-listing-set-cover"
                                     onClick={() =>
-                                        removePhoto(photo.id)
+                                        setCoverId(photo.id)
                                     }>
-                                    ×
+                                    Set cover
                                 </button>
-                            </div>
+                            )}
+
+                            <button
+                                type="button"
+                                className="seller-listing-photo-remove"
+                                aria-label={`Remove photo ${index + 1}`}
+                                title="Remove photo"
+                                onClick={() =>
+                                    removePhoto(photo.id)
+                                }>
+                                ×
+                            </button>
+
+                            {photos.length > 1 && (
+                                <div className="seller-listing-photo-actions">
+                                    <button
+                                        type="button"
+                                        disabled={index === 0}
+                                        aria-label={`Move photo ${index + 1} earlier`}
+                                        onClick={() =>
+                                            movePhoto(
+                                                photo.id,
+                                                -1
+                                            )
+                                        }>
+                                        ←
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            index ===
+                                            photos.length - 1
+                                        }
+                                        aria-label={`Move photo ${index + 1} later`}
+                                        onClick={() =>
+                                            movePhoto(
+                                                photo.id,
+                                                1
+                                            )
+                                        }>
+                                        →
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     ))}
                     {photos.length < MAX_PHOTOS && (
@@ -509,6 +580,7 @@ export default function SellerListingForm({
                         </label>
                         <input
                             id="seller-color"
+                            maxLength={100}
                             value={color}
                             onChange={(event) =>
                                 setColor(event.target.value)
@@ -593,7 +665,6 @@ export default function SellerListingForm({
                     Regular price
                 </label>
                 <div className="seller-listing-price-input">
-                    <span>$</span>
                     <input
                         id="seller-price"
                         type="number"
@@ -655,8 +726,8 @@ export default function SellerListingForm({
                 </button>
             </div>
             <p className="seller-listing-demo-note">
-                Preview only: listing changes reset when the
-                page reloads.
+                Drafts are private. Published listings are sent
+                for admin approval.
             </p>
         </div>
     );
