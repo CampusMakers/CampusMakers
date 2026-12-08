@@ -4,6 +4,16 @@ export const fromPost = (p) => ({
     id: p.id,
     seller_id: p.author.id,
     creator: `@${p.author.username}`,
+    creator_profile: {
+        id: p.author.id,
+        username: `@${p.author.username}`,
+        name: p.author.name,
+        image: p.author.image
+    },
+    collaborator_profiles:
+        p.collaboratorProfiles?.length > 0
+            ? p.collaboratorProfiles
+            : p.metadata?.collaborator_profiles || [],
     caption: p.caption,
     image: p.mediaUrl,
     post_type: p.type,
@@ -30,7 +40,8 @@ export const postBody = (p) => ({
             ([key]) =>
                 key.startsWith("event_") ||
                 key === "is_event" ||
-                key === "collaborators"
+                key === "collaborators" ||
+                key === "media"
         )
     )
 });

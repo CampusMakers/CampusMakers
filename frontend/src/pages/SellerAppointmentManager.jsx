@@ -78,6 +78,7 @@ function AppointmentDatePicker({
     onToggle,
     onClose,
     regularDays,
+    allowedDates = null,
     items
 }) {
     const [month, setMonth] = useState(() => {
@@ -177,6 +178,8 @@ function AppointmentDatePicker({
                         const unavailable =
                             key < today ||
                             key < startDate ||
+                            (allowedDates &&
+                                !allowedDates.includes(key)) ||
                             (regularDays &&
                                 !regularDays.includes(
                                     date.getDay()
@@ -645,11 +648,99 @@ function AppointmentQuestionEditor({
     );
 }
 
-export default function SellerAppointmentManager({ user }) {
+export default function SellerAppointmentManager({
+    user,
+    eventContext = null,
+    onSlotsCreated
+}) {
     const [day, setDay] = useState(() => dateKey(new Date()));
-    const [preferences, setPreferences] = useState(
+    const [storedPreferences, setPreferences] = useState(
         DEFAULT_PREFERENCES
     );
+    const eventDates = [];
+    if (eventContext) {
+        const first = new Date(eventContext.startsAt);
+        const last = new Date(eventContext.endsAt);
+        const date = new Date(
+            first.getFullYear(),
+            first.getMonth(),
+            first.getDate()
+        );
+        while (date <= last && eventDates.length < 90) {
+            eventDates.push(dateKey(date));
+            date.setDate(date.getDate() + 1);
+        }
+    }
+    function toEventTime(value) {
+        const date = new Date(value);
+        return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    }
+    const eventStartTime = eventContext
+        ? toEventTime(eventContext.startsAt)
+        : "";
+    const eventEndTime = eventContext
+        ? toEventTime(eventContext.endsAt)
+        : "";
+    const preferences = eventContext
+        ? {
+              ...storedPreferences,
+              days: [
+                  ...new Set(
+                      eventDates.map((date) =>
+                          localDate(date).getDay()
+                      )
+                  )
+              ],
+              start:
+                  eventEndTime > eventStartTime
+                      ? eventStartTime
+                      : "00:00",
+              end:
+                  eventEndTime > eventStartTime
+                      ? eventEndTime
+                      : "23:59",
+              location: eventContext.location
+          }
+        : storedPreferences;
+    async function persistSlots(slots) {
+        if (
+            eventContext?.hours?.length &&
+            slots.some((slot) => {
+                const hours = eventContext.hours.find(
+                    (item) =>
+                        item.date ===
+                        dateKey(new Date(slot.starts_at))
+                );
+                return (
+                    !hours ||
+                    new Date(slot.starts_at) <
+                        localDate(hours.date, hours.start) ||
+                    new Date(slot.ends_at) >
+                        localDate(hours.date, hours.end)
+                );
+            })
+        )
+            throw new Error(
+                "Keep appointments within the event hours for their selected day."
+            );
+        if (
+            eventContext &&
+            slots.some(
+                (slot) =>
+                    new Date(slot.starts_at) <
+                        new Date(eventContext.startsAt) ||
+                    new Date(slot.ends_at) >
+                        new Date(eventContext.endsAt)
+            )
+        ) {
+            throw new Error(
+                "Keep every appointment within the event start and end times."
+            );
+        }
+        const saved = await createAppointments(slots);
+        onSlotsCreated?.(saved);
+        return saved;
+    }
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -774,7 +865,17 @@ export default function SellerAppointmentManager({ user }) {
         setBusy(true);
         setError("");
         try {
-            const data = await saveAppointmentPreferences(next);
+            const data = await saveAppointmentPreferences(
+                eventContext
+                    ? {
+                          ...next,
+                          days: storedPreferences.days,
+                          start: storedPreferences.start,
+                          end: storedPreferences.end,
+                          location: storedPreferences.location
+                      }
+                    : next
+            );
             setPreferences({ ...DEFAULT_PREFERENCES, ...data });
             setNotice(message);
             if (onSaved) onSaved();
@@ -857,10 +958,12 @@ export default function SellerAppointmentManager({ user }) {
             offset += 1
         )
             first.setDate(first.getDate() + 1);
-        const startDate = dateKey(first);
+        const startDate = eventContext
+            ? eventDates[0]
+            : dateKey(first);
         setDraft({
             startDate,
-            dates: [startDate],
+            dates: eventContext ? eventDates : [startDate],
             title: "Appointment",
             duration: 60,
             maxPerDay: 0,
@@ -922,9 +1025,11 @@ export default function SellerAppointmentManager({ user }) {
         const start = item
             ? new Date(item.starts_at)
             : localDate(
-                  day < dateKey(new Date())
-                      ? dateKey(new Date())
-                      : day,
+                  eventContext
+                      ? eventDates[0]
+                      : day < dateKey(new Date())
+                        ? dateKey(new Date())
+                        : day,
                   preferences.days.length
                       ? preferences.start
                       : "09:00"
@@ -960,11 +1065,52 @@ export default function SellerAppointmentManager({ user }) {
         if (busy) return;
         let generated;
         try {
-            generated = createScheduleSlots(
-                preferences,
-                { ...draft, time_zone: deviceTimeZone() },
-                items
-            );
+            generated = eventContext?.hours?.length
+                ? { slots: [], skipped: 0 }
+                : createScheduleSlots(
+                      preferences,
+                      { ...draft, time_zone: deviceTimeZone() },
+                      items
+                  );
+            if (eventContext?.hours?.length) {
+                generated = { slots: [], skipped: 0 };
+                for (const date of draft.dates) {
+                    const hours = eventContext.hours.find(
+                        (item) => item.date === date
+                    );
+                    if (!hours)
+                        throw new Error(
+                            "Select a day within the event."
+                        );
+                    const daily = createScheduleSlots(
+                        {
+                            ...preferences,
+                            start: hours.start,
+                            end: hours.end
+                        },
+                        {
+                            ...draft,
+                            dates: [date],
+                            time_zone: deviceTimeZone()
+                        },
+                        items
+                    );
+                    generated.slots.push(...daily.slots);
+                    generated.skipped += daily.skipped;
+                }
+            }
+            if (eventContext) {
+                const withinEvent = generated.slots.filter(
+                    (slot) =>
+                        new Date(slot.starts_at) >=
+                            new Date(eventContext.startsAt) &&
+                        new Date(slot.ends_at) <=
+                            new Date(eventContext.endsAt)
+                );
+                generated.skipped +=
+                    generated.slots.length - withinEvent.length;
+                generated.slots = withinEvent;
+            }
         } catch (failure) {
             setError(failure.message);
             return;
@@ -978,9 +1124,7 @@ export default function SellerAppointmentManager({ user }) {
         setBusy(true);
         setError("");
         try {
-            const data = await createAppointments(
-                generated.slots
-            );
+            const data = await persistSlots(generated.slots);
             setItems((current) => [
                 ...current,
                 ...(data || [])
@@ -1042,7 +1186,7 @@ export default function SellerAppointmentManager({ user }) {
             setBusy(true);
             setError("");
             try {
-                const data = await createAppointments(
+                const data = await persistSlots(
                     generated.slots
                 );
                 setItems((current) => [
@@ -1221,283 +1365,296 @@ export default function SellerAppointmentManager({ user }) {
 
     return (
         <section className="appointment-manager">
-            <div className="appointment-overview">
-                <span className="profile-count">
-                    {loading ? "—" : booked.length} booked this
-                    day
-                </span>
-            </div>
-            {error && (
-                <p
-                    role="alert"
-                    className="appointment-feedback">
-                    {error}
-                </p>
-            )}
-            {notice && (
-                <p
-                    role="status"
-                    className="appointment-feedback">
-                    {notice}
-                </p>
-            )}
-            {loading ? (
-                <p role="status">Loading appointments…</p>
-            ) : (
+            {eventContext && (
                 <>
-                    <div className="appointment-schedule-card">
-                        <div>
-                            <h4>Regular schedule</h4>
-                            {preferences.days.length ? (
-                                <>
-                                    <p>
-                                        <strong>
-                                            Available:
-                                        </strong>{" "}
-                                        {preferences.days
-                                            .map(
-                                                (index) =>
-                                                    WEEKDAYS[
-                                                        index
-                                                    ]
-                                            )
-                                            .join(", ")}{" "}
-                                        ·{" "}
-                                        {timeLabel(
-                                            localDate(
-                                                day,
-                                                preferences.start
-                                            )
-                                        )}
-                                        –
-                                        {timeLabel(
-                                            localDate(
-                                                day,
-                                                preferences.end
-                                            )
-                                        )}
-                                    </p>
-                                    {preferences.location && (
+                    <button
+                        type="button"
+                        className="profile-action-button"
+                        disabled={loading || busy}
+                        onClick={openAddSlot}>
+                        + Time slot
+                    </button>
+                    {error && (
+                        <p
+                            role="alert"
+                            className="appointment-feedback">
+                            {error}
+                        </p>
+                    )}
+                    {notice && (
+                        <p
+                            role="status"
+                            className="appointment-feedback">
+                            {notice}
+                        </p>
+                    )}
+                </>
+            )}
+            {!eventContext && (
+                <>
+                    <div className="appointment-overview">
+                        <span className="profile-count">
+                            {loading ? "—" : booked.length}{" "}
+                            booked this day
+                        </span>
+                    </div>
+                    {error && (
+                        <p
+                            role="alert"
+                            className="appointment-feedback">
+                            {error}
+                        </p>
+                    )}
+                    {notice && (
+                        <p
+                            role="status"
+                            className="appointment-feedback">
+                            {notice}
+                        </p>
+                    )}
+                    {loading ? (
+                        <p role="status">
+                            Loading appointments…
+                        </p>
+                    ) : (
+                        <>
+                            <div className="appointment-schedule-card">
+                                <div>
+                                    <h4>Regular schedule</h4>
+                                    {preferences.days.length ? (
+                                        <>
+                                            <p>
+                                                <strong>
+                                                    Available:
+                                                </strong>{" "}
+                                                {preferences.days
+                                                    .map(
+                                                        (
+                                                            index
+                                                        ) =>
+                                                            WEEKDAYS[
+                                                                index
+                                                            ]
+                                                    )
+                                                    .join(
+                                                        ", "
+                                                    )}{" "}
+                                                ·{" "}
+                                                {timeLabel(
+                                                    localDate(
+                                                        day,
+                                                        preferences.start
+                                                    )
+                                                )}
+                                                –
+                                                {timeLabel(
+                                                    localDate(
+                                                        day,
+                                                        preferences.end
+                                                    )
+                                                )}
+                                            </p>
+                                            {preferences.location && (
+                                                <p>
+                                                    <strong>
+                                                        Location:
+                                                    </strong>{" "}
+                                                    {
+                                                        preferences.location
+                                                    }
+                                                </p>
+                                            )}
+                                            <p>
+                                                Use + Time slot
+                                                to create slots
+                                                from this
+                                                schedule.
+                                            </p>
+                                        </>
+                                    ) : (
                                         <p>
-                                            <strong>
-                                                Location:
-                                            </strong>{" "}
-                                            {
-                                                preferences.location
-                                            }
+                                            Choose the days and
+                                            hours when buyers
+                                            can meet with you.
                                         </p>
                                     )}
-                                    <p>
-                                        Use + Time slot to
-                                        create slots from this
-                                        schedule.
-                                    </p>
-                                </>
-                            ) : (
-                                <p>
-                                    Choose the days and hours
-                                    when buyers can meet with
-                                    you.
-                                </p>
-                            )}
-                        </div>
-                        <button
-                            type="button"
-                            className="profile-action-button"
-                            onClick={openSchedule}>
-                            {preferences.days.length
-                                ? "Edit schedule"
-                                : "Make regular schedule"}
-                        </button>
-                    </div>
-
-                    <div className="appointment-forms-card">
-                        <div className="appointment-forms-header">
-                            <div>
-                                <h4>Appointment forms</h4>
-                                {preferences.forms.length ===
-                                    0 && (
-                                    <p>
-                                        Create the questions a
-                                        buyer will answer when
-                                        booking. Short response
-                                        and multiple choice
-                                        questions are supported.
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                        {savedForms.length > 0 && (
-                            <div className="appointment-form-list">
-                                {savedForms.map((form) => (
-                                    <article
-                                        key={form.id}
-                                        className="appointment-form-bubble">
-                                        <strong>
-                                            {form.name}
-                                        </strong>
-                                        <span>
-                                            {
-                                                form.questions
-                                                    .length
-                                            }{" "}
-                                            questions{" "}
-                                            {preferences.activeFormId ===
-                                            form.id
-                                                ? "· Default"
-                                                : ""}
-                                        </span>
-                                        <details className="appointment-form-menu">
-                                            <summary
-                                                aria-label={`Options for ${form.name}`}
-                                                title="Form options">
-                                                •••
-                                            </summary>
-                                            <div className="appointment-form-menu-options">
-                                                <button
-                                                    type="button"
-                                                    disabled={
-                                                        busy
-                                                    }
-                                                    onClick={() =>
-                                                        openForm(
-                                                            form
-                                                        )
-                                                    }>
-                                                    Edit
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={
-                                                        busy
-                                                    }
-                                                    onClick={() => {
-                                                        const forms =
-                                                            preferences.forms.flatMap(
-                                                                (
-                                                                    saved
-                                                                ) => {
-                                                                    if (
-                                                                        saved.id !==
-                                                                        form.id
-                                                                    )
-                                                                        return [
-                                                                            saved
-                                                                        ];
-                                                                    return items.some(
-                                                                        (
-                                                                            item
-                                                                        ) =>
-                                                                            item.form_id ===
-                                                                            form.id
-                                                                    )
-                                                                        ? [
-                                                                              {
-                                                                                  ...saved,
-                                                                                  savedForLater: false
-                                                                              }
-                                                                          ]
-                                                                        : [];
-                                                                }
-                                                            );
-                                                        savePreferences(
-                                                            {
-                                                                ...preferences,
-                                                                forms,
-                                                                activeFormId:
-                                                                    preferences.activeFormId ===
-                                                                    form.id
-                                                                        ? forms.find(
-                                                                              (
-                                                                                  saved
-                                                                              ) =>
-                                                                                  saved.savedForLater !==
-                                                                                  false
-                                                                          )
-                                                                              ?.id ||
-                                                                          ""
-                                                                        : preferences.activeFormId
-                                                            },
-                                                            "Saved form deleted."
-                                                        );
-                                                    }}>
-                                                    Delete
-                                                </button>
-                                            </div>
-                                        </details>
-                                        {preferences.activeFormId !==
-                                            form.id && (
-                                            <button
-                                                type="button"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    savePreferences(
-                                                        {
-                                                            ...preferences,
-                                                            activeFormId:
-                                                                form.id
-                                                        },
-                                                        "Default form updated."
-                                                    )
-                                                }>
-                                                Set as default
-                                            </button>
-                                        )}
-                                    </article>
-                                ))}
-                            </div>
-                        )}
-                        <button
-                            type="button"
-                            className="profile-action-button appointment-new-form-button"
-                            onClick={() => openForm()}>
-                            + New form
-                        </button>
-                    </div>
-                    <div className="appointment-calendar-bar">
-                        <button
-                            type="button"
-                            aria-label="Previous day"
-                            onClick={() => shiftDay(-1)}>
-                            ←
-                        </button>
-                        <strong>
-                            {localDate(day).toLocaleDateString(
-                                [],
-                                {
-                                    weekday: "long",
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric"
-                                }
-                            )}
-                        </strong>
-                        <button
-                            type="button"
-                            aria-label="Next day"
-                            onClick={() => shiftDay(1)}>
-                            →
-                        </button>
-                        <button
-                            type="button"
-                            className="appointment-calendar-toggle"
-                            aria-expanded={showCalendar}
-                            onClick={() =>
-                                setShowCalendar(
-                                    (current) => !current
-                                )
-                            }>
-                            Calendar
-                        </button>
-                    </div>
-                    {showCalendar && (
-                        <div className="appointment-month-view">
-                            <div className="appointment-month-heading">
+                                </div>
                                 <button
                                     type="button"
-                                    aria-label="Previous month"
+                                    className="profile-action-button"
+                                    onClick={openSchedule}>
+                                    {preferences.days.length
+                                        ? "Edit schedule"
+                                        : "Make regular schedule"}
+                                </button>
+                            </div>
+
+                            <div className="appointment-forms-card">
+                                <div className="appointment-forms-header">
+                                    <div>
+                                        <h4>
+                                            Appointment forms
+                                        </h4>
+                                        {preferences.forms
+                                            .length === 0 && (
+                                            <p>
+                                                Create the
+                                                questions a
+                                                buyer will
+                                                answer when
+                                                booking. Short
+                                                response and
+                                                multiple choice
+                                                questions are
+                                                supported.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                                {savedForms.length > 0 && (
+                                    <div className="appointment-form-list">
+                                        {savedForms.map(
+                                            (form) => (
+                                                <article
+                                                    key={
+                                                        form.id
+                                                    }
+                                                    className="appointment-form-bubble">
+                                                    <strong>
+                                                        {
+                                                            form.name
+                                                        }
+                                                    </strong>
+                                                    <span>
+                                                        {
+                                                            form
+                                                                .questions
+                                                                .length
+                                                        }{" "}
+                                                        questions{" "}
+                                                        {preferences.activeFormId ===
+                                                        form.id
+                                                            ? "· Default"
+                                                            : ""}
+                                                    </span>
+                                                    <details className="appointment-form-menu">
+                                                        <summary
+                                                            aria-label={`Options for ${form.name}`}
+                                                            title="Form options">
+                                                            •••
+                                                        </summary>
+                                                        <div className="appointment-form-menu-options">
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    busy
+                                                                }
+                                                                onClick={() =>
+                                                                    openForm(
+                                                                        form
+                                                                    )
+                                                                }>
+                                                                Edit
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    busy
+                                                                }
+                                                                onClick={() => {
+                                                                    const forms =
+                                                                        preferences.forms.flatMap(
+                                                                            (
+                                                                                saved
+                                                                            ) => {
+                                                                                if (
+                                                                                    saved.id !==
+                                                                                    form.id
+                                                                                )
+                                                                                    return [
+                                                                                        saved
+                                                                                    ];
+                                                                                return items.some(
+                                                                                    (
+                                                                                        item
+                                                                                    ) =>
+                                                                                        item.form_id ===
+                                                                                        form.id
+                                                                                )
+                                                                                    ? [
+                                                                                          {
+                                                                                              ...saved,
+                                                                                              savedForLater: false
+                                                                                          }
+                                                                                      ]
+                                                                                    : [];
+                                                                            }
+                                                                        );
+                                                                    savePreferences(
+                                                                        {
+                                                                            ...preferences,
+                                                                            forms,
+                                                                            activeFormId:
+                                                                                preferences.activeFormId ===
+                                                                                form.id
+                                                                                    ? forms.find(
+                                                                                          (
+                                                                                              saved
+                                                                                          ) =>
+                                                                                              saved.savedForLater !==
+                                                                                              false
+                                                                                      )
+                                                                                          ?.id ||
+                                                                                      ""
+                                                                                    : preferences.activeFormId
+                                                                        },
+                                                                        "Saved form deleted."
+                                                                    );
+                                                                }}>
+                                                                Delete
+                                                            </button>
+                                                        </div>
+                                                    </details>
+                                                    {preferences.activeFormId !==
+                                                        form.id && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={
+                                                                busy
+                                                            }
+                                                            onClick={() =>
+                                                                savePreferences(
+                                                                    {
+                                                                        ...preferences,
+                                                                        activeFormId:
+                                                                            form.id
+                                                                    },
+                                                                    "Default form updated."
+                                                                )
+                                                            }>
+                                                            Set
+                                                            as
+                                                            default
+                                                        </button>
+                                                    )}
+                                                </article>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    className="profile-action-button appointment-new-form-button"
+                                    onClick={() => openForm()}>
+                                    + New form
+                                </button>
+                            </div>
+                            <div className="appointment-calendar-bar">
+                                <button
+                                    type="button"
+                                    aria-label="Previous day"
                                     onClick={() =>
-                                        shiftMonth(-1)
+                                        shiftDay(-1)
                                     }>
                                     ←
                                 </button>
@@ -1505,357 +1662,424 @@ export default function SellerAppointmentManager({ user }) {
                                     {localDate(
                                         day
                                     ).toLocaleDateString([], {
-                                        month: "long",
+                                        weekday: "long",
+                                        month: "short",
+                                        day: "numeric",
                                         year: "numeric"
                                     })}
                                 </strong>
                                 <button
                                     type="button"
-                                    aria-label="Next month"
-                                    onClick={() =>
-                                        shiftMonth(1)
-                                    }>
+                                    aria-label="Next day"
+                                    onClick={() => shiftDay(1)}>
                                     →
                                 </button>
+                                <button
+                                    type="button"
+                                    className="appointment-calendar-toggle"
+                                    aria-expanded={showCalendar}
+                                    onClick={() =>
+                                        setShowCalendar(
+                                            (current) =>
+                                                !current
+                                        )
+                                    }>
+                                    Calendar
+                                </button>
                             </div>
-                            <div className="appointment-month-grid">
-                                {WEEKDAYS.map((name) => (
-                                    <strong key={name}>
-                                        {name.slice(0, 3)}
-                                    </strong>
-                                ))}
-                                {Array.from(
-                                    {
-                                        length: calendarDays.offset
-                                    },
-                                    (_, index) => (
-                                        <span
-                                            key={`blank-${index}`}
-                                        />
-                                    )
-                                )}
-                                {calendarDays.dates.map(
-                                    (date) => (
+                            {showCalendar && (
+                                <div className="appointment-month-view">
+                                    <div className="appointment-month-heading">
                                         <button
                                             type="button"
-                                            key={date.key}
-                                            className={
-                                                date.key === day
-                                                    ? "appointment-month-selected"
-                                                    : ""
-                                            }
-                                            aria-label={`${date.key}, ${date.available} available, ${date.booked} booked`}
-                                            onClick={() => {
-                                                setDay(
-                                                    date.key
-                                                );
-                                                setShowCalendar(
-                                                    false
-                                                );
-                                            }}>
-                                            <strong>
-                                                {date.number}
-                                            </strong>
-                                            {date.booked >
-                                                0 && (
-                                                <small>
-                                                    {
-                                                        date.booked
-                                                    }{" "}
-                                                    booked
-                                                </small>
-                                            )}
-                                            {date.available >
-                                                0 && (
-                                                <small>
-                                                    {
-                                                        date.available
-                                                    }{" "}
-                                                    open
-                                                </small>
-                                            )}
-                                        </button>
-                                    )
-                                )}
-                            </div>
-                        </div>
-                    )}
-                    <button
-                        type="button"
-                        className="profile-action-button appointment-add-slot"
-                        onClick={openAddSlot}>
-                        + Time slot
-                    </button>
-
-                    <h4 className="appointment-group-title">
-                        Available
-                    </h4>
-                    {available.length ? (
-                        <div className="appointment-slot-list">
-                            {available.map((item) => (
-                                <article
-                                    className="appointment-slot"
-                                    key={item.id}>
-                                    <div className="appointment-slot-time">
-                                        <strong>
-                                            {timeLabel(
-                                                new Date(
-                                                    item.starts_at
-                                                )
-                                            )}
-                                        </strong>
-                                        <span>
-                                            {timeLabel(
-                                                new Date(
-                                                    item.ends_at ||
-                                                        new Date(
-                                                            new Date(
-                                                                item.starts_at
-                                                            ).getTime() +
-                                                                3600000
-                                                        )
-                                                )
-                                            )}
-                                        </span>
-                                    </div>
-                                    <div className="appointment-slot-content">
-                                        <SlotActionMenu
-                                            item={item}
-                                            busy={busy}
-                                            onEdit={openSlot}
-                                            onStatus={
-                                                changeStatus
-                                            }
-                                        />
-                                        <strong>
-                                            {item.title}
-                                        </strong>
-                                        <button
-                                            type="button"
-                                            className="appointment-details-button"
+                                            aria-label="Previous month"
                                             onClick={() =>
-                                                setDetails(
-                                                    details ===
-                                                        item.id
-                                                        ? null
-                                                        : item.id
-                                                )
+                                                shiftMonth(-1)
                                             }>
-                                            Appointment details{" "}
-                                            {details === item.id
-                                                ? "⌃"
-                                                : "⌄"}
+                                            ←
                                         </button>
-                                    </div>
-
-                                    {details === item.id && (
-                                        <div className="appointment-slot-details">
-                                            <p>
-                                                Description:{" "}
-                                                {item.description ||
-                                                    "No description added."}
-                                            </p>
-                                            {item.location && (
-                                                <p>
-                                                    Location:{" "}
-                                                    {
-                                                        item.location
-                                                    }
-                                                </p>
-                                            )}
-                                            <p>
-                                                Payment:{" "}
-                                                {item.payment_method ===
-                                                "in_app"
-                                                    ? "Through the app"
-                                                    : item.payment_method ===
-                                                        "in_person"
-                                                      ? "In-person payment"
-                                                      : "Not specified"}
-                                            </p>
-                                            <p>
-                                                Price:{" "}
-                                                {priceLabel(
-                                                    item.price
-                                                )}
-                                            </p>
-                                        </div>
-                                    )}
-                                </article>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="seller-empty-state">
-                            No available time slots for this
-                            day.
-                        </p>
-                    )}
-
-                    <h4 className="appointment-group-title">
-                        Booked
-                    </h4>
-                    {booked.length ? (
-                        <div className="appointment-slot-list">
-                            {booked.map((item) => (
-                                <article
-                                    className="appointment-slot"
-                                    key={item.id}>
-                                    <div className="appointment-slot-time">
                                         <strong>
-                                            {timeLabel(
-                                                new Date(
-                                                    item.starts_at
-                                                )
+                                            {localDate(
+                                                day
+                                            ).toLocaleDateString(
+                                                [],
+                                                {
+                                                    month: "long",
+                                                    year: "numeric"
+                                                }
                                             )}
                                         </strong>
-                                        <span>
-                                            {timeLabel(
-                                                new Date(
-                                                    item.ends_at ||
-                                                        new Date(
-                                                            new Date(
-                                                                item.starts_at
-                                                            ).getTime() +
-                                                                3600000
-                                                        )
-                                                )
-                                            )}
-                                        </span>
-                                    </div>
-                                    <div className="appointment-slot-content">
-                                        <SlotActionMenu
-                                            item={item}
-                                            busy={busy}
-                                            onEdit={openSlot}
-                                            onStatus={
-                                                changeStatus
-                                            }
-                                        />
-                                        <strong>
-                                            {item.title}
-                                        </strong>
-                                        <span>
-                                            Booked by{" "}
-                                            {item.buyer}
-                                        </span>
                                         <button
                                             type="button"
-                                            className="appointment-details-button"
+                                            aria-label="Next month"
                                             onClick={() =>
-                                                setDetails(
-                                                    details ===
-                                                        item.id
-                                                        ? null
-                                                        : item.id
-                                                )
+                                                shiftMonth(1)
                                             }>
-                                            Appointment details{" "}
-                                            {details === item.id
-                                                ? "⌃"
-                                                : "⌄"}
+                                            →
                                         </button>
                                     </div>
-                                    <span className="profile-status">
-                                        {item.status}
-                                    </span>
-                                    {details === item.id && (
-                                        <div className="appointment-slot-details">
-                                            <p>
-                                                Description:{" "}
-                                                {item.description ||
-                                                    "No description added."}
-                                            </p>
-                                            {item.location && (
-                                                <p>
-                                                    Location:{" "}
-                                                    {
-                                                        item.location
-                                                    }
-                                                </p>
-                                            )}
-                                            <p>
-                                                Payment:{" "}
-                                                {item.payment_method ===
-                                                "in_app"
-                                                    ? "Through the app"
-                                                    : item.payment_method ===
-                                                        "in_person"
-                                                      ? "In-person payment"
-                                                      : "Not specified"}
-                                            </p>
-                                            <p>
-                                                Price:{" "}
-                                                {priceLabel(
-                                                    item.price
-                                                )}
-                                            </p>
-                                            {item.proposed_starts_at && (
-                                                <p>
-                                                    Proposed new
-                                                    time:{" "}
-                                                    {formatScheduledTime(
-                                                        item.proposed_starts_at,
-                                                        item.time_zone
-                                                    )}{" "}
-                                                    · Reason:{" "}
-                                                    {
-                                                        item.reschedule_reason
-                                                    }
-                                                </p>
-                                            )}
-                                            {item.answers && (
-                                                <pre>
-                                                    {JSON.stringify(
-                                                        item.answers,
-                                                        null,
-                                                        2
+                                    <div className="appointment-month-grid">
+                                        {WEEKDAYS.map(
+                                            (name) => (
+                                                <strong
+                                                    key={name}>
+                                                    {name.slice(
+                                                        0,
+                                                        3
                                                     )}
-                                                </pre>
-                                            )}
-                                            <div className="appointment-slot-actions">
-                                                {item.status ===
-                                                    "Scheduled" && (
-                                                    <button
-                                                        type="button"
-                                                        disabled={
-                                                            busy
+                                                </strong>
+                                            )
+                                        )}
+                                        {Array.from(
+                                            {
+                                                length: calendarDays.offset
+                                            },
+                                            (_, index) => (
+                                                <span
+                                                    key={`blank-${index}`}
+                                                />
+                                            )
+                                        )}
+                                        {calendarDays.dates.map(
+                                            (date) => (
+                                                <button
+                                                    type="button"
+                                                    key={
+                                                        date.key
+                                                    }
+                                                    className={
+                                                        date.key ===
+                                                        day
+                                                            ? "appointment-month-selected"
+                                                            : ""
+                                                    }
+                                                    aria-label={`${date.key}, ${date.available} available, ${date.booked} booked`}
+                                                    onClick={() => {
+                                                        setDay(
+                                                            date.key
+                                                        );
+                                                        setShowCalendar(
+                                                            false
+                                                        );
+                                                    }}>
+                                                    <strong>
+                                                        {
+                                                            date.number
                                                         }
-                                                        onClick={() =>
-                                                            changeStatus(
-                                                                item,
-                                                                "Confirmed"
-                                                            )
-                                                        }>
-                                                        Confirm
-                                                        booking
-                                                    </button>
-                                                )}
-                                                {item.buyer?.startsWith(
-                                                    "@"
-                                                ) && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`;
-                                                        }}>
-                                                        Message
-                                                        buyer
-                                                    </button>
-                                                )}
+                                                    </strong>
+                                                    {date.booked >
+                                                        0 && (
+                                                        <small>
+                                                            {
+                                                                date.booked
+                                                            }{" "}
+                                                            booked
+                                                        </small>
+                                                    )}
+                                                    {date.available >
+                                                        0 && (
+                                                        <small>
+                                                            {
+                                                                date.available
+                                                            }{" "}
+                                                            open
+                                                        </small>
+                                                    )}
+                                                </button>
+                                            )
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                            <button
+                                type="button"
+                                className="profile-action-button appointment-add-slot"
+                                onClick={openAddSlot}>
+                                + Time slot
+                            </button>
+
+                            <h4 className="appointment-group-title">
+                                Available
+                            </h4>
+                            {available.length ? (
+                                <div className="appointment-slot-list">
+                                    {available.map((item) => (
+                                        <article
+                                            className="appointment-slot"
+                                            key={item.id}>
+                                            <div className="appointment-slot-time">
+                                                <strong>
+                                                    {timeLabel(
+                                                        new Date(
+                                                            item.starts_at
+                                                        )
+                                                    )}
+                                                </strong>
+                                                <span>
+                                                    {timeLabel(
+                                                        new Date(
+                                                            item.ends_at ||
+                                                                new Date(
+                                                                    new Date(
+                                                                        item.starts_at
+                                                                    ).getTime() +
+                                                                        3600000
+                                                                )
+                                                        )
+                                                    )}
+                                                </span>
                                             </div>
-                                        </div>
-                                    )}
-                                </article>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="seller-empty-state">
-                            No bookings for this day.
-                        </p>
+                                            <div className="appointment-slot-content">
+                                                <SlotActionMenu
+                                                    item={item}
+                                                    busy={busy}
+                                                    onEdit={
+                                                        openSlot
+                                                    }
+                                                    onStatus={
+                                                        changeStatus
+                                                    }
+                                                />
+                                                <strong>
+                                                    {item.title}
+                                                </strong>
+                                                <button
+                                                    type="button"
+                                                    className="appointment-details-button"
+                                                    onClick={() =>
+                                                        setDetails(
+                                                            details ===
+                                                                item.id
+                                                                ? null
+                                                                : item.id
+                                                        )
+                                                    }>
+                                                    Appointment
+                                                    details{" "}
+                                                    {details ===
+                                                    item.id
+                                                        ? "⌃"
+                                                        : "⌄"}
+                                                </button>
+                                            </div>
+
+                                            {details ===
+                                                item.id && (
+                                                <div className="appointment-slot-details">
+                                                    <p>
+                                                        Description:{" "}
+                                                        {item.description ||
+                                                            "No description added."}
+                                                    </p>
+                                                    {item.location && (
+                                                        <p>
+                                                            Location:{" "}
+                                                            {
+                                                                item.location
+                                                            }
+                                                        </p>
+                                                    )}
+                                                    <p>
+                                                        Payment:{" "}
+                                                        {item.payment_method ===
+                                                        "in_app"
+                                                            ? "Through the app"
+                                                            : item.payment_method ===
+                                                                "in_person"
+                                                              ? "In-person payment"
+                                                              : "Not specified"}
+                                                    </p>
+                                                    <p>
+                                                        Price:{" "}
+                                                        {priceLabel(
+                                                            item.price
+                                                        )}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </article>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="seller-empty-state">
+                                    No available time slots for
+                                    this day.
+                                </p>
+                            )}
+
+                            <h4 className="appointment-group-title">
+                                Booked
+                            </h4>
+                            {booked.length ? (
+                                <div className="appointment-slot-list">
+                                    {booked.map((item) => (
+                                        <article
+                                            className="appointment-slot"
+                                            key={item.id}>
+                                            <div className="appointment-slot-time">
+                                                <strong>
+                                                    {timeLabel(
+                                                        new Date(
+                                                            item.starts_at
+                                                        )
+                                                    )}
+                                                </strong>
+                                                <span>
+                                                    {timeLabel(
+                                                        new Date(
+                                                            item.ends_at ||
+                                                                new Date(
+                                                                    new Date(
+                                                                        item.starts_at
+                                                                    ).getTime() +
+                                                                        3600000
+                                                                )
+                                                        )
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="appointment-slot-content">
+                                                <SlotActionMenu
+                                                    item={item}
+                                                    busy={busy}
+                                                    onEdit={
+                                                        openSlot
+                                                    }
+                                                    onStatus={
+                                                        changeStatus
+                                                    }
+                                                />
+                                                <strong>
+                                                    {item.title}
+                                                </strong>
+                                                <span>
+                                                    Booked by{" "}
+                                                    {item.buyer}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="appointment-details-button"
+                                                    onClick={() =>
+                                                        setDetails(
+                                                            details ===
+                                                                item.id
+                                                                ? null
+                                                                : item.id
+                                                        )
+                                                    }>
+                                                    Appointment
+                                                    details{" "}
+                                                    {details ===
+                                                    item.id
+                                                        ? "⌃"
+                                                        : "⌄"}
+                                                </button>
+                                            </div>
+                                            <span className="profile-status">
+                                                {item.status}
+                                            </span>
+                                            {details ===
+                                                item.id && (
+                                                <div className="appointment-slot-details">
+                                                    <p>
+                                                        Description:{" "}
+                                                        {item.description ||
+                                                            "No description added."}
+                                                    </p>
+                                                    {item.location && (
+                                                        <p>
+                                                            Location:{" "}
+                                                            {
+                                                                item.location
+                                                            }
+                                                        </p>
+                                                    )}
+                                                    <p>
+                                                        Payment:{" "}
+                                                        {item.payment_method ===
+                                                        "in_app"
+                                                            ? "Through the app"
+                                                            : item.payment_method ===
+                                                                "in_person"
+                                                              ? "In-person payment"
+                                                              : "Not specified"}
+                                                    </p>
+                                                    <p>
+                                                        Price:{" "}
+                                                        {priceLabel(
+                                                            item.price
+                                                        )}
+                                                    </p>
+                                                    {item.proposed_starts_at && (
+                                                        <p>
+                                                            Proposed
+                                                            new
+                                                            time:{" "}
+                                                            {formatScheduledTime(
+                                                                item.proposed_starts_at,
+                                                                item.time_zone
+                                                            )}{" "}
+                                                            ·
+                                                            Reason:{" "}
+                                                            {
+                                                                item.reschedule_reason
+                                                            }
+                                                        </p>
+                                                    )}
+                                                    {item.answers && (
+                                                        <pre>
+                                                            {JSON.stringify(
+                                                                item.answers,
+                                                                null,
+                                                                2
+                                                            )}
+                                                        </pre>
+                                                    )}
+                                                    <div className="appointment-slot-actions">
+                                                        {item.status ===
+                                                            "Scheduled" && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    busy
+                                                                }
+                                                                onClick={() =>
+                                                                    changeStatus(
+                                                                        item,
+                                                                        "Confirmed"
+                                                                    )
+                                                                }>
+                                                                Confirm
+                                                                booking
+                                                            </button>
+                                                        )}
+                                                        {item.buyer?.startsWith(
+                                                            "@"
+                                                        ) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`;
+                                                                }}>
+                                                                Message
+                                                                buyer
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </article>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="seller-empty-state">
+                                    No bookings for this day.
+                                </p>
+                            )}
+                        </>
                     )}
                 </>
             )}
-
             {editor &&
                 createPortal(
                     <div className="appointment-editor-page">
@@ -1876,7 +2100,9 @@ export default function SellerAppointmentManager({ user }) {
                                           ? "Add time slots"
                                           : editor ===
                                               "scheduleSlots"
-                                            ? "Slots from regular schedule"
+                                            ? eventContext
+                                                ? "Slots for this event"
+                                                : "Slots from regular schedule"
                                             : editor === "form"
                                               ? "Appointment form"
                                               : "Time slot"}
@@ -1897,15 +2123,14 @@ export default function SellerAppointmentManager({ user }) {
                                             openScheduleSlots
                                         }>
                                         <strong>
-                                            Use regular schedule
+                                            {eventContext
+                                                ? "Use event hours and dates"
+                                                : "Use regular schedule"}
                                         </strong>
                                         <span>
-                                            Create slots across
-                                            your available days.
-                                            Choose the
-                                            appointment length,
-                                            break, and date
-                                            range.
+                                            {eventContext
+                                                ? "Create slots using this event's dates and hours."
+                                                : "Choose the appointment length and days from your regular schedule."}
                                         </span>
                                     </button>
                                     <button
@@ -1917,10 +2142,9 @@ export default function SellerAppointmentManager({ user }) {
                                             Individual time slot
                                         </strong>
                                         <span>
-                                            Choose one date and
-                                            time outside or
-                                            within your regular
-                                            hours.
+                                            {eventContext
+                                                ? "Choose specific times within the event."
+                                                : "Choose specific dates and times within or outside your regular hours."}
                                         </span>
                                     </button>
                                 </div>
@@ -2066,9 +2290,9 @@ export default function SellerAppointmentManager({ user }) {
                                         saveScheduleSlots
                                     }>
                                     <p>
-                                        Slots will be created on
-                                        your selected regular
-                                        schedule days, between{" "}
+                                        {eventContext
+                                            ? "Slots will be created on your selected event days, between "
+                                            : "Slots will be created on your selected regular schedule days, between "}
                                         {timeLabel(
                                             localDate(
                                                 day,
@@ -2950,6 +3174,11 @@ export default function SellerAppointmentManager({ user }) {
                                     (editor === "slot" &&
                                         !draft.id)) && (
                                     <AppointmentDatePicker
+                                        allowedDates={
+                                            eventContext
+                                                ? eventDates
+                                                : null
+                                        }
                                         startDate={
                                             draft.startDate
                                         }

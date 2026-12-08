@@ -1,5 +1,3 @@
-import AdminPostPin from "../components/AdminPostPin";
-import SaveButton from "../components/SaveButton";
 import { goBack } from "../services/navigation";
 import { useNavigationView } from "../services/useNavigationView";
 import SalePrice from "../components/SalePrice";
@@ -84,7 +82,9 @@ function Profile({
     joinedEvents = [],
     hostedEvents = [],
     onLeaveEvent,
-    onOpenEvent
+    onOpenEvent,
+    cartCount = 0,
+    onOpenCart
 }) {
     const isGuest = !user;
     const goToLogin = () => {
@@ -241,6 +241,10 @@ function Profile({
         user
             ? posts.filter((post) => post.seller_id === user.id)
             : []
+    );
+    const myPostColumns = [[], []];
+    myPosts.forEach((post, index) =>
+        myPostColumns[index % 2].push(post)
     );
 
     // R03: Dedicated create/edit screen for the seller's listings.
@@ -534,10 +538,15 @@ function Profile({
         const refreshUnread = async () => {
             const requestId = ++latestRequest;
             try {
-                const data = await api("/conversations/unread-count");
+                const data = await api(
+                    "/conversations/unread-count"
+                );
                 if (active && requestId === latestRequest) {
                     setUnreadMessages(
-                        Math.max(0, Number(data?.unreadCount) || 0)
+                        Math.max(
+                            0,
+                            Number(data?.unreadCount) || 0
+                        )
                     );
                 }
             } catch {
@@ -554,15 +563,27 @@ function Profile({
         void refreshUnread();
         const timer = window.setInterval(refreshUnread, 10000);
         window.addEventListener("focus", refreshUnread);
-        window.addEventListener("campus-makers-messages-read", refreshUnread);
-        document.addEventListener("visibilitychange", refreshWhenVisible);
+        window.addEventListener(
+            "campus-makers-messages-read",
+            refreshUnread
+        );
+        document.addEventListener(
+            "visibilitychange",
+            refreshWhenVisible
+        );
 
         return () => {
             active = false;
             window.clearInterval(timer);
             window.removeEventListener("focus", refreshUnread);
-            window.removeEventListener("campus-makers-messages-read", refreshUnread);
-            document.removeEventListener("visibilitychange", refreshWhenVisible);
+            window.removeEventListener(
+                "campus-makers-messages-read",
+                refreshUnread
+            );
+            document.removeEventListener(
+                "visibilitychange",
+                refreshWhenVisible
+            );
         };
     }, [user?.id]);
 
@@ -858,9 +879,11 @@ function Profile({
                     <button
                         type="button"
                         className="profile-icon-button profile-message-button"
-                        aria-label={unreadMessages > 0
-                            ? `Messages, ${unreadMessages} unread`
-                            : "Messages"}
+                        aria-label={
+                            unreadMessages > 0
+                                ? `Messages, ${unreadMessages} unread`
+                                : "Messages"
+                        }
                         title="Messages"
                         onClick={() => {
                             setNotice("");
@@ -876,7 +899,38 @@ function Profile({
                             <span
                                 className="profile-unread-badge"
                                 aria-hidden="true">
-                                {unreadMessages > 99 ? "99+" : unreadMessages}
+                                {unreadMessages > 99
+                                    ? "99+"
+                                    : unreadMessages}
+                            </span>
+                        )}
+                    </button>
+
+                    <button
+                        type="button"
+                        className="profile-icon-button profile-cart-button"
+                        aria-label={`Shopping cart, ${cartCount} items`}
+                        title="Cart"
+                        onClick={onOpenCart}>
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round">
+                            <circle cx="9" cy="21" r="1" />
+                            <circle cx="20" cy="21" r="1" />
+                            <path d="M1 1h4l2.7 13.3a2 2 0 0 0 2 1.7h9.7a2 2 0 0 0 2-1.7L23 6H6" />
+                        </svg>
+                        {cartCount > 0 && (
+                            <span
+                                className="profile-cart-count"
+                                aria-hidden="true">
+                                {cartCount > 99
+                                    ? "99+"
+                                    : cartCount}
                             </span>
                         )}
                     </button>
@@ -1141,12 +1195,14 @@ function Profile({
                                         posts
                                     </span>
                                 </div>
-                                {!postsError && myPosts.length === 0 && (
-                                    <p className="seller-section-description">
-                                        Share your latest work with
-                                        your campus.
-                                    </p>
-                                )}
+                                {!postsError &&
+                                    myPosts.length === 0 && (
+                                        <p className="seller-section-description">
+                                            Share your latest
+                                            work with your
+                                            campus.
+                                        </p>
+                                    )}
                                 <button
                                     type="button"
                                     className="profile-action-button profile-action-primary seller-section-action"
@@ -1159,105 +1215,106 @@ function Profile({
                                     </p>
                                 ) : myPosts.length ? (
                                     <div className="profile-post-feed">
-                                        {myPosts.map((post) => (
-                                            <div
-                                                className="profile-own-post"
-                                                key={post.id}>
-                                                <div className="profile-post-actions">
-                                                    <SaveButton
-                                                        item={
+                                        {myPostColumns.map(
+                                            (
+                                                column,
+                                                columnIndex
+                                            ) => (
+                                                <div
+                                                    className="profile-post-column"
+                                                    key={
+                                                        columnIndex
+                                                    }>
+                                                    {column.map(
+                                                        (
                                                             post
-                                                        }
-                                                        viewerId={
-                                                            user?.id
-                                                        }
-                                                    />
-                                                    <AdminPostPin
-                                                        post={
-                                                            post
-                                                        }
-                                                    />
-                                                    <details className="profile-post-menu">
-                                                        <summary aria-label="Post options">
-                                                            ⋯
-                                                        </summary>
-
-                                                        <div className="profile-post-menu-options">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    openEditPost(
-                                                                        post
-                                                                    )
-                                                                }>
-                                                                ✎
-                                                                Edit
-                                                                Post
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                className="profile-post-menu-delete"
-                                                                disabled={
-                                                                    deletingPostId ===
+                                                        ) => (
+                                                            <div
+                                                                className="profile-own-post"
+                                                                key={
                                                                     post.id
-                                                                }
-                                                                onClick={() =>
-                                                                    deletePost(
-                                                                        post
-                                                                    )
                                                                 }>
-                                                                {deletingPostId ===
-                                                                post.id
-                                                                    ? "Deleting..."
-                                                                    : "Delete Post"}
-                                                            </button>
-                                                        </div>
-                                                    </details>
-                                                </div>
-                                                <PostCard
-                                                    allowSave={
-                                                        false
-                                                    }
-                                                    allowPin={
-                                                        false
-                                                    }
-                                                    post={toExploreCardPost(
-                                                        post
-                                                    )}
-                                                    onOpenPost={(
-                                                        id
-                                                    ) => {
-                                                        window.location.hash = `explore/${id}`;
-                                                    }}
-                                                    onOpenSeller={(
-                                                        creator
-                                                    ) => {
-                                                        window.location.hash = `seller/${encodeURIComponent(creator.slice(1))}`;
-                                                    }}
-                                                />
+                                                                <div className="profile-post-actions">
+                                                                    <details className="profile-post-menu">
+                                                                        <summary aria-label="Post options">
+                                                                            ⋯
+                                                                        </summary>
 
-                                                <ReviewStatus
-                                                    item={post}
-                                                    kind="posts"
-                                                    onResubmitted={() =>
-                                                        onPostUpdated?.(
-                                                            {
-                                                                ...post,
-                                                                id: String(
-                                                                    post.id
-                                                                ).replace(
-                                                                    /^post-/,
-                                                                    ""
-                                                                ),
-                                                                moderationStatus:
-                                                                    "pending"
-                                                            }
+                                                                        <div className="profile-post-menu-options">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    openEditPost(
+                                                                                        post
+                                                                                    )
+                                                                                }>
+                                                                                ✎
+                                                                                Edit
+                                                                                Post
+                                                                            </button>
+
+                                                                            <button
+                                                                                type="button"
+                                                                                className="profile-post-menu-delete"
+                                                                                disabled={
+                                                                                    deletingPostId ===
+                                                                                    post.id
+                                                                                }
+                                                                                onClick={() =>
+                                                                                    deletePost(
+                                                                                        post
+                                                                                    )
+                                                                                }>
+                                                                                {deletingPostId ===
+                                                                                post.id
+                                                                                    ? "Deleting..."
+                                                                                    : "Delete Post"}
+                                                                            </button>
+                                                                        </div>
+                                                                    </details>
+                                                                </div>
+                                                                <PostCard
+                                                                    post={toExploreCardPost(
+                                                                        post
+                                                                    )}
+                                                                    onOpenPost={(
+                                                                        id
+                                                                    ) => {
+                                                                        window.location.hash = `explore/${id}`;
+                                                                    }}
+                                                                    onOpenSeller={() => {
+                                                                        window.location.hash =
+                                                                            "profile";
+                                                                    }}
+                                                                />
+
+                                                                <ReviewStatus
+                                                                    item={
+                                                                        post
+                                                                    }
+                                                                    kind="posts"
+                                                                    onResubmitted={() =>
+                                                                        onPostUpdated?.(
+                                                                            {
+                                                                                ...post,
+                                                                                id: String(
+                                                                                    post.id
+                                                                                ).replace(
+                                                                                    /^post-/,
+                                                                                    ""
+                                                                                ),
+                                                                                moderationStatus:
+                                                                                    "pending"
+                                                                            }
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </div>
                                                         )
-                                                    }
-                                                />
-                                            </div>
-                                        ))}
+                                                    )}
+                                                </div>
+                                            )
+                                        )}
                                     </div>
                                 ) : (
                                     <p className="seller-empty-state">
@@ -1409,7 +1466,9 @@ function Profile({
                     {mode === "seller" &&
                         hasSellerAccess &&
                         activeTab === "Appointments" && (
-                            <SellerAppointmentManager user={user} />
+                            <SellerAppointmentManager
+                                user={user}
+                            />
                         )}
 
                     {/* SELLER: HOSTED EVENTS */}

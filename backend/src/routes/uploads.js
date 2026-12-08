@@ -185,7 +185,14 @@ router.get(
             req.user?.id === ownerId ||
             req.user?.role === "admin" ||
             (await one(
-                "select 1 from posts where author_id=$1 and media_url=$2 and moderation_status='approved'",
+                `select 1 from posts
+                 where author_id=$1 and moderation_status='approved'
+                 and (media_url=$2 or exists (
+                    select 1 from jsonb_array_elements(
+                        case when jsonb_typeof(metadata->'media')='array'
+                            then metadata->'media' else '[]'::jsonb end
+                    ) item where item->>'url'=$2
+                 ))`,
                 [ownerId, url]
             ));
         if (!visible) throw notFound("Media not found");

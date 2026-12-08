@@ -54,6 +54,25 @@ export const postSelect = (params, viewerId) => `
         po.type,
         po.caption,
         po.media_url as "mediaUrl",
+        coalesce((
+            select json_agg(
+                json_build_object(
+                    'id', collaborator.id,
+                    'username', '@' || collaborator.username,
+                    'name', collaborator.name,
+                    'image', collaborator.image
+                ) order by participant.position
+            )
+            from jsonb_array_elements_text(
+                case
+                    when jsonb_typeof(po.metadata->'collaborators') = 'array'
+                        then po.metadata->'collaborators'
+                    else '[]'::jsonb
+                end
+            ) with ordinality as participant(username, position)
+            join users collaborator
+                on lower(collaborator.username) = lower(ltrim(participant.username, '@'))
+        ), '[]'::json) as "collaboratorProfiles",
         po.created_at as "createdAt",
         ${userJson("a")} as author,
         coalesce((

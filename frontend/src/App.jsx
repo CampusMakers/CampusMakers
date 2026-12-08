@@ -473,6 +473,18 @@ function App() {
             window.location.hash = `explore/${id}${source === "home" ? "?from=home" : ""}`;
         },
         openSeller = (creator) => {
+            const creatorUsername = creator
+                .replace(/^@/, "")
+                .toLowerCase();
+            const ownUsername = (
+                user?.username ||
+                user?.email?.split("@")[0] ||
+                ""
+            ).toLowerCase();
+            if (user && creatorUsername === ownUsername) {
+                window.location.hash = "profile";
+                return;
+            }
             const source =
                 page === "Home" ? "home" : postSource;
             window.location.hash = `seller/${encodeURIComponent(creator.slice(1))}${source === "home" ? "?from=home" : ""}`;
@@ -551,33 +563,6 @@ function App() {
                         <span>Campus</span> <span>Makers</span>
                     </h1>
                 </a>
-                <button
-                    type="button"
-                    className="brand-cart"
-                    aria-label={`Shopping cart, ${cartCount} items`}
-                    onClick={() => {
-                        window.location.hash = "cart";
-                    }}>
-                    <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round">
-                        <circle cx="9" cy="21" r="1" />
-                        <circle cx="20" cy="21" r="1" />
-                        <path d="M1 1h4l2.7 13.3a2 2 0 0 0 2 1.7h9.7a2 2 0 0 0 2-1.7L23 6H6" />
-                    </svg>
-                    {cartCount > 0 && (
-                        <span
-                            className="brand-cart-count"
-                            aria-hidden="true">
-                            {cartCount > 99 ? "99+" : cartCount}
-                        </span>
-                    )}
-                </button>
             </header>
             <main
                 aria-label={`${page} page`}
@@ -874,6 +859,10 @@ function App() {
                         onOpenEvent={(id) =>
                             openEvent(id, "profile")
                         }
+                        cartCount={cartCount}
+                        onOpenCart={() => {
+                            window.location.hash = "cart";
+                        }}
                     />
                 )}
                 {page === "Profile" && loading && (

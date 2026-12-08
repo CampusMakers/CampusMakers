@@ -1,5 +1,5 @@
+import MediaCarousel from "../../components/MediaCarousel";
 import PublicAppointments from "../PublicAppointments";
-import { usePreviewUser } from "../../services/usePreviewUser";
 import AdminPostPin from "../../components/AdminPostPin";
 import { useNavigationView } from "../../services/useNavigationView";
 import SalePrice from "../../components/SalePrice";
@@ -46,13 +46,55 @@ function MentionText({ children, onOpenSeller }) {
     );
 }
 
-const postAuthors = (post) =>
+const normalizedUsername = (username = "") =>
+    username.startsWith("@") ? username : `@${username}`;
+
+const postAuthorUsernames = (post) =>
     Array.isArray(post.collaborators) &&
     post.collaborators.length > 1
         ? post.collaborators
         : [post.creator];
 
-function CreatorLink({ creator, onOpenSeller }) {
+const postAuthors = (post) => {
+    const usernames = postAuthorUsernames(post);
+    const profiles = [
+        ...(Array.isArray(post.collaborator_profiles)
+            ? post.collaborator_profiles
+            : []),
+        ...(post.creator_profile ? [post.creator_profile] : [])
+    ];
+    const profileByUsername = new Map(
+        profiles.map((profile) => [
+            normalizedUsername(profile.username).toLowerCase(),
+            profile
+        ])
+    );
+
+    return usernames.map((username) => {
+        const normalized = normalizedUsername(username);
+        return {
+            ...profileByUsername.get(normalized.toLowerCase()),
+            username: normalized
+        };
+    });
+};
+
+function AuthorAvatar({ author }) {
+    return (
+        <span className="explore-avatar" aria-hidden="true">
+            {author.image ? (
+                <img src={author.image} alt="" />
+            ) : (
+                author.username
+                    .replace("@", "")
+                    .slice(0, 2)
+                    .toUpperCase()
+            )}
+        </span>
+    );
+}
+
+function CreatorLink({ creator, profile, onOpenSeller }) {
     const creatorLengthClass =
         creator.length > 15
             ? " explore-creator-extra-long"
@@ -69,9 +111,9 @@ function CreatorLink({ creator, onOpenSeller }) {
                 onOpenSeller(creator);
             }}
             onKeyDown={(event) => event.stopPropagation()}>
-            <span className="explore-avatar" aria-hidden="true">
-                {creator.slice(1, 3).toUpperCase()}
-            </span>
+            <AuthorAvatar
+                author={profile || { username: creator }}
+            />
             <span
                 className={`explore-creator${creatorLengthClass}`}>
                 {creator}
@@ -101,13 +143,12 @@ function PinIcon() {
 function PostAuthors({ post, onOpenSeller, expanded = false }) {
     const authors = postAuthors(post);
     const isCollaboration = authors.length > 1;
-    const authorNames = authors.join(" · ");
-    const shouldCollapse = authorNames.length > 36;
 
     if (!isCollaboration) {
         return (
             <CreatorLink
-                creator={authors[0]}
+                creator={authors[0].username}
+                profile={authors[0]}
                 onOpenSeller={onOpenSeller}
             />
         );
@@ -120,21 +161,25 @@ function PostAuthors({ post, onOpenSeller, expanded = false }) {
                 {authors.slice(0, 3).map((author) => (
                     <button
                         className="explore-avatar"
-                        key={author}
+                        key={author.username}
                         type="button"
-                        aria-label={`Open ${author}'s profile`}
+                        aria-label={`Open ${author.username}'s profile`}
                         onClick={(event) => {
                             event.stopPropagation();
-                            onOpenSeller(author);
+                            onOpenSeller(author.username);
                         }}>
-                        {author
-                            .replace("@", "")
-                            .slice(0, 2)
-                            .toUpperCase()}
+                        {author.image ? (
+                            <img src={author.image} alt="" />
+                        ) : (
+                            author.username
+                                .replace("@", "")
+                                .slice(0, 2)
+                                .toUpperCase()
+                        )}
                     </button>
                 ))}
             </div>
-            {expanded && shouldCollapse ? (
+            {expanded ? (
                 <details className="explore-collaborators">
                     <summary aria-label="Show collaboration participants">
                         {authors.length} collaborators
@@ -142,20 +187,24 @@ function PostAuthors({ post, onOpenSeller, expanded = false }) {
                     <div>
                         {authors.map((author) => (
                             <button
-                                key={author}
+                                key={author.username}
                                 type="button"
                                 onClick={() =>
-                                    onOpenSeller(author)
+                                    onOpenSeller(
+                                        author.username
+                                    )
                                 }>
-                                <span
-                                    className="explore-avatar"
-                                    aria-hidden="true">
-                                    {author
-                                        .replace("@", "")
-                                        .slice(0, 2)
-                                        .toUpperCase()}
+                                <AuthorAvatar author={author} />
+                                <span className="explore-collaborator-identity">
+                                    <strong>
+                                        {author.username}
+                                    </strong>
+                                    {author.name && (
+                                        <small>
+                                            {author.name}
+                                        </small>
+                                    )}
                                 </span>
-                                <span>{author}</span>
                             </button>
                         ))}
                     </div>
@@ -163,16 +212,18 @@ function PostAuthors({ post, onOpenSeller, expanded = false }) {
             ) : (
                 <div
                     className="explore-collaborator-names"
-                    title={authors.join(", ")}>
+                    title={authors
+                        .map((author) => author.username)
+                        .join(", ")}>
                     {authors.map((author, index) => (
                         <button
                             type="button"
-                            key={author}
+                            key={author.username}
                             onClick={(event) => {
                                 event.stopPropagation();
-                                onOpenSeller(author);
+                                onOpenSeller(author.username);
                             }}>
-                            {author}
+                            {author.username}
                             {index < authors.length - 1
                                 ? " · "
                                 : ""}
@@ -444,6 +495,8 @@ function EventStatusBadge({ post }) {
     const state =
         status === "Event Ended"
             ? "completed"
+            : status === "Coming Back Soon"
+              ? "break"
             : status === "In Progress"
               ? "current"
               : "upcoming";
@@ -456,15 +509,7 @@ function EventStatusBadge({ post }) {
     );
 }
 
-export function PostCard({
-    post,
-    onOpenPost,
-    onOpenSeller,
-    viewerId,
-    allowSave = true,
-    allowPin = true
-}) {
-    const { user } = usePreviewUser();
+export function PostCard({ post, onOpenPost, onOpenSeller }) {
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
     const isAdminPost = Boolean(
@@ -490,38 +535,48 @@ export function PostCard({
                 }
             }}>
             <div className="explore-card-body">
-                {allowPin && <AdminPostPin post={post} />}
-                {allowSave && (
-                    <SaveButton
-                        item={post}
-                        viewerId={viewerId ?? user?.id}
-                    />
-                )}
                 {post.demo && (
                     <small>Demo · preview only</small>
                 )}
                 {isAdminPost ? (
-                    <div className="admin-card-bar">
-                        <PinIcon />
-                        <strong>
-                            {post.admin_title || "Admin post"}
-                        </strong>
-                    </div>
+                    <>
+                        <div className="admin-card-bar">
+                            <PinIcon />
+                            <strong>
+                                {post.admin_title || "Pinned post"}
+                            </strong>
+                        </div>
+                        <PostAuthors
+                            post={post}
+                            onOpenSeller={onOpenSeller}
+                        />
+                    </>
                 ) : isEvent ? (
-                    <div className="event-card-bar">
-                        <span>EVENT</span>
-                        <EventStatusBadge post={post} />
-                        <strong>
-                            {post.event_title || "Event"}
-                        </strong>
-                    </div>
+                    <>
+                        <div className="event-card-bar">
+                            <span>EVENT</span>
+                            <strong>
+                                {post.event_title || "Event"}
+                            </strong>
+                        </div>
+                        <PostAuthors
+                            post={post}
+                            onOpenSeller={onOpenSeller}
+                        />
+                    </>
                 ) : (
                     <PostAuthors
                         post={post}
                         onOpenSeller={onOpenSeller}
                     />
                 )}
-                {post.type !== "text" ? (
+                {post.media?.length ? (
+                    <MediaCarousel
+                        items={post.media}
+                        caption={post.caption}
+                        showNavigation={false}
+                    />
+                ) : post.type !== "text" ? (
                     <div className="explore-media-button">
                         <span
                             className={`explore-visual ${post.tone}`}
@@ -623,7 +678,7 @@ export function ExplorePage({
     }, []);
 
     const fallbackCreators = [
-        ...[...new Set(posts.flatMap(postAuthors))].map(
+        ...[...new Set(posts.flatMap(postAuthorUsernames))].map(
             (username) => ({
                 username,
                 name: displayNameFromUsername(username),
@@ -688,30 +743,12 @@ export function ExplorePage({
         !filteredPosts.length ? (
             <div className="explore-empty">{emptyMessage}</div>
         ) : (
-            <>
-                {pinnedPosts.length > 0 && (
-                    <section
-                        className="explore-admin-pinned"
-                        aria-label="Pinned posts">
-                        {pinnedPosts.map((post) => (
-                            <PostCard
-                                key={post.id}
-                                post={post}
-                                onOpenPost={onOpenPost}
-                                onOpenSeller={onOpenSeller}
-                            />
-                        ))}
-                    </section>
-                )}
-                {regularPosts.length > 0 && (
-                    <PostResults
-                        posts={regularPosts}
-                        onOpenPost={onOpenPost}
-                        onOpenSeller={onOpenSeller}
-                        emptyMessage={emptyMessage}
-                    />
-                )}
-            </>
+            <PostResults
+                posts={[...pinnedPosts, ...regularPosts]}
+                onOpenPost={onOpenPost}
+                onOpenSeller={onOpenSeller}
+                emptyMessage={emptyMessage}
+            />
         );
     return (
         <div className="explore-page">
@@ -1041,12 +1078,12 @@ export function PostDetail({
                 </button>
             )}
             <article className="explore-post-detail">
-                {post.is_admin_post && (
+                {(post.is_admin_post || post.announcement) && (
                     <div className="admin-post-banner">
                         <span>ADMIN POST</span>
                         <h2>
                             <PinIcon />
-                            {post.admin_title || "Admin post"}
+                            {post.admin_title || "Pinned post"}
                         </h2>
                     </div>
                 )}
@@ -1079,7 +1116,12 @@ export function PostDetail({
                     onOpenSeller={onOpenSeller}
                     expanded
                 />
-                {post.type !== "text" ? (
+                {post.media?.length ? (
+                    <MediaCarousel
+                        items={post.media}
+                        caption={post.caption}
+                    />
+                ) : post.type !== "text" ? (
                     <div
                         className={`explore-visual ${post.tone}`}
                         role="img">
@@ -1180,6 +1222,11 @@ export function PostDetail({
                             </span>
                             {likeCount}
                         </button>
+                        <SaveButton
+                            item={post}
+                            viewerId={user?.id}
+                        />
+                        <AdminPostPin post={post} />
                         <span>{commentCount} comments</span>
                     </div>
                     {post.is_event && !eventDetailsOpen && (
@@ -1393,7 +1440,7 @@ export function SellerProfilePage({
     const isFollowing = follow.isFollowing;
     const profilePosts = newestFirst(
         posts.filter((post) =>
-            postAuthors(post).includes(seller)
+            postAuthorUsernames(post).includes(seller)
         )
     );
 
@@ -1600,10 +1647,6 @@ export function SellerProfilePage({
                                         key={index}>
                                         {column.map((post) => (
                                             <PostCard
-                                                allowSave
-                                                viewerId={
-                                                    viewerId
-                                                }
                                                 key={post.id}
                                                 post={toExploreCardPost(
                                                     post

@@ -308,21 +308,25 @@
     font-size: 11px;
 }
 .event-card-bar > span {
+    display: inline-grid;
+    min-height: 18px;
     flex: none;
-    padding: 2px 4px;
+    place-items: center;
+    padding: 2px 5px;
     border-radius: 999px;
     background: #a9d9f4;
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    line-height: 1;
+    letter-spacing: 0.05em;
 }
 .event-card-bar strong {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: clamp(9px, 6cqw, 12px);
-    line-height: 1.15;
+    font-size: clamp(12px, 8cqw, 16px);
+    line-height: 1.2;
 }
 .admin-card-bar {
     display: flex;
@@ -344,14 +348,6 @@
     width: 18px;
     height: 18px;
     flex: none;
-}
-.explore-admin-pinned {
-    margin: 0 0 14px;
-}
-.explore-admin-pinned .explore-card {
-    display: block;
-    max-width: 380px;
-    margin-bottom: 0;
 }
 .explore-creator-link {
     display: flex;
@@ -378,6 +374,12 @@
     color: #68523d;
     font-size: clamp(8px, 5cqw, 11px);
     font-weight: 700;
+    overflow: hidden;
+}
+.explore-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 .explore-creator {
     min-width: 0;
@@ -517,6 +519,22 @@
     width: 26px;
     height: 26px;
     font-size: 9px;
+}
+.explore-collaborator-identity {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+}
+.explore-collaborator-identity strong,
+.explore-collaborator-identity small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.explore-collaborator-identity small {
+    color: #786c60;
+    font-size: 11px;
+    font-weight: 400;
 }
 .explore-mention {
     padding: 0;
@@ -747,6 +765,28 @@
 }
 .explore-engagement .is-liked {
     background: #8e5d56;
+}
+.explore-engagement > :is(.save-control, .admin-post-pin) {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    flex: 0 0 auto;
+}
+.explore-engagement .bookmark-button,
+.explore-engagement .admin-post-pin button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid #dfcbb0;
+    background: #fff8eb;
+    color: #704b18;
+}
+.explore-engagement
+    .admin-post-pin
+    button[aria-pressed="true"] {
+    border-color: #513611;
+    background: #704b18;
+    color: #fff8eb;
 }
 .explore-heart {
     margin-right: 5px;
@@ -1037,6 +1077,16 @@
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
+}
+.event-management .event-add-content-button {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 24px;
+    line-height: 1;
 }
 .event-management button:disabled,
 .event-editor button:disabled,
@@ -1431,7 +1481,9 @@
 }
 
 /* Status text keeps event states distinguishable without relying on color. */
-.event-card-bar { flex-wrap: wrap; }
+.event-card-bar {
+    flex-wrap: wrap;
+}
 .event-status-badge,
 .event-card-bar > .event-status-badge {
     display: inline-block;
@@ -1442,14 +1494,31 @@
     letter-spacing: normal;
 }
 .event-status-upcoming,
-.event-card-bar > .event-status-upcoming { background: #dbeafe; color: #1e3a8a; }
+.event-card-bar > .event-status-upcoming {
+    background: #dbeafe;
+    color: #1e3a8a;
+}
 .event-status-current,
-.event-card-bar > .event-status-current { background: #dcfce7; color: #14532d; }
+.event-card-bar > .event-status-current {
+    background: #dcfce7;
+    color: #14532d;
+}
+.event-status-break,
+.event-card-bar > .event-status-break {
+    background: #fef3c7;
+    color: #7c4a03;
+}
 .event-status-completed,
-.event-card-bar > .event-status-completed { background: #e5e7eb; color: #374151; }
+.event-card-bar > .event-status-completed {
+    background: #e5e7eb;
+    color: #374151;
+}
 
 /* Compact cards with predictable header and content spacing. */
-.explore-card { box-sizing: border-box; vertical-align: top; }
+.explore-card {
+    box-sizing: border-box;
+    vertical-align: top;
+}
 .explore-card-body > .explore-creator-link,
 .explore-card-body > .explore-authors {
     box-sizing: border-box;
@@ -1468,23 +1537,26 @@
     margin: 0;
     padding: 10px 12px 14px;
     line-height: 1.45;
-    -webkit-mask-image: none;
-    mask-image: none;
 }
 .explore-card .event-card-bar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 6px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
     margin: 0;
 }
-.explore-card .event-card-bar > span { justify-self: start; }
-.explore-card .event-card-bar > span:first-child { min-height: 20px; box-sizing: border-box; }
+.explore-card .event-card-bar > span {
+    justify-self: start;
+}
+.explore-card .event-card-bar > span:first-child {
+    min-height: 18px;
+    box-sizing: border-box;
+}
 .explore-card .event-card-bar strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
     overflow-wrap: anywhere;
-    line-height: 1.35;
+    line-height: 1.2;
 }

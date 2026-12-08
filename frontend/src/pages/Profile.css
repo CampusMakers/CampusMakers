@@ -68,6 +68,33 @@
     background: #ead6ad;
 }
 
+.profile-cart-button {
+    position: relative;
+}
+
+.profile-cart-button svg {
+    width: 22px;
+    height: 22px;
+}
+
+.profile-cart-count {
+    position: absolute;
+    top: -7px;
+    right: -6px;
+    display: grid;
+    place-items: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    border: 2px solid #faf2e3;
+    border-radius: 999px;
+    background: #a36500;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+
 /* ==========================================
    BUYER / SELLER MODE SWITCH
    ========================================== */
@@ -493,13 +520,19 @@
 }
 
 .profile-post-feed {
-    display: block;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
     margin-top: 14px;
+}
+
+.profile-post-column {
+    min-width: 0;
 }
 
 .profile-post-feed .explore-card {
     display: block;
-    margin-bottom: 12px;
+    margin-bottom: 0;
 }
 
 /* ==========================================
@@ -1207,7 +1240,7 @@
     }
 }
 
-/* Seller controls stay inside the card, with space reserved in its header. */
+/* Seller controls float above the card without changing preview layout. */
 .profile-post-actions {
     position: absolute;
     top: 7px;
@@ -1219,48 +1252,33 @@
     gap: 5px;
     padding: 0;
 }
-.profile-post-actions > :is(.save-control, .admin-post-pin, .profile-post-menu) {
+.profile-post-actions > .profile-post-menu {
     position: relative;
     inset: auto;
 }
-.profile-post-actions .bookmark-button,
-.profile-post-actions .admin-post-pin button,
 .profile-post-actions .profile-post-menu summary {
     box-sizing: border-box;
     width: 28px;
     height: 28px;
 }
-.profile-post-actions .bookmark-button svg { width: 16px; height: 16px; }
-.profile-post-actions .profile-post-menu summary { font-size: 22px; }
-.profile-post-actions .profile-post-menu-options { top: 34px; }
-.profile-post-actions .profile-post-menu summary:focus-visible { outline: 3px solid #704b18; outline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) {
-    .profile-post-actions > :is(.save-control, .admin-post-pin) { opacity: 0; pointer-events: none; }
-    .profile-own-post:hover .profile-post-actions > :is(.save-control, .admin-post-pin),
-    .profile-own-post:focus-within .profile-post-actions > :is(.save-control, .admin-post-pin) { opacity: 1; pointer-events: auto; }
+.profile-post-actions .profile-post-menu summary {
+    font-size: 22px;
+}
+.profile-post-actions .profile-post-menu-options {
+    top: 34px;
+}
+.profile-post-actions .profile-post-menu summary:focus-visible {
+    outline: 3px solid #704b18;
+    outline-offset: 3px;
 }
 @media (hover: none), (pointer: coarse) {
-    .profile-post-actions .bookmark-button,
-    .profile-post-actions .admin-post-pin button,
-    .profile-post-actions .profile-post-menu summary { width: 36px; height: 36px; }
-    .profile-post-actions .profile-post-menu-options { top: 42px; }
-}
-
-.profile-own-post { --seller-actions-space: 77px; }
-.profile-own-post:has(.profile-post-actions > .admin-post-pin) { --seller-actions-space: 110px; }
-.profile-own-post .explore-card-body > :is(.explore-creator-link, .explore-authors, .admin-card-bar) {
-    box-sizing: border-box;
-    min-height: 42px;
-    padding-right: var(--seller-actions-space);
-}
-.profile-own-post .event-card-bar > span:first-child {
-    margin-right: calc(var(--seller-actions-space) - 10px);
-}
-@media (hover: none), (pointer: coarse) {
-    .profile-own-post { --seller-actions-space: 93px; }
-    .profile-own-post:has(.profile-post-actions > .admin-post-pin) { --seller-actions-space: 134px; }
-    .profile-own-post .explore-card-body > :is(.explore-creator-link, .explore-authors, .admin-card-bar) { min-height: 50px; }
-    .profile-own-post .event-card-bar > span:first-child { min-height: 32px; }
+    .profile-post-actions .profile-post-menu summary {
+        width: 36px;
+        height: 36px;
+    }
+    .profile-post-actions .profile-post-menu-options {
+        top: 42px;
+    }
 }
 
 /* Unread message count displayed on the Profile inbox icon. */

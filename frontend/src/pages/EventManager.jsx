@@ -89,14 +89,14 @@ export default function EventManager({ post, user, onUpdated, listings = [], pos
                 save({ event_status_mode: nextMode, event_status: nextMode === "manual" ? status : "Upcoming" });
             }}><option value="manual">Manual</option><option value="automatic">Automatic</option></select></label>
             {mode === "automatic" && <p>At the end time, this event will be marked finished and can no longer be edited.</p>}
-            {mode === "manual" && <label>Event status<select disabled={busy} value={status} onChange={event => event.target.value === "Event Ended" ? setConfirmEnd(true) : save({ event_status: event.target.value })}><option>Upcoming</option><option>In Progress</option><option>Event Ended</option></select></label>}
-            <button type="button" disabled={busy} onClick={() => setEditing(value => !value)}>{editing ? "Close editor" : "Edit event"}</button>
+            {mode === "manual" && <label>Event status<select disabled={busy} value={status} onChange={event => event.target.value === "Event Ended" ? setConfirmEnd(true) : save({ event_status: event.target.value })}><option>Upcoming</option><option>In Progress</option><option>Coming Back Soon</option><option>Event Ended</option></select></label>}
+            <button className="event-add-content-button" type="button" disabled={busy} aria-label={editing ? "Close event additions" : "Add posts, listings, or time slots"} title={editing ? "Close" : "Add to event"} onClick={() => setEditing(value => !value)}>{editing ? "×" : "+"}</button>
             {mode === "automatic" && <button type="button" disabled={busy} onClick={() => setConfirmEnd(true)}>Mark event finished</button>}
         </div>}
         {canManage && status === "Event Ended" && <p className="event-locked">This event is finished and can no longer be edited.</p>}
         {error && <p className="event-error" role="alert">{error}</p>}
         {canManage && status !== "Event Ended" && editing && <form className="event-editor" onSubmit={saveDetails}>
-            <h3>Edit event</h3>
+            <h3>Add to or edit this event</h3>
             <label>Event name<input value={title} maxLength={120} required onChange={e => setTitle(e.target.value)} /></label>
             <label>Location<input value={location} maxLength={200} required onChange={e => setLocation(e.target.value)} /></label>
             <label>Post caption<textarea value={caption} maxLength={2000} required onChange={e => setCaption(e.target.value)} /></label>
