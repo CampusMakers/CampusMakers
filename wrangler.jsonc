@@ -1,6 +1,6 @@
 {
     "$schema": "./node_modules/wrangler/config-schema.json",
-    "name": "campus-makers",
+    "name": "campusmakers",
     "main": "backend/src/index.js",
     "compatibility_date": "2026-11-01",
     "compatibility_flags": ["nodejs_compat"],
@@ -23,7 +23,11 @@
 
     "vars": {
         "NODE_ENV": "production",
+<<<<<<< HEAD
         "CLIENT_ORIGINS": "https://campusmakers.defy-shopper-6g.workers.dev",
+=======
+        "CLIENT_ORIGINS": "https://campusmakers.defy-shopper-6g.workers.dev,https://localhost,capacitor://localhost",
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
         "BETTER_AUTH_URL": "https://campusmakers.defy-shopper-6g.workers.dev",
         "DB_SSL": "false", // TODO: Test code when true
         "DB_POOL_MAX": "5",

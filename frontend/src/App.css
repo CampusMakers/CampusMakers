@@ -114,6 +114,15 @@ h2 {
 .blank-page {
     min-height: calc(100svh - 200px);
     min-height: calc(100dvh - 200px);
+<<<<<<< HEAD
+=======
+}
+@media (max-width: 360px) {
+    .bottom-nav {
+        gap: 4px;
+        padding-inline: 10px;
+    }
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 }
 @media (prefers-reduced-motion: reduce) {
     *,
@@ -133,6 +142,14 @@ h2 {
     text-align: center;
 }
 
+<<<<<<< HEAD
+=======
+/* Cart action: available throughout the mobile-first app. */
+.brand-cart { position: absolute; top: 19px; right: 13px; width: 43px; height: 43px; display: grid; place-items: center; border: 1px solid #ddc7a4; border-radius: 12px; background: #fff8eb; color: #704b18; }
+.brand-cart svg { width: 24px; height: 24px; }
+.brand-cart-count { position: absolute; right: -5px; top: -8px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 12px; display: grid; place-items: center; background: #a36500; border: 2px solid #faf2e3; color: #fff; font: 700 10px/1 "Cantarell", sans-serif; }
+
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 /* Keep navigation clear of landscape camera cutouts. */
 .bottom-nav {
     padding-left: max(10px, env(safe-area-inset-left, 0px));

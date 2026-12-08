@@ -352,6 +352,7 @@ router.patch(
         validatePostMedia(body.metadata, body.mediaUrl);
         if (body.type !== "text" && !body.mediaUrl)
             throw badRequest("Media is required");
+<<<<<<< HEAD
         const row = await transaction(async (client) => {
             const result = await client.query(
                 `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
@@ -387,6 +388,22 @@ router.patch(
             }
             return row;
         });
+=======
+        const row = await one(
+            `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
+        moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end, pinned=false, announcement=false
+        where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
+            [
+                req.data.params.id,
+                req.user.id,
+                body.type,
+                body.caption,
+                body.mediaUrl ?? null,
+                JSON.stringify(body.metadata)
+            ]
+        );
+        if (!row) throw notFound("Post not found");
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
         res.json({ data: await getPost(row.id, req.user.id) });
     }
 );

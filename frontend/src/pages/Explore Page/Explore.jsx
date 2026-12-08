@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 import MediaCarousel from "../../components/MediaCarousel";
 import PublicAppointments from "../PublicAppointments";
+=======
+import { usePreviewUser } from "../../services/usePreviewUser";
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 import AdminPostPin from "../../components/AdminPostPin";
 import { useNavigationView } from "../../services/useNavigationView";
 import SalePrice from "../../components/SalePrice";
@@ -495,8 +499,11 @@ function EventStatusBadge({ post }) {
     const state =
         status === "Event Ended"
             ? "completed"
+<<<<<<< HEAD
             : status === "Coming Back Soon"
               ? "break"
+=======
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
             : status === "In Progress"
               ? "current"
               : "upcoming";
@@ -509,7 +516,15 @@ function EventStatusBadge({ post }) {
     );
 }
 
-export function PostCard({ post, onOpenPost, onOpenSeller }) {
+export function PostCard({
+    post,
+    onOpenPost,
+    onOpenSeller,
+    viewerId,
+    allowSave = true,
+    allowPin = true
+}) {
+    const { user } = usePreviewUser();
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
     const isAdminPost = Boolean(
@@ -535,6 +550,13 @@ export function PostCard({ post, onOpenPost, onOpenSeller }) {
                 }
             }}>
             <div className="explore-card-body">
+                {allowPin && <AdminPostPin post={post} />}
+                {allowSave && (
+                    <SaveButton
+                        item={post}
+                        viewerId={viewerId ?? user?.id}
+                    />
+                )}
                 {post.demo && (
                     <small>Demo · preview only</small>
                 )}
@@ -743,12 +765,39 @@ export function ExplorePage({
         !filteredPosts.length ? (
             <div className="explore-empty">{emptyMessage}</div>
         ) : (
+<<<<<<< HEAD
             <PostResults
                 posts={[...pinnedPosts, ...regularPosts]}
                 onOpenPost={onOpenPost}
                 onOpenSeller={onOpenSeller}
                 emptyMessage={emptyMessage}
             />
+=======
+            <>
+                {pinnedPosts.length > 0 && (
+                    <section
+                        className="explore-admin-pinned"
+                        aria-label="Pinned posts">
+                        {pinnedPosts.map((post) => (
+                            <PostCard
+                                key={post.id}
+                                post={post}
+                                onOpenPost={onOpenPost}
+                                onOpenSeller={onOpenSeller}
+                            />
+                        ))}
+                    </section>
+                )}
+                {regularPosts.length > 0 && (
+                    <PostResults
+                        posts={regularPosts}
+                        onOpenPost={onOpenPost}
+                        onOpenSeller={onOpenSeller}
+                        emptyMessage={emptyMessage}
+                    />
+                )}
+            </>
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
         );
     return (
         <div className="explore-page">
@@ -1647,6 +1696,10 @@ export function SellerProfilePage({
                                         key={index}>
                                         {column.map((post) => (
                                             <PostCard
+                                                allowSave
+                                                viewerId={
+                                                    viewerId
+                                                }
                                                 key={post.id}
                                                 post={toExploreCardPost(
                                                     post

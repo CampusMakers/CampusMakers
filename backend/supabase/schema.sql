@@ -490,6 +490,7 @@ create index if not exists listings_store_drafts_idx on listings (store_id, crea
 -- Optional product color, kept for published listings and drafts.
 alter table listings add column if not exists color text
     check (color is null or char_length(color) <= 100);
+<<<<<<< HEAD
 
 create table if not exists seller_appointment_preferences (
     seller_id text primary key references users(id) on delete cascade,
@@ -520,3 +521,5 @@ create table if not exists appointment_bookings (
 create unique index if not exists appointment_bookings_active_slot on appointment_bookings(appointment_id) where status <> 'Cancelled';
 create index if not exists appointment_bookings_buyer on appointment_bookings(buyer_id);
 alter table appointment_bookings enable row level security;
+=======
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85

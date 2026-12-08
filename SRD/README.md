@@ -21,7 +21,7 @@
 
 -   **GitHub:** [https://github.com/CampusMakers/CampusMakers](https://github.com/CampusMakers/CampusMakers)
 
--   **Deployment:** [Link to Live Site]
+-   **Deployment:** [Link to Live Site](https://campusmakers.defy-shopper-6g.workers.dev/)
 
 **Document History:**
 
@@ -34,6 +34,7 @@
 | 09/30/2026  | Deekshitha  | Added the priority design constraints to project-context.md.  |
 | 09/30/2026  | Hunter  | Added quality attribute priorities. |
 |10/05/2026| Celeste | Added user stories for a local community member. |
+|12/07/2026| Hunter | Added deployment link. |
 
 **Campus Makers**
 

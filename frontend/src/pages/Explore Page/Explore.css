@@ -1509,6 +1509,7 @@
     color: #7c4a03;
 }
 .event-status-completed,
+<<<<<<< HEAD
 .event-card-bar > .event-status-completed {
     background: #e5e7eb;
     color: #374151;
@@ -1519,6 +1520,12 @@
     box-sizing: border-box;
     vertical-align: top;
 }
+=======
+.event-card-bar > .event-status-completed { background: #e5e7eb; color: #374151; }
+
+/* Compact cards with predictable header and content spacing. */
+.explore-card { box-sizing: border-box; vertical-align: top; }
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 .explore-card-body > .explore-creator-link,
 .explore-card-body > .explore-authors {
     box-sizing: border-box;
@@ -1537,6 +1544,7 @@
     margin: 0;
     padding: 10px 12px 14px;
     line-height: 1.45;
+<<<<<<< HEAD
 }
 .explore-card .event-card-bar {
     display: grid;
@@ -1552,11 +1560,29 @@
     min-height: 18px;
     box-sizing: border-box;
 }
+=======
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+.explore-card .event-card-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+    margin: 0;
+}
+.explore-card .event-card-bar > span { justify-self: start; }
+.explore-card .event-card-bar > span:first-child { min-height: 20px; box-sizing: border-box; }
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 .explore-card .event-card-bar strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
     overflow-wrap: anywhere;
+<<<<<<< HEAD
     line-height: 1.2;
+=======
+    line-height: 1.35;
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 }

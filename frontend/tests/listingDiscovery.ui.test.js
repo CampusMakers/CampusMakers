@@ -387,6 +387,7 @@ test("admins pin and unpin approved event cards without opening the post; buyers
         })
     );
     assert.equal(opened, 0);
+<<<<<<< HEAD
 });
 
 test("seller appointments load backend data, persist removal, and remain removed after remount", async () => {
@@ -511,4 +512,6 @@ test("public appointment tab loads the selected seller's available slots", async
     assert.ok(requested.endsWith("/appointments/seller/maker"));
     assert.ok(screen.getByText("Campus studio"));
     assert.ok(screen.getByText("$15.00"));
+=======
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 });

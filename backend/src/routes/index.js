@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 import appointments from "./appointments.js";
+=======
+>>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
 import savedPosts from "./savedPosts.js";
 import listingActivity from "./listingActivity.js";
 import admin from "./admin.js";

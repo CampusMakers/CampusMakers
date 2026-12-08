@@ -17,6 +17,7 @@ import {
 import {
     deleteObject,
     getObject,
+    hasPublicUrl,
     putObject
 } from "../lib/storage.js";
 import {
@@ -213,7 +214,7 @@ router.get(
 router.use(requireAuth);
 
 /**
- * Upload listing photos to private R2 storage.
+ * Upload listing photos to R2.
  * Only verified sellers can use this endpoint.
  */
 router.post(
@@ -248,21 +249,16 @@ router.post(
         const fileName = `${randomUUID()}.${extension}`;
         const key = listingPhotoKey(req.user.id, fileName);
 
-        // Upload privately without enabling public bucket access.
-        await putObject(
-            key,
-            req.file.buffer,
-            req.file.mimetype,
-            {
-                publicUrl: false
-            }
-        );
-
-        const url = listingPhotoUrl(
-            config.auth.url,
-            req.user.id,
-            fileName
-        );
+        // With R2_PUBLIC_URL set, photos are served straight from the R2
+        // bucket's public domain. Otherwise fall back to the backend proxy.
+        const url =
+            (await putObject(
+                key,
+                req.file.buffer,
+                req.file.mimetype,
+                { publicUrl: hasPublicUrl() }
+            )) ??
+            listingPhotoUrl(config.auth.url, req.user.id, fileName);
 
         res.status(201).json({
             data: {
@@ -300,16 +296,20 @@ router.post("/", upload.single("file"), async (req, res) => {
     const key = profileUpload
         ? profilePhotoKey(req.user.id, fileName)
         : `${req.user.id}/${fileName}`;
-    await putObject(key, req.file.buffer, req.file.mimetype, {
-        publicUrl: false
-    });
-    const url = profileUpload
-        ? profilePhotoUrl(
-              config.auth.url,
-              req.user.id,
-              fileName
-          )
-        : `${config.auth.url.replace(/\/$/, "")}/api/uploads/post-media/${req.user.id}/${fileName}`;
+    // Profile pictures use the public R2 URL when one is configured. Post
+    // media stays behind the backend so pending posts remain private until
+    // a moderator approves them.
+    const publicUrl = await putObject(
+        key,
+        req.file.buffer,
+        req.file.mimetype,
+        { publicUrl: profileUpload && hasPublicUrl() }
+    );
+    const url =
+        publicUrl ??
+        (profileUpload
+            ? profilePhotoUrl(config.auth.url, req.user.id, fileName)
+            : `${config.auth.url.replace(/\/$/, "")}/api/uploads/post-media/${req.user.id}/${fileName}`);
 
     res.status(201).json({
         data: {
