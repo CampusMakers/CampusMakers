@@ -13,6 +13,7 @@
         "dev": "wrangler dev",
         "deploy": "wrangler deploy",
         "build": "npm run build -w frontend",
+        "db:migrate:notification-history": "node backend/scripts/migrate-notification-history.js",
         "db:migrate": "npm run db:migrate -w backend",
         "db:seed": "npm run db:seed -w backend",
         "format": "prettier --write './**/*.{js,jsx,ts,tsx,css,md,json}' --config ./.prettierrc",

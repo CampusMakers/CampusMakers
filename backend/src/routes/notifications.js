@@ -21,13 +21,9 @@ router.get("/", requireAuth, async (req, res) => {
                 m.created_at, '#profile/messages/' || u.username
             from messages m join users u on u.id=m.sender_id where m.receiver_id=$1
             union all
-            select 'order-' || o.id || '-' || o.status, 'Orders', 'Order #' || o.id || ': ' || o.status,
-                o.updated_at, '#profile'
-            from orders o join stores s on s.id=o.store_id where o.buyer_id=$1 or s.owner_id=$1
-            union all
-            select 'booking-' || b.id || '-' || b.status, 'Appointments',
-                coalesce(b.data->>'title', 'Appointment') || ': ' || b.status, b.updated_at, '#calendar'
-            from appointment_bookings b where b.buyer_id=$1 or b.seller_id=$1
+            select 'status-' || n.id, n.category, n.title,
+                n.created_at, n.href
+            from status_notifications n where n.buyer_id=$1 or n.seller_id=$1
             union all
             select 'report-' || r.id || '-' || r.status, 'Reports',
                 r.subject || ': ' || replace(r.status, '_', ' '), r.updated_at, '#notifications'

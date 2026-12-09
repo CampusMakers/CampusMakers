@@ -58,3 +58,11 @@ test("calendar is available to buyers without requiring a seller account", async
         .expect(200, { data: [] });
     assert.deepEqual(calls[0].args, ["buyer"]);
 });
+
+test("status notifications read immutable history scoped to both participants", async () => {
+    calls = [];
+    await request(app).get("/notifications").set("x-user", "seller").expect(200);
+    assert.match(calls[0].sql, /from status_notifications n where n.buyer_id=\$1 or n.seller_id=\$1/);
+    assert.doesNotMatch(calls[0].sql, /from orders|from appointment_bookings/);
+    assert.deepEqual(calls[0].args, ["seller"]);
+});
