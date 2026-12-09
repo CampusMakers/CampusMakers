@@ -723,6 +723,30 @@
     background: #e9dfd4;
     color: #554433;
 }
+
+/* Post-detail hashtags link to the matching Explore tag page. */
+.explore-tag-link {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    line-height: 1.3;
+    text-decoration: none;
+    transition:
+        background-color 180ms ease,
+        color 180ms ease;
+}
+
+.explore-tag-link:hover,
+.explore-tag-link:focus-visible {
+    background: #c99d68;
+    color: #362316;
+    text-decoration: none;
+}
+
+.explore-tag-link:focus-visible {
+    outline: 2px solid #704b18;
+    outline-offset: 2px;
+}
 .explore-engagement {
     display: flex;
     align-items: center;
@@ -1431,7 +1455,9 @@
 }
 
 /* Status text keeps event states distinguishable without relying on color. */
-.event-card-bar { flex-wrap: wrap; }
+.event-card-bar {
+    flex-wrap: wrap;
+}
 .event-status-badge,
 .event-card-bar > .event-status-badge {
     display: inline-block;
@@ -1442,14 +1468,26 @@
     letter-spacing: normal;
 }
 .event-status-upcoming,
-.event-card-bar > .event-status-upcoming { background: #dbeafe; color: #1e3a8a; }
+.event-card-bar > .event-status-upcoming {
+    background: #dbeafe;
+    color: #1e3a8a;
+}
 .event-status-current,
-.event-card-bar > .event-status-current { background: #dcfce7; color: #14532d; }
+.event-card-bar > .event-status-current {
+    background: #dcfce7;
+    color: #14532d;
+}
 .event-status-completed,
-.event-card-bar > .event-status-completed { background: #e5e7eb; color: #374151; }
+.event-card-bar > .event-status-completed {
+    background: #e5e7eb;
+    color: #374151;
+}
 
 /* Compact cards with predictable header and content spacing. */
-.explore-card { box-sizing: border-box; vertical-align: top; }
+.explore-card {
+    box-sizing: border-box;
+    vertical-align: top;
+}
 .explore-card-body > .explore-creator-link,
 .explore-card-body > .explore-authors {
     box-sizing: border-box;
@@ -1478,8 +1516,13 @@
     gap: 6px;
     margin: 0;
 }
-.explore-card .event-card-bar > span { justify-self: start; }
-.explore-card .event-card-bar > span:first-child { min-height: 20px; box-sizing: border-box; }
+.explore-card .event-card-bar > span {
+    justify-self: start;
+}
+.explore-card .event-card-bar > span:first-child {
+    min-height: 20px;
+    box-sizing: border-box;
+}
 .explore-card .event-card-bar strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;

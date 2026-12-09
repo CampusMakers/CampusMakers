@@ -13,7 +13,7 @@ import {
 const router = Router();
 router.use(requireAdmin);
 router.use("/members", adminMembers);
-// Allow admins to view submitted problem reports.
+// Hide resolved and dismissed tickets; retain their database records.
 router.get("/reports", async (req, res) => {
     const reports = await many(
         `select
@@ -27,6 +27,7 @@ router.get("/reports", async (req, res) => {
             u.username as "reporterUsername"
          from user_reports r
          left join users u on u.id = r.reporter_id
+         where r.status not in ('resolved', 'dismissed')
          order by r.created_at desc, r.id desc
          limit 100`
     );
