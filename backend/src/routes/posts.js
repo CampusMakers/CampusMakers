@@ -7,6 +7,7 @@ import {
     pagination,
     username
 } from "../lib/schemas.js";
+import { metadataWithR2Urls } from "../lib/postMedia.js";
 import { postSelect } from "../lib/selects.js";
 import {
     Params,
@@ -214,7 +215,7 @@ router.post(
                     body.type,
                     body.caption ?? null,
                     body.type === "text" ? null : body.mediaUrl,
-                    JSON.stringify(body.metadata)
+                    JSON.stringify(metadataWithR2Urls(body.metadata))
                 ]
             );
             const newId = created.rows[0].id;
@@ -266,7 +267,7 @@ router.patch(
                 body.type,
                 body.caption,
                 body.mediaUrl ?? null,
-                JSON.stringify(body.metadata)
+                JSON.stringify(metadataWithR2Urls(body.metadata))
             ]
         );
         if (!row) throw notFound("Post not found");
