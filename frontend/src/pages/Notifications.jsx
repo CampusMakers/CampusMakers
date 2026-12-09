@@ -85,6 +85,7 @@ export default function Notifications({
                 activity.
             </p>
             {permission === "default" && <button type="button" className="notification-permission" onClick={async () => setPermission(await requestNotificationPermission())}>Enable device notifications</button>}
+            {user.role === "admin" && <p><a href="#admin-approvals">Review pending posts, listings, and events</a></p>}
             {permission === "granted" && <p>Device notification permission is enabled.</p>}
             {permission === "denied" && <p>Notifications are blocked. You can enable them in your device or browser settings.</p>}
             <div

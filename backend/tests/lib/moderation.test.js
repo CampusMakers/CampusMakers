@@ -132,3 +132,31 @@ test("rejection reasons reject empty or unknown selections and accept old single
         "Privacy"
     );
 });
+
+for (const kind of ["posts", "listings", "events"]) {
+    test(`${kind} stays pending until an admin reviews it`, async () => {
+        const db = database();
+        assert.equal(db.item.moderation_status, "pending");
+        const result = await reviewContent(db, {
+            kind, id: 1, adminId: "admin", status: "approved"
+        });
+        assert.equal(result.status, "approved");
+        assert.equal(db.item.moderation_status, "approved");
+    });
+}
+
+test("pending events can be reviewed when no submitted post is awaiting review", async () => {
+    const db = database();
+    const query = db.query.bind(db);
+    db.query = async (sql, args) => {
+        if (sql.startsWith("select id from posts")) {
+            assert.match(sql, /moderation_status='pending'/);
+            assert.match(sql, /is_draft/);
+            return { rows: [] };
+        }
+        return query(sql, args);
+    };
+    assert.equal((await reviewContent(db, {
+        kind: "events", id: 1, adminId: "admin", status: "approved"
+    })).status, "approved");
+});

@@ -38,7 +38,7 @@ export async function reviewContent(
         throw conflict("Publish this draft before review");
     if (kind === "events") {
         const linked = await client.query(
-            "select id from posts where metadata->>'event_id'=$1::text and author_id=$2 limit 1",
+            "select id from posts where metadata->>'event_id'=$1::text and author_id=$2 and moderation_status='pending' and metadata->>'is_draft' is distinct from 'true' limit 1",
             [id, item.created_by]
         );
         if (linked.rows.length)

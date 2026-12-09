@@ -77,7 +77,7 @@ router.patch(
 router.get("/queue", validate({ query: z.object({ targetId: id.optional() }) }), async (req, res) => {
     const targetId = req.data.query.targetId ?? null;
     const posts =
-        await many(`select p.id, p.caption, p.media_url as "mediaUrl", p.type,
+        await many(`select p.id, p.caption, p.media_url as "mediaUrl", p.type, p.metadata,
         p.moderation_status as status, p.rejection_count as "rejectionCount", p.rejection_reason as "rejectionReason", p.rejection_description as "rejectionDescription", p.appeal_explanation as "appealExplanation", p.pinned, p.announcement, u.username,
         (select count(*)::int from moderation_votes v where v.kind='posts' and v.content_id=p.id and v.review_round=p.review_round) as "approvalCount"
         from posts p join users u on u.id=p.author_id
@@ -93,9 +93,9 @@ router.get("/queue", validate({ query: z.object({ targetId: id.optional() }) }),
     const events =
         await many(`select e.id, e.title, e.description, e.moderation_status as status, e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription", e.appeal_explanation as "appealExplanation", u.username,
       (select count(*)::int from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round) as "approvalCount"
-      from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by) order by (e.id=$1::bigint) desc nulls last, e.created_at`, [targetId]);
+      from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by and p.moderation_status='pending' and p.metadata->>'is_draft' is distinct from 'true') order by (e.id=$1::bigint) desc nulls last, e.created_at`, [targetId]);
     const counts = await one(
-        `select (select count(*) from posts where moderation_status='pending' and metadata->>'is_draft' is distinct from 'true') + (select count(*) from listings where moderation_status='pending' and not is_draft) + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
+        `select (select count(*) from posts where moderation_status='pending' and metadata->>'is_draft' is distinct from 'true') + (select count(*) from listings where moderation_status='pending' and not is_draft) + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by and p.moderation_status='pending' and p.metadata->>'is_draft' is distinct from 'true')) as total`
     );
     res.json({
         data: {
