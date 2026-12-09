@@ -52,9 +52,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
-<<<<<<< HEAD
-          
-=======
 
   android:
     needs: deploy
@@ -145,4 +142,3 @@ jobs:
   #         name: campusmakers-ios-unsigned-${{ github.sha }}
   #         path: frontend/ios/App/CampusMakers-unsigned.ipa
   #         if-no-files-found: error
->>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
