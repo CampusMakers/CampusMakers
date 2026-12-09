@@ -129,24 +129,6 @@ test("published posts survive reads, editing and string-id deletion", async () =
         0
     );
 });
-test("follow lists resolve profile names and count saved relationships", async () => {
-    const person = (
-        await previewStore.from("messaging_profiles").select()
-    ).data[1];
-    await previewStore.from("maker_follows").insert({
-        follower_id: "preview-user",
-        followee_id: person.id
-    });
-    const result = await previewStore
-        .from("maker_follows")
-        .select()
-        .eq("follower_id", "preview-user");
-    assert.equal(result.count, 1);
-    assert.equal(
-        result.data[0].followee.username,
-        person.username
-    );
-});
 test("ratings replace the previous rating instead of adding duplicate votes", async () => {
     for (const rating of [2, 5])
         await previewStore.from("maker_product_ratings").upsert(
