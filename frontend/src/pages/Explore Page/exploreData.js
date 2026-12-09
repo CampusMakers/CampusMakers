@@ -3,15 +3,14 @@ export const exploreListings = [];
 
 export const postTags = (post) => post.tags || [post.tag];
 export const isAdminPostPinned = (post, now = Date.now()) =>
-    Boolean(
-        post.pinned ||
-        (post.is_admin_post &&
-            (post.admin_pinned ||
-                (post.admin_pinned_until &&
-                    new Date(
-                        post.admin_pinned_until
-                    ).getTime() > now)))
-    );
+    typeof post.pinned === "boolean"
+        ? post.pinned
+        : Boolean(
+              post.is_admin_post &&
+                  (post.admin_pinned ||
+                      (post.admin_pinned_until &&
+                          new Date(post.admin_pinned_until).getTime() > now))
+          );
 
 export const createExploreFeed = () => {
     const items = [...explorePosts, ...exploreListings];

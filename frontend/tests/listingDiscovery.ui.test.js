@@ -499,16 +499,24 @@ test("appointment API failure is displayed instead of reading browser-only data"
     );
 });
 
-test("public appointment tab loads the selected seller's available slots", async () => {
+test("public appointment tab loads the seller schedule and available slots", async () => {
     const { default: PublicAppointments } = await server.ssrLoadModule("/src/pages/PublicAppointments.jsx");
     let requested;
     globalThis.fetch = async (url) => {
         requested = String(url);
-        return new Response(JSON.stringify({ data: [{ id: "1", title: "Pottery consultation", starts_at: "2099-01-05T09:00:00Z", ends_at: "2099-01-05T10:00:00Z", location: "Campus studio", description: "Discuss a custom piece", price: 15 }] }), { headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ data: { schedule: { days: [1], start: "09:00", end: "17:00", location: "Campus studio" }, slots: [{ id: "1", title: "Pottery consultation", status: "Available", starts_at: "2099-01-05T09:00:00Z", ends_at: "2099-01-05T10:00:00Z", location: "Campus studio", description: "Discuss a custom piece", payment_method: "in_person", price: 15 }] } }), { headers: { "Content-Type": "application/json" } });
     };
     render(createElement(PublicAppointments, { username: "maker" }));
-    assert.ok(await screen.findByRole("heading", { name: "Pottery consultation" }));
-    assert.ok(requested.endsWith("/appointments/seller/maker"));
-    assert.ok(screen.getByText("Campus studio"));
-    assert.ok(screen.getByText("$15.00"));
+    assert.ok(await screen.findByText("Pottery consultation"));
+    assert.ok(requested.endsWith("/appointments/seller/maker/overview"));
+    assert.ok(screen.getByRole("heading", { name: "Regular schedule" }));
+    const details = screen.getByRole("button", { name: /Appointment details/ });
+    assert.equal(details.getAttribute("aria-expanded"), "false");
+    await userEvent.setup().click(details);
+    assert.equal(details.getAttribute("aria-expanded"), "true");
+    assert.ok(screen.getByText("Description: Discuss a custom piece"));
+    assert.ok(screen.getByText("Payment: In-person payment"));
+    assert.ok(screen.getByText("Price: $15.00"));
+    await userEvent.setup().click(details);
+    assert.equal(details.getAttribute("aria-expanded"), "false");
 });

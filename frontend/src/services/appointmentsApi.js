@@ -22,3 +22,11 @@ export const loadSellerAppointments = (username) =>
     api(
         `/appointments/seller/${encodeURIComponent(username.replace(/^@/, ""))}`
     );
+export const loadSellerAppointmentOverview = (username) =>
+    api(`/appointments/seller/${encodeURIComponent(username.replace(/^@/, ""))}/overview`);
+export const bookAppointment = (id, answers) =>
+    api(`/appointments/${encodeURIComponent(id)}/book`, {
+        method: "POST",
+        body: JSON.stringify({ answers })
+    });
+export const loadMyAppointmentBookings = () => api("/appointments/bookings/mine");

@@ -14,6 +14,42 @@ import {
     slotRow
 } from "../lib/appointments.js";
 const router = Router();
+router.get(
+    "/seller/:username/overview",
+    validate({ params: z.object({ username }) }),
+    async (req, res) => {
+        const seller = await one(
+            `select u.id, pref.data from users u
+             join stores s on s.owner_id=u.id
+             left join seller_appointment_preferences pref on pref.seller_id=u.id
+             where u.username=$1 and s.verified_at is not null and s.inactive_since is null`,
+            [req.data.params.username]
+        );
+        if (!seller) throw notFound("Seller not found");
+        const slots = await many(
+            `select a.id, a.data->>'title' as title,
+                a.data->>'starts_at' as starts_at, a.data->>'ends_at' as ends_at,
+                a.data->>'location' as location, a.data->>'description' as description,
+                (a.data->>'price')::numeric as price,
+                a.data->>'payment_method' as payment_method,
+                a.data->>'status' as status,
+                case when a.data->>'status'='Available' then
+                    (select jsonb_build_object('id',f->>'id','name',f->>'name',
+                        'description',f->>'description','questions',f->'questions')
+                     from seller_appointment_preferences pref,
+                          jsonb_array_elements(pref.data->'forms') f
+                     where pref.seller_id=a.seller_id and f->>'id'=a.data->>'form_id'
+                     limit 1) end as form
+             from seller_appointments a where a.seller_id=$1
+             and a.data->>'status' in ('Available','Scheduled','Confirmed','Reschedule Requested')
+             and (a.data->>'starts_at')::timestamptz > now()
+             order by (a.data->>'starts_at')::timestamptz, a.id`,
+            [seller.id]
+        );
+        const { days = [], start = "", end = "", location = "" } = seller.data || {};
+        res.json({ data: { schedule: { days, start, end, location }, slots } });
+    }
+);
 // Public availability exposes only unbooked future slots, never buyer data.
 router.get(
     "/seller/:username",

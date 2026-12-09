@@ -530,7 +530,8 @@ export function PostCard({
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
     const isAdminPost = Boolean(
-        post.is_admin_post || post.announcement
+        (post.is_admin_post || post.announcement) &&
+            isAdminPostPinned(post)
     );
     const openPost = () => onOpenPost(post.id);
 
@@ -1129,15 +1130,16 @@ export function PostDetail({
                 </button>
             )}
             <article className="explore-post-detail">
-                {(post.is_admin_post || post.announcement) && (
-                    <div className="admin-post-banner">
-                        <span>ADMIN POST</span>
-                        <h2>
-                            <PinIcon />
-                            {post.admin_title || "Pinned post"}
-                        </h2>
-                    </div>
-                )}
+                {(post.is_admin_post || post.announcement) &&
+                    isAdminPostPinned(post) && (
+                        <div className="admin-post-banner">
+                            <span>ADMIN POST</span>
+                            <h2>
+                                <PinIcon />
+                                {post.admin_title || "Pinned post"}
+                            </h2>
+                        </div>
+                    )}
                 {post.is_event && (
                     <div className="event-details-heading event-details-banner">
                         <h2>{post.event_title}</h2>
@@ -1744,7 +1746,7 @@ export function SellerProfilePage({
                             role="tab"
                             aria-pressed={selectedTab === tab}
                             onClick={() => setActiveTab(tab)}>
-                            {tab}
+                            {tab === "Appointments" ? "Appt" : tab}
                         </button>
                     ))}
                 </div>

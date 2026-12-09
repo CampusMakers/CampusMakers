@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PostComposer } from "./SellerTools";
 import SellerAppointmentManager from "./SellerAppointmentManager";
+import BuyerAppointments from "./BuyerAppointments";
 import ListingGallery from "./ListingGallery";
 
 import OrderHistory from "./OrderHistory";
@@ -1532,7 +1533,10 @@ function Profile({
                     {/* BUYER: PICKUPS */}
                     {mode === "buyer" &&
                         activeTab === "Pickups" && (
-                            <OrderHistory active />
+                            <>
+                                <OrderHistory active />
+                                <BuyerAppointments />
+                            </>
                         )}
 
                     {/* BUYER: PURCHASES */}

@@ -407,6 +407,9 @@
     width: 100%;
     margin-top: 4px;
 }
+.appointment-booked-actions { display: flex; justify-content: flex-end; gap: 5px; }
+.appointment-booked-actions button { border: 1px solid #caa77c; border-radius: 9px; padding: 5px 9px; background: #fff8eb; color: #68420d; font: inherit; cursor: pointer; }
+.appointment-booked-actions .appointment-booked-edit { font-size: 11px; }
 
 .appointment-editor-page {
     position: fixed;

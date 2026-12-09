@@ -792,8 +792,14 @@ export default function SellerAppointmentManager({
             }
         }
         load();
+        const timer = window.setInterval(() => {
+            loadAppointments()
+                .then((appointments) => { if (active) setItems(appointments || []); })
+                .catch(() => {});
+        }, 30000);
         return () => {
             active = false;
+            window.clearInterval(timer);
         };
     }, [user.id]);
 
@@ -1939,23 +1945,19 @@ export default function SellerAppointmentManager({
                                                 </span>
                                             </div>
                                             <div className="appointment-slot-content">
-                                                <SlotActionMenu
-                                                    item={item}
-                                                    busy={busy}
-                                                    onEdit={
-                                                        openSlot
-                                                    }
-                                                    onStatus={
-                                                        changeStatus
-                                                    }
-                                                />
+                                                <div className="appointment-booked-actions">
+                                                    {item.status === "Scheduled" && <button type="button" disabled={busy}
+                                                        onClick={() => changeStatus(item, "Confirmed")}>Approve</button>}
+                                                    {item.status === "Confirmed" && item.buyer?.startsWith("@") && <button type="button"
+                                                        aria-label={`Message ${item.buyer}`}
+                                                        onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`; }}>✉</button>}
+                                                    <button type="button" className="appointment-booked-edit" disabled={busy}
+                                                        onClick={() => openSlot(item)}>Edit</button>
+                                                </div>
                                                 <strong>
                                                     {item.title}
                                                 </strong>
-                                                <span>
-                                                    Booked by{" "}
-                                                    {item.buyer}
-                                                </span>
+                                                <span>{item.status === "Confirmed" ? `Booked by ${item.buyer}` : "Awaiting approval"}</span>
                                                 <button
                                                     type="button"
                                                     className="appointment-details-button"
@@ -2035,37 +2037,6 @@ export default function SellerAppointmentManager({
                                                             )}
                                                         </pre>
                                                     )}
-                                                    <div className="appointment-slot-actions">
-                                                        {item.status ===
-                                                            "Scheduled" && (
-                                                            <button
-                                                                type="button"
-                                                                disabled={
-                                                                    busy
-                                                                }
-                                                                onClick={() =>
-                                                                    changeStatus(
-                                                                        item,
-                                                                        "Confirmed"
-                                                                    )
-                                                                }>
-                                                                Confirm
-                                                                booking
-                                                            </button>
-                                                        )}
-                                                        {item.buyer?.startsWith(
-                                                            "@"
-                                                        ) && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`;
-                                                                }}>
-                                                                Message
-                                                                buyer
-                                                            </button>
-                                                        )}
-                                                    </div>
                                                 </div>
                                             )}
                                         </article>

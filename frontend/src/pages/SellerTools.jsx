@@ -888,7 +888,7 @@ export function PostComposer({
                     disabled={busy || !caption.trim()}>
                     {busy
                         ? "Saving..."
-                        : isEditing
+                        : isEditing && !initialPost.isDraft
                           ? "Save"
                           : "Publish"}
                 </button>
