@@ -8,6 +8,7 @@
     "db:seed": "node scripts/seed.js",
     "db:geocode": "node scripts/geocode-locations.js",
     "db:use-r2-urls": "node scripts/use-r2-image-urls.js",
+    "db:use-r2-post-media": "node scripts/use-r2-post-media-urls.js",
     "lint": "eslint .",
     "test": "node --test --experimental-test-module-mocks --import ./tests/setup.js \"tests/**/*.test.js\""
   },

@@ -96,49 +96,49 @@ jobs:
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-  # ios:
-  #   needs: deploy
-  #   runs-on: macos-latest
-  #   steps:
-  #     - uses: actions/checkout@v5
+  ios:
+    needs: deploy
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
 
-  #     - uses: actions/setup-node@v5
-  #       with:
-  #         node-version: 24
-  #         cache: npm
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
 
-  #     - run: npm ci
+      - run: npm ci
 
-  #     - name: Build web bundle for mobile
-  #       run: npm run build -w frontend
-  #       env:
-  #         VITE_API_URL: ${{ env.MOBILE_API_URL }}
+      - name: Build web bundle for mobile
+        run: npm run build -w frontend
+        env:
+          VITE_API_URL: ${{ env.MOBILE_API_URL }}
 
-  #     - name: Sync Capacitor iOS project
-  #       working-directory: frontend
-  #       run: npx cap sync ios
+      - name: Sync Capacitor iOS project
+        working-directory: frontend
+        run: npx cap sync ios
 
-  #     - name: Build unsigned app
-  #       working-directory: frontend/ios/App
-  #       run: |
-  #         xcodebuild \
-  #           -project App.xcodeproj \
-  #           -scheme App \
-  #           -configuration Release \
-  #           -sdk iphoneos \
-  #           -destination 'generic/platform=iOS' \
-  #           -derivedDataPath build \
-  #           CODE_SIGNING_ALLOWED=NO \
-  #           CODE_SIGNING_REQUIRED=NO \
-  #           CODE_SIGN_IDENTITY="" \
-  #           build
+      - name: Build unsigned app
+        working-directory: frontend/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
 
-  #     - name: Package unsigned IPA
-  #       working-directory: frontend/ios/App
-  #       run: |
-  #         mkdir -p Payload
-  #         cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-  #         zip -qry CampusMakers-unsigned.ipa Payload
+      - name: Package unsigned IPA
+        working-directory: frontend/ios/App
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry CampusMakers-unsigned.ipa Payload
 
   #     - uses: actions/upload-artifact@v4
   #       with:
