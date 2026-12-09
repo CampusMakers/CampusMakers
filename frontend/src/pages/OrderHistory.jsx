@@ -16,7 +16,8 @@ const cancellationReasons = [
 
 export default function OrderHistory({
     active = false,
-    role = "buyer"
+    role = "buyer",
+    targetOrderId
 }) {
     const { user } = usePreviewUser();
     const dismissed = useDismissedItems(user?.id, `orders:${role}`);
@@ -34,10 +35,10 @@ export default function OrderHistory({
         setLoading(true);
         setError("");
         api(
-            `/orders?role=${role}&state=${active ? "active" : "all"}&limit=100`
+            targetOrderId ? `/orders/${encodeURIComponent(targetOrderId)}` : `/orders?role=${role}&state=${active ? "active" : "all"}&limit=100`
         )
             .then((data) => {
-                if (live) setOrders(data);
+                if (live) setOrders(targetOrderId ? [data] : data);
             })
             .catch((e) => {
                 if (live) setError(e.message);
@@ -48,7 +49,14 @@ export default function OrderHistory({
         return () => {
             live = false;
         };
-    }, [active, role]);
+    }, [active, role, targetOrderId]);
+
+    useEffect(() => {
+        if (loading || !targetOrderId) return;
+        const item = document.getElementById(`order-${targetOrderId}`);
+        item?.scrollIntoView({ block: "center" });
+        item?.focus({ preventScroll: true });
+    }, [loading, targetOrderId]);
 
     function closeCancellation() {
         setCancellingId(null);
@@ -105,7 +113,7 @@ export default function OrderHistory({
         }
     }
 
-    const visibleOrders = orders.filter(order => !dismissed.isHidden(order));
+    const visibleOrders = orders.filter(order => String(order.id) === targetOrderId || !dismissed.isHidden(order));
     return (
         <section className="buyer-purchases-page profile-order-panel">
             <div className="profile-section-heading">
@@ -132,7 +140,9 @@ export default function OrderHistory({
             {[...visibleOrders].sort((a, b) => Number(a.status === "cancelled") - Number(b.status === "cancelled")).map((order) => (
                 <article
                     className="buyer-purchase-card"
-                    key={order.id}>
+                    key={order.id}
+                    id={`order-${order.id}`}
+                    tabIndex={-1}>
                     <DismissItem item={order} onDismiss={dismissed.dismiss} label={`order ${order.orderNumber || order.id}`} />
                     <div className={role === "seller" ? "seller-order-layout" : undefined}>
                     <div className="seller-order-details">

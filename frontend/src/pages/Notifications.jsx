@@ -5,6 +5,7 @@ const filters = [
     "All",
     "Orders",
     "Appointments",
+    "Approvals",
     "Comments",
     "Likes",
     "Messages",
@@ -12,6 +13,7 @@ const filters = [
 ];
 const symbols = {
     Orders: "✓",
+    Approvals: "✓",
     Appointments: "◷",
     Comments: "☏",
     Likes: "♡",

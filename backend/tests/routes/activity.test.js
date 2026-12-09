@@ -63,6 +63,23 @@ test("status notifications read immutable history scoped to both participants", 
     calls = [];
     await request(app).get("/notifications").set("x-user", "seller").expect(200);
     assert.match(calls[0].sql, /from status_notifications n where n.buyer_id=\$1 or n.seller_id=\$1/);
-    assert.doesNotMatch(calls[0].sql, /from orders|from appointment_bookings/);
+    assert.doesNotMatch(calls[0].sql, /select 'order-'|select 'booking-'/);
     assert.deepEqual(calls[0].args, ["seller"]);
+});
+
+test("action notifications target the owner and link to the approval controls", async () => {
+    calls = [];
+    await request(app).get("/notifications").set("x-user", "seller").expect(200);
+    const sql = calls[0].sql;
+    assert.match(sql, /s.owner_id=\$1 and o.status='pending'/);
+    assert.match(sql, /b.seller_id=\$1 and b.status='Scheduled'/);
+    assert.match(sql, /b.buyer_id=\$1 and b.status='Reschedule Requested'/);
+    assert.match(sql, /'#seller-orders\/'/);
+    assert.match(sql, /'#seller-appointment\/'/);
+    assert.match(sql, /'#booking\/'/);
+    assert.equal((sql.match(/id=\$1 and role='admin'/g) || []).length, 3);
+    for (const kind of ["posts", "listings", "events"]) {
+        assert.ok(sql.includes(`#admin-approvals/${kind}/`));
+        assert.ok(sql.includes(`v.kind='${kind}'`));
+    }
 });

@@ -791,6 +791,8 @@ export default function SellerAppointmentManager({
                     ]);
                 if (active) {
                     setItems(appointments || []);
+                    const target = appointments?.find(item => String(item.id) === initialAppointmentId);
+                    if (target?.starts_at) setDay(dateKey(new Date(target.starts_at)));
                     setCancelledBookings(cancelled || []);
                     setPreferences({
                         ...DEFAULT_PREFERENCES,
@@ -819,7 +821,7 @@ export default function SellerAppointmentManager({
             active = false;
             window.clearInterval(timer);
         };
-    }, [user.id]);
+    }, [user.id, initialAppointmentId]);
 
     const visibleSlots = useMemo(
         () => slotsForDay(day, items),
@@ -861,10 +863,18 @@ export default function SellerAppointmentManager({
     }, [day, items]);
 
     const dismissed = useDismissedItems(user?.id, "seller-appointments");
-    const booked = visibleSlots.filter((item) => item.buyer && !dismissed.isHidden(item));
+    const booked = visibleSlots.filter((item) => item.buyer && (String(item.id) === initialAppointmentId || !dismissed.isHidden(item)));
     const available = visibleSlots.filter(
-        (item) => !item.buyer && !dismissed.isHidden(item)
+        (item) => !item.buyer && (String(item.id) === initialAppointmentId || !dismissed.isHidden(item))
     );
+    const focusedAppointment = useRef(null);
+    useEffect(() => {
+        if (!initialAppointmentId || focusedAppointment.current === initialAppointmentId) return;
+        const item = document.getElementById(`seller-appointment-${initialAppointmentId}`);
+        item?.scrollIntoView({ block: "center" });
+        item?.focus({ preventScroll: true });
+        if (item) focusedAppointment.current = initialAppointmentId;
+    }, [items, day, initialAppointmentId]);
     const savedForms = preferences.forms.filter(
         (form) => form.savedForLater !== false
     );
@@ -1890,7 +1900,9 @@ export default function SellerAppointmentManager({
                                     {available.map((item) => (
                                         <article
                                             className="appointment-slot"
-                                            key={item.id}>
+                                            key={item.id}
+                                            id={`seller-appointment-${item.id}`}
+                                            tabIndex={-1}>
                                             <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
@@ -2001,7 +2013,9 @@ export default function SellerAppointmentManager({
                                     {booked.map((item) => (
                                         <article
                                             className="appointment-slot"
-                                            key={item.id}>
+                                            key={item.id}
+                                            id={`seller-appointment-${item.id}`}
+                                            tabIndex={-1}>
                                             <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
