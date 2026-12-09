@@ -32,11 +32,51 @@ function placeBounds(places) {
 // Its credits are read from the style and shown automatically.
 const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 
-// Hide every text label and icon so only our location labels show.
-function hideBasemapLabels(glMap) {
+function mapPalette() {
+    const dark = document.documentElement.dataset.theme === "dark";
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;color:var(--theme-page);background:var(--theme-panel);border-color:var(--theme-border)";
+    document.body.appendChild(probe);
+    const read = (property, variable) => {
+        probe.style[property] = `var(${variable})`;
+        return getComputedStyle(probe)[property];
+    };
+    const colors = {
+        land: read("color", "--theme-page"),
+        park: read("color", dark ? "--map-dark-park" : "--theme-panel"),
+        building: read("color", dark ? "--map-dark-building" : "--theme-card"),
+        water: read("color", dark ? "--map-dark-water" : "--theme-blush-surface"),
+        road: read("color", dark ? "--map-dark-road" : "--theme-vanilla"),
+        majorRoad: read("color", dark ? "--map-dark-major-road" : "--theme-blush"),
+        border: read("color", "--theme-border"),
+        accent: read("color", "--theme-accent")
+    };
+    probe.remove();
+    return colors;
+}
+
+// Keep only our location labels and color the vector basemap with the app palette.
+function styleBasemap(glMap) {
+    const colors = mapPalette();
     glMap.getStyle().layers.forEach((layer) => {
+        const name = `${layer.id} ${layer["source-layer"] || ""}`.toLowerCase();
         if (layer.type === "symbol") {
             glMap.setLayoutProperty(layer.id, "visibility", "none");
+        } else if (layer.type === "background") {
+            glMap.setPaintProperty(layer.id, "background-color", colors.land);
+        } else if (layer.type === "fill") {
+            const color = /water|river|lake|ocean/.test(name) ? colors.water
+                : /park|wood|forest|grass|garden|landcover|landuse/.test(name) ? colors.park
+                : /building/.test(name) ? colors.building : colors.land;
+            glMap.setPaintProperty(layer.id, "fill-color", color);
+            glMap.setPaintProperty(layer.id, "fill-outline-color", color);
+        } else if (layer.type === "line") {
+            const color = /water|river|stream/.test(name) ? colors.accent
+                : /motorway|trunk|primary|rail/.test(name) ? colors.majorRoad
+                : /road|street|highway|path|pedestrian/.test(name) ? colors.road : colors.border;
+            glMap.setPaintProperty(layer.id, "line-color", color);
+        } else if (layer.type === "fill-extrusion") {
+            glMap.setPaintProperty(layer.id, "fill-extrusion-color", colors.building);
         }
     });
 }
@@ -284,6 +324,7 @@ function MapPage() {
 
         // MapLibre is large, so it only loads when this page opens.
         let cancelled = false;
+        let removeThemeListener = () => {};
         Promise.all([
             import("@maplibre/maplibre-gl-leaflet"),
             import("maplibre-gl"),
@@ -295,7 +336,11 @@ function MapPage() {
             maplibre.setWorkerUrl(worker.default);
             const basemap = maplibreGL({ style: MAP_STYLE_URL }).addTo(map);
             const glMap = basemap.getMaplibreMap();
-            glMap.on("style.load", () => hideBasemapLabels(glMap));
+            const applyTheme = () => styleBasemap(glMap);
+            glMap.on("style.load", applyTheme);
+            window.addEventListener("campus-makers-theme-change", applyTheme);
+            removeThemeListener = () => window.removeEventListener("campus-makers-theme-change", applyTheme);
+            if (glMap.isStyleLoaded()) applyTheme();
         });
         layerRef.current = L.layerGroup().addTo(map);
         map.on("click", () => setSelectedId(null));
@@ -306,6 +351,7 @@ function MapPage() {
 
         return () => {
             cancelled = true;
+            removeThemeListener();
             resizeObserver.disconnect();
             map.remove();
             mapRef.current = null;
@@ -318,7 +364,7 @@ function MapPage() {
         if (!map) return;
         if (searchCenter) {
             map.flyTo([searchCenter.lat, searchCenter.lng], 14);
-            const marker = L.circleMarker([searchCenter.lat, searchCenter.lng], { radius: 8, color: "#a36500", fillColor: "#fff8eb", fillOpacity: 1 }).addTo(map);
+            const marker = L.circleMarker([searchCenter.lat, searchCenter.lng], { radius: 8, color: "var(--theme-accent)", fillColor: "var(--theme-card)", fillOpacity: 1 }).addTo(map);
             marker.bindTooltip(() => { const label = document.createElement("span"); label.textContent = searchCenter.label; return label; });
             return () => marker.remove();
         }

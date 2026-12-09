@@ -9,6 +9,7 @@ import { useNavigationView } from "../../services/useNavigationView";
 import SalePrice from "../../components/SalePrice";
 import SaveButton from "../../components/SaveButton";
 import { api } from "../../services/api";
+import { mediaUrl } from "../../services/mediaUrl";
 import { requestLogin } from "../../services/loginFlow";
 import { useEffect, useState } from "react";
 import "./Explore.css";
@@ -23,6 +24,7 @@ import { formatScheduledTime } from "../../services/dateTime";
 import { eventStatusAt } from "../../services/eventStatus";
 import { usePostMediaUrl } from "../../services/usePostMediaUrl";
 import { getPublicListings } from "../../services/listingApi";
+import { getEvent, rsvpToEvent, cancelEventRsvp } from "../../services/eventsApi";
 
 function PostMediaAsset({ url, video = false, label, controls = false, expandable = false }) {
     const src = usePostMediaUrl(url);
@@ -323,7 +325,7 @@ function CreatorResult({ creator, onOpenSeller }) {
                 className="explore-creator-result-avatar"
                 aria-hidden="true">
                 {creator.image ? (
-                    <img src={creator.image} alt="" />
+                    <img src={mediaUrl(creator.image)} alt="" />
                 ) : (
                     creator.username.slice(1, 3).toUpperCase()
                 )}
@@ -670,6 +672,7 @@ export function PostCard({
 
 export function ExplorePage({
     posts,
+    user,
     onOpenPost,
     onOpenSeller
 }) {
@@ -697,7 +700,7 @@ export function ExplorePage({
                         : result?.data || [];
                     setProfiles(rows.map((profile) => ({
                         ...profile,
-                        username: `@${profile.username}`
+                        username: normalizedUsername(profile.username)
                     })));
                 })
                 .catch(() => {
@@ -710,23 +713,25 @@ export function ExplorePage({
         };
     }, [query]);
 
-    const fallbackCreators = [
-        ...[...new Set(posts.flatMap(postAuthorUsernames))].map(
-            (username) => ({
-                username,
-                name: displayNameFromUsername(username),
-                image: ""
-            })
-        )
-    ];
+    const fallbackCreators = [...new Map(
+        posts.flatMap(postAuthors).map((author) => [
+            author.username.toLowerCase(),
+            {
+                ...author,
+                name: author.name || displayNameFromUsername(author.username),
+                image: author.image || ""
+            }
+        ])
+    ).values()];
     const creators = [
         ...new Map(
-            [...fallbackCreators, ...profiles].map(
-                (creator) => [
-                    creator.username.toLowerCase(),
-                    creator
-                ]
-            )
+            [...fallbackCreators, ...(user?.username ? [{
+                username: normalizedUsername(user.username),
+                name: user.name,
+                image: user.image || ""
+            }] : []), ...profiles].map((creator) => [
+                creator.username.toLowerCase(), creator
+            ])
         ).values()
     ];
     const normalizedQuery = query.trim().toLowerCase();
@@ -939,6 +944,39 @@ export function PostDetail({
             post.seller_id ? 0 : 4
         ),
         [eventTab, setEventTab] = useState("posts");
+    const [eventAttendance, setEventAttendance] = useState(null);
+    const [attendanceBusy, setAttendanceBusy] = useState(false);
+    const [attendanceError, setAttendanceError] = useState("");
+    useEffect(() => {
+        if (!post.is_event || !post.event_id) return;
+        let active = true;
+        getEvent(post.event_id)
+            .then((event) => { if (active) setEventAttendance(event); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [post.is_event, post.event_id]);
+    const isAttending = eventAttendance
+        ? eventAttendance.myRsvp === "going"
+        : joinedEventIds.includes(post.id);
+    async function toggleAttendance() {
+        if (!user?.id) return requestLogin("join this event");
+        if (attendanceBusy) return;
+        setAttendanceBusy(true);
+        setAttendanceError("");
+        try {
+            if (post.event_id) {
+                if (isAttending) await cancelEventRsvp(post.event_id);
+                else await rsvpToEvent(post.event_id, "going");
+                setEventAttendance(await getEvent(post.event_id));
+            }
+            if (isAttending) onLeaveEvent?.(post.id);
+            else onJoinEvent?.(post.id);
+        } catch (error) {
+            setAttendanceError(error.message || "Could not update attendance.");
+        } finally {
+            setAttendanceBusy(false);
+        }
+    }
     const linkedEventListings = Array.isArray(
         post.event_listings
     )
@@ -1096,6 +1134,7 @@ export function PostDetail({
                                 ? ` – ${formatScheduledTime(post.event_ends_at, post.event_time_zone)}`
                                 : ""}
                         </p>
+                        <p className="event-attendee-count">{eventAttendance ? `${eventAttendance.goingCount} attending` : "Loading attendance…"}</p>
                         <EventStatusBadge post={post} />
                         <EventManager
                             key={`${post.id}:status`}
@@ -1105,9 +1144,9 @@ export function PostDetail({
                             listings={eventListings}
                             activeTab="status"
                         />
+                        {post.event_id && <EventLinks events={[post]} />}
                     </div>
                 )}
-                <EventLinks events={post.relatedEvents || (post.is_event ? [post] : [])} />
                     <PostAuthors
                     post={post}
                     onOpenSeller={onOpenSeller}
@@ -1173,7 +1212,7 @@ export function PostDetail({
                         {postTags(post).map((tag) => (
                             <a
                                 className="explore-tag explore-tag-link"
-                                href={`#/tag/${encodeURIComponent(tag)}`}
+                                href={`#tag/${encodeURIComponent(tag)}`}
                                 key={tag}
                                 aria-label={`View posts tagged ${tag}`}
                                 onClick={(event) => {
@@ -1269,33 +1308,15 @@ export function PostDetail({
                                 <button
                                     type="button"
                                     className="event-attendance-button"
-                                    onClick={() => {
-                                        if (
-                                            joinedEventIds.includes(
-                                                post.id
-                                            )
-                                        ) {
-                                            onLeaveEvent?.(
-                                                post.id
-                                            );
-                                        } else {
-                                            onJoinEvent?.(
-                                                post.id
-                                            );
-                                        }
-                                    }}>
-                                    {joinedEventIds.includes(
-                                        post.id
-                                    )
+                                    disabled={attendanceBusy}
+                                    onClick={toggleAttendance}>
+                                    {isAttending
                                         ? "Leave Event"
                                         : "Join Event"}
                                 </button>
                             )}
 
-                            <p className="event-attendance-note">
-                                Registration preview only —
-                                saved in this browser.
-                            </p>
+                            {attendanceError && <p className="event-attendance-note" role="alert">{attendanceError}</p>}
                         </div>
                     )}
 

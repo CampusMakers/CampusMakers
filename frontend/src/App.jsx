@@ -6,6 +6,7 @@ import { useNotifications } from "./services/useNotifications";
 import { usePullToRefresh } from "./services/usePullToRefresh";
 import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
+import LoginPrompt from "./components/LoginPrompt";
 import {
     useEffect,
     useLayoutEffect,
@@ -745,6 +746,7 @@ function App() {
     return (
         <div
             className={`app-shell${page === "Profile" ? " app-profile-scroll" : ""}`}>
+            <LoginPrompt />
             {pullDistance > 0 && (
                 <div className="pull-refresh-indicator" style={{ transform: `translateY(${Math.min(pullDistance - 46, 68)}px)` }} role="status">
                     {pullDistance >= 88 ? "Release to refresh" : "Pull to refresh"}
@@ -922,6 +924,7 @@ function App() {
                     ) : (
                         <ExplorePage
                             posts={orderedExplorePosts}
+                            user={user}
                             onOpenPost={openPost}
                             onOpenSeller={openSeller}
                         />

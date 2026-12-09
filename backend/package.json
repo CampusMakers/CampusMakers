@@ -5,7 +5,6 @@
   "main": "src/index.js",
   "scripts": {
     "db:migrate": "node scripts/migrate.js",
-    "db:seed": "node scripts/seed.js",
     "db:geocode": "node scripts/geocode-locations.js",
     "db:use-r2-urls": "node scripts/use-r2-image-urls.js",
     "db:use-r2-post-media": "node scripts/use-r2-post-media-urls.js",

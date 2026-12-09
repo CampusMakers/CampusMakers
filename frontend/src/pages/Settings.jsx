@@ -1867,12 +1867,12 @@ function Settings({ onBack, profile, email, user }) {
                                                     key={
                                                         item.listingId
                                                     }
-                                                    className="settings-activity-card">
-                                                    <strong>
+                                                    className="settings-activity-card settings-rating-card">
+                                                    <a className="settings-rating-link" href={`#explore/listing-${item.listingId}`} aria-label={`View listing ${item.listingTitle}`}>
                                                         {
                                                             item.listingTitle
                                                         }
-                                                    </strong>
+                                                    </a>
 
                                                     <p className="settings-card-meta">
                                                         Your
@@ -2016,82 +2016,21 @@ function Settings({ onBack, profile, email, user }) {
                                                 </p>
                                             )}
 
-                                        {likedPosts.map(
-                                            (post) => (
-                                                <article
+                                        <div className="settings-liked-grid">
+                                            {likedPosts.map((post) => (
+                                                <a
                                                     key={`${post.kind}-${post.postId || post.listingId}`}
-                                                    className="settings-activity-card">
-                                                    <span className="settings-card-meta">
-                                                        {post.kind ===
-                                                        "listing"
-                                                            ? "Listing"
-                                                            : "Post"}{" "}
-                                                        by @
-                                                        {post.authorUsername ||
-                                                            "maker"}
-                                                    </span>
-                                                    {post.caption && (
-                                                        <p>
-                                                            {
-                                                                post.caption
-                                                            }
-                                                        </p>
-                                                    )}
-                                                    {post.type ===
-                                                        "image" &&
-                                                        post.mediaUrl && (
-                                                            <img
-                                                                src={
-                                                                    mediaUrl(post.mediaUrl)
-                                                                }
-                                                                alt={
-                                                                    post.caption ||
-                                                                    "Liked content image"
-                                                                }
-                                                                loading="lazy"
-                                                                style={{
-                                                                    width: "100%",
-                                                                    maxHeight: 260,
-                                                                    objectFit:
-                                                                        "contain",
-                                                                    borderRadius: 10
-                                                                }}
-                                                            />
-                                                        )}
-                                                    {post.type ===
-                                                        "video" &&
-                                                        post.mediaUrl && (
-                                                            <video
-                                                                src={
-                                                                    mediaUrl(post.mediaUrl)
-                                                                }
-                                                                controls
-                                                                preload="metadata"
-                                                                style={{
-                                                                    width: "100%",
-                                                                    maxHeight: 260,
-                                                                    borderRadius: 10
-                                                                }}
-                                                            />
-                                                        )}
-                                                    {!!post.tags
-                                                        ?.length && (
-                                                        <p className="settings-card-meta">
-                                                            {post.tags
-                                                                .map(
-                                                                    (
-                                                                        tag
-                                                                    ) =>
-                                                                        `#${tag}`
-                                                                )
-                                                                .join(
-                                                                    " "
-                                                                )}
-                                                        </p>
-                                                    )}
-                                                </article>
-                                            )
-                                        )}
+                                                    className="settings-liked-card"
+                                                    href={post.kind === "listing" ? `#explore/listing-${post.listingId}` : `#explore/${post.postId}`}
+                                                    aria-label={`View ${post.kind} ${post.caption || "by " + post.authorUsername}`}>
+                                                    {post.mediaUrl ? (
+                                                        post.type === "video" ? <video src={mediaUrl(post.mediaUrl)} muted playsInline preload="metadata" /> : <img src={mediaUrl(post.mediaUrl)} alt="" loading="lazy" />
+                                                    ) : <span className="settings-liked-text">{post.caption || "Post"}</span>}
+                                                    <span className="settings-liked-caption">{post.caption || (post.kind === "listing" ? "Listing" : "Post")}</span>
+                                                    <small>@{post.authorUsername || "maker"}</small>
+                                                </a>
+                                            ))}
+                                        </div>
 
                                         {likedPostsError &&
                                             likedPosts.length ===
@@ -2183,7 +2122,7 @@ function Settings({ onBack, profile, email, user }) {
                                                     }>
                                                     <a
                                                         className="settings-tag-link"
-                                                        href={`#/tag/${encodeURIComponent(tag.name)}`}
+                                                        href={`#tag/${encodeURIComponent(tag.name)}`}
                                                         aria-label={`View posts tagged ${tag.name}`}>
                                                         #{tag.name}
                                                     </a>

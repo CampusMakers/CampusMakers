@@ -49,6 +49,9 @@
     border-radius: 50%;
     background: #df3434;
 }
+:root[data-theme="dark"] .admin-tab-dot {
+    background: var(--theme-powder-pink);
+}
 #admin-panel-approvals {
     display: grid;
     gap: 16px;

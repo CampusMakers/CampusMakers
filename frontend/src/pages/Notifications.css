@@ -164,3 +164,7 @@
     border-radius: 50%;
     background: #df3434;
 }
+:root[data-theme="dark"] .nav-unread-dot,
+:root[data-theme="dark"] .notification-unread-dot {
+    background: var(--theme-powder-pink);
+}

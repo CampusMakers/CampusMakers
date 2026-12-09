@@ -1,5 +1,13 @@
 /* MAP PAGE */
 
+:root[data-theme="dark"] {
+    --map-dark-park: color-mix(in srgb, var(--theme-vanilla) 12%, var(--theme-coffee));
+    --map-dark-building: var(--theme-cherry);
+    --map-dark-water: color-mix(in srgb, var(--theme-cherry) 28%, var(--theme-coffee));
+    --map-dark-road: var(--theme-powder-pink);
+    --map-dark-major-road: var(--theme-powder-pink);
+}
+
 .map-page {
     display: flex;
     flex-direction: column;
@@ -38,11 +46,6 @@
 .map-canvas.leaflet-container {
     background: var(--theme-panel);
     font-family: "Cantarell", sans-serif;
-}
-
-/* Warm the flat basemap so it sits on the paper palette. */
-.map-canvas .leaflet-tile-pane {
-    filter: sepia(0.22) saturate(0.85) brightness(1.01);
 }
 
 .map-placing .leaflet-container,

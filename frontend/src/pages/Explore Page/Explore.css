@@ -1034,15 +1034,15 @@
     padding: 16px 18px;
     border: 1px solid var(--theme-border);
     border-radius: 14px;
-    background: var(--theme-card);
-    color: var(--theme-text);
+    background: var(--theme-powder-pink);
+    color: var(--theme-coffee);
     font: inherit;
     font-weight: 700;
     text-align: left;
     cursor: pointer;
 }
 .event-details-button:hover {
-    background: var(--theme-panel);
+    background: var(--theme-blush);
 }
 .event-details-banner {
     border-bottom: 1px solid var(--theme-border);
@@ -1093,6 +1093,28 @@
 }
 .event-details-heading > .event-status-badge {
     margin-top: 8px;
+}
+.event-details-heading .event-attendee-count {
+    margin-top: 10px;
+    color: var(--theme-coffee);
+    font-weight: 700;
+}
+.event-details-heading .event-status-management label,
+.event-details-heading .event-status-management p {
+    color: var(--theme-coffee);
+}
+.event-details-heading .event-navigation {
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.event-details-heading .event-navigation-title { display: none; }
+.event-details-heading .event-navigation-actions a {
+    border-color: var(--theme-cherry);
+    background: var(--theme-powder-pink);
+    color: var(--theme-coffee);
+    font-weight: 700;
 }
 .event-status-management {
     margin-top: 10px;

@@ -157,7 +157,7 @@ router.get(
         const params = new Params();
         const select = eventSelect(params, req.user?.id);
         const conditions = [
-            req.user && query.mine
+            req.user
                 ? `(e.moderation_status='approved' or e.created_by=${params.add(req.user.id)} or hs.owner_id=${params.add(req.user.id)})`
                 : "e.moderation_status='approved'"
         ];

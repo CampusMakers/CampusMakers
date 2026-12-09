@@ -431,11 +431,12 @@ function DailySlotTimeline({
     );
 }
 
-function slotsForDay(day, items) {
+function slotsForDay(day, items, now = Date.now()) {
     return items
         .filter(
             (item) =>
                 item.starts_at &&
+                new Date(item.starts_at).getTime() > now &&
                 dateKey(new Date(item.starts_at)) === day &&
                 item.status !== "Cancelled" &&
                 item.status !== "Unavailable"
@@ -752,6 +753,7 @@ export default function SellerAppointmentManager({
         return saved;
     }
     const [items, setItems] = useState([]);
+    const [now, setNow] = useState(() => Date.now());
     const [cancelledBookings, setCancelledBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -808,6 +810,7 @@ export default function SellerAppointmentManager({
         }
         load();
         const timer = window.setInterval(() => {
+            setNow(Date.now());
             loadAppointments()
                 .then((appointments) => { if (active) setItems(appointments || []); })
                 .catch(() => {});
@@ -822,8 +825,8 @@ export default function SellerAppointmentManager({
     }, [user.id]);
 
     const visibleSlots = useMemo(
-        () => slotsForDay(day, items),
-        [day, items]
+        () => slotsForDay(day, items, now),
+        [day, items, now]
     );
     const calendarDays = useMemo(() => {
         const selected = localDate(day);
@@ -846,7 +849,7 @@ export default function SellerAppointmentManager({
                     index + 1
                 );
                 const key = dateKey(date);
-                const slots = slotsForDay(key, items);
+                const slots = slotsForDay(key, items, now);
                 return {
                     key,
                     number: index + 1,
@@ -858,9 +861,11 @@ export default function SellerAppointmentManager({
                 };
             })
         };
-    }, [day, items]);
+    }, [day, items, now]);
 
     const dismissed = useDismissedItems(user?.id, "seller-appointments");
+    const dismissedCancelled = useDismissedItems(user?.id, "seller-cancelled-appointments");
+    const visibleCancelledBookings = cancelledBookings.filter((booking) => !dismissedCancelled.isHidden(booking));
     const booked = visibleSlots.filter((item) => item.buyer && !dismissed.isHidden(item));
     const available = visibleSlots.filter(
         (item) => !item.buyer && !dismissed.isHidden(item)
@@ -2111,9 +2116,11 @@ export default function SellerAppointmentManager({
                                     No bookings for this day.
                                 </p>
                             )}
-                            {cancelledBookings.length > 0 && <section className="appointment-cancelled-history" aria-label="Cancelled appointments">
+                            <DismissNotice state={dismissedCancelled} />
+                            {visibleCancelledBookings.length > 0 && <section className="appointment-cancelled-history" aria-label="Cancelled appointments">
                                 <h4>Cancelled appointments</h4>
-                                {cancelledBookings.map((booking) => <article key={booking.id}>
+                                {visibleCancelledBookings.map((booking) => <article key={booking.id}>
+                                    <DismissItem item={booking} onDismiss={dismissedCancelled.dismiss} label={`cancelled appointment ${booking.title}`} />
                                     <strong>{booking.title}</strong>
                                     <span>{formatScheduledTime(booking.starts_at, booking.time_zone)} · {booking.buyer}</span>
                                     {booking.cancellation_reason && <p><strong>Reason for cancellation:</strong> {booking.cancellation_reason}</p>}

@@ -1,6 +1,5 @@
 import ActionIcon from "../components/ActionIcon";
 import SaveButton from "../components/SaveButton";
-import EventLinks from "../components/EventLinks";
 import SalePrice from "../components/SalePrice";
 import MediaCarousel from "../components/MediaCarousel";
 import { listingMedia } from "../services/listingApi";
@@ -213,7 +212,6 @@ export default function ProductDetail({
                             )}
                         </div>
                     </div>
-                    <EventLinks events={product.relatedEvents || (product.is_event ? [product] : [])} />
                     {product.availability && (
                         <p className="event-listing-label">
                             {
