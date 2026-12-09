@@ -87,12 +87,12 @@
     gap: 8px;
     width: 100%;
     min-height: 44px;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
     padding: 10px 16px;
     border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: var(--theme-card);
-    color: var(--theme-accent);
+    background: var(--theme-vanilla);
+    color: var(--theme-coffee);
     font: inherit;
     font-size: 13px;
 }
@@ -101,26 +101,24 @@
     line-height: 1;
 }
 .saved-folder-tabs {
-    display: flex;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-    max-width: 100%;
-    padding: 10px 3px 0;
-    overflow-x: auto;
+    width: 100%;
+    padding: 8px 3px 20px;
 }
 .saved-folder-tabs > button {
     position: relative;
     display: flex;
     align-items: center;
     gap: 7px;
-    flex: 0 0 auto;
-    max-width: 180px;
+    min-width: 0;
+    width: 100%;
     min-height: 48px;
     margin-top: 8px;
-    padding: 13px 12px 10px;
+    padding: 13px 10px;
     border: 1px solid var(--theme-border);
-    border-bottom: 0;
-    border-radius: 12px 12px 0 0;
+    border-radius: 12px;
     background: var(--theme-card);
     color: var(--theme-muted);
     font: inherit;
@@ -138,12 +136,14 @@
     border-radius: 6px 6px 0 0;
     background: inherit;
 }
-.saved-folder-tabs > button[aria-selected="true"] {
+.saved-folder-tabs > button[aria-pressed="true"] {
     background: var(--theme-panel);
     color: var(--theme-text);
     font-weight: 600;
+    border-color: var(--theme-accent);
 }
 .saved-folder-tabs > button span {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -161,10 +161,25 @@
     font-size: 10px;
     color: var(--theme-accent);
 }
-.saved-workspace .saved-items-panel {
+.profile-saved-theme .saved-workspace .saved-items-panel {
     min-width: 0;
     min-height: 260px;
-    border-radius: 0 16px 16px 16px;
+    border-radius: 16px;
+    background: var(--theme-powder-pink);
+    color: var(--theme-coffee);
+    --theme-text: var(--theme-coffee);
+    --theme-muted: color-mix(in srgb, var(--theme-coffee) 70%, var(--theme-powder-pink));
+    --theme-accent: var(--theme-cherry);
+    --collection-text: var(--theme-coffee);
+}
+.saved-active-folder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 0 12px;
+    color: var(--theme-muted);
+    font-size: 13px;
 }
 .saved-panel-toolbar {
     display: flex;
@@ -175,14 +190,19 @@
     margin: 0 0 16px;
 }
 .saved-delete-folder {
-    border: 0;
-    background: transparent;
+    border: 1px solid var(--theme-accent);
+    border-radius: 8px;
+    background: var(--theme-card);
     color: var(--theme-accent);
     font: inherit;
-    font-size: 11px;
-    padding: 8px 0;
-    text-decoration: underline;
+    font-size: 12px;
+    padding: 7px 10px;
+    cursor: pointer;
 }
+.saved-delete-folder:disabled { opacity: 0.55; cursor: default; }
+.saved-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.saved-confirm-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--theme-border); border-radius: 8px; background: var(--theme-card); color: var(--theme-text); }
+.saved-confirm-actions .saved-delete-folder { border-color: var(--theme-accent); background: var(--theme-accent); color: var(--theme-accent-text); }
 .saved-workspace .saved-items-grid {
     align-items: start;
     gap: 12px;

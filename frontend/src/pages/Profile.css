@@ -67,6 +67,11 @@
 .profile-icon-button:hover {
     background: var(--theme-panel);
 }
+:root:not([data-theme="dark"]) .profile-toolbar-actions > .profile-icon-button,
+:root:not([data-theme="dark"]) .profile-toolbar-actions > .profile-icon-button:hover {
+    background: var(--theme-vanilla);
+    color: var(--theme-coffee);
+}
 
 .profile-cart-button {
     position: relative;
@@ -354,6 +359,11 @@
 
 .profile-edit-button:hover {
     background: var(--theme-panel);
+}
+:root:not([data-theme="dark"]) .profile-edit-main,
+:root:not([data-theme="dark"]) .profile-edit-main:hover {
+    background: var(--theme-powder-pink);
+    color: var(--theme-coffee);
 }
 
 .edit-profile-avatar {

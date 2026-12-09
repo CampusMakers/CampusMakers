@@ -32,12 +32,12 @@ import {
 
 const router = Router();
 
-// Vite and the API use different ports during development. Photo responses
-// may be embedded across those same-site origins; route authorization below
-// still controls access to pending posts and unlisted listing photos.
+// Capacitor loads the UI from capacitor://localhost or https://localhost.
+// Its media elements need to embed approved files from the HTTPS API origin.
+// The individual GET routes below still enforce media visibility.
 router.use((req, res, next) => {
     if (req.method === "GET") {
-        res.set("Cross-Origin-Resource-Policy", "same-site");
+        res.set("Cross-Origin-Resource-Policy", "cross-origin");
     }
     next();
 });
@@ -134,13 +134,13 @@ router.get(
                  from listing_images i
                  join listings l on l.id = i.listing_id
                  join stores s on s.id = l.store_id
-                 where i.url = $1
+                 where (i.url = $1 or right(i.url, length($3)) = $3)
                    and s.owner_id = $2
                    and l.moderation_status = 'approved'
                    and l.inactive_since is null
                    and s.inactive_since is null
                  limit 1`,
-                [url, ownerId]
+                [url, ownerId, `/api/uploads/listing-photos/${ownerId}/${fileName}`]
             );
 
             if (!visible) {
@@ -152,7 +152,15 @@ router.get(
             listingPhotoKey(ownerId, fileName)
         );
 
-        const type = fileName.toLowerCase().endsWith(".png")
+        const type = fileName.toLowerCase().endsWith(".mp4")
+            ? "video/mp4"
+            : fileName.toLowerCase().endsWith(".mov")
+              ? "video/quicktime"
+              : fileName.toLowerCase().endsWith(".webm")
+                ? "video/webm"
+                : fileName.toLowerCase().endsWith(".heic")
+                  ? "image/heic"
+                  : fileName.toLowerCase().endsWith(".png")
             ? "image/png"
             : fileName.toLowerCase().endsWith(".webp")
               ? "image/webp"
@@ -190,24 +198,24 @@ router.get(
                     `select 1 from posts
                      where author_id=$1
                        and metadata->'collaborator_profiles' @> $2::jsonb
-                       and (media_url=$3 or exists (
+                       and ((media_url=$3 or right(media_url, length($4)) = $4) or exists (
                            select 1 from jsonb_array_elements(
                                case when jsonb_typeof(metadata->'media')='array'
                                    then metadata->'media' else '[]'::jsonb end
-                           ) item where item->>'url'=$3
+                           ) item where item->>'url'=$3 or right(item->>'url', length($4)) = $4
                        ))`,
-                    [ownerId, JSON.stringify([{ id: req.user.id }]), url]
+                    [ownerId, JSON.stringify([{ id: req.user.id }]), url, `/api/uploads/post-media/${ownerId}/${fileName}`]
                 ))) ||
             (await one(
                 `select 1 from posts
                  where author_id=$1 and moderation_status='approved'
-                 and (media_url=$2 or exists (
+                 and ((media_url=$2 or right(media_url, length($3)) = $3) or exists (
                     select 1 from jsonb_array_elements(
                         case when jsonb_typeof(metadata->'media')='array'
                             then metadata->'media' else '[]'::jsonb end
-                    ) item where item->>'url'=$2
+                    ) item where item->>'url'=$2 or right(item->>'url', length($3)) = $3
                  ))`,
-                [ownerId, url]
+                [ownerId, url, `/api/uploads/post-media/${ownerId}/${fileName}`]
             ));
         if (!visible) throw notFound("Media not found");
         const bytes = await getObject(`${ownerId}/${fileName}`);
@@ -242,20 +250,24 @@ router.post(
         const allowedTypes = {
             "image/jpeg": "jpg",
             "image/png": "png",
-            "image/webp": "webp"
+            "image/webp": "webp",
+            "image/heic": "heic",
+            "video/mp4": "mp4",
+            "video/quicktime": "mov",
+            "video/webm": "webm"
         };
 
         const extension = allowedTypes[req.file.mimetype];
 
         if (!extension) {
             throw badRequest(
-                "Listing photos must be JPG, PNG, or WebP."
+                "Listing media must be JPG, PNG, WebP, HEIC, MP4, MOV, or WebM."
             );
         }
 
-        if (req.file.size > 4 * 1024 * 1024) {
+        if (req.file.size > 10 * 1024 * 1024) {
             throw badRequest(
-                "Listing photos must be 4 MB or smaller."
+                "Listing photos and videos must be 10 MB or smaller."
             );
         }
 

@@ -1,5 +1,6 @@
 import { PostCard } from "./Explore Page/Explore";
 import { fromPost } from "../services/postsApi";
+import { mediaUrl } from "../services/mediaUrl";
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import {
@@ -17,8 +18,7 @@ const filters = [
     ["all", "All saved"],
     ["posts", "Posts"],
     ["listings", "Listings"],
-    ["events", "Events"],
-    ["text", "Text posts"]
+    ["events", "Events"]
 ];
 function FolderIcon() {
     return (
@@ -47,6 +47,7 @@ export default function SavedCollection({ userId }) {
     const [creating, setCreating] = useState(false);
     const [folderName, setFolderName] = useState("");
     const [folderBusy, setFolderBusy] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
     useEffect(() => {
         let live = true;
         Promise.all([
@@ -154,10 +155,7 @@ export default function SavedCollection({ userId }) {
     async function deleteFolder() {
         if (
             !selectedFolder ||
-            folderBusy ||
-            !window.confirm(
-                `Delete folder “${selectedFolder.name}”? Your posts and listings will stay saved.`
-            )
+            folderBusy
         )
             return;
         setFolderBusy(true);
@@ -172,6 +170,7 @@ export default function SavedCollection({ userId }) {
                 )
             );
             setActiveFolder("all");
+            setConfirmDelete(false);
         } catch (failure) {
             setFolderError(failure.message);
         } finally {
@@ -210,61 +209,25 @@ export default function SavedCollection({ userId }) {
                 }}>
                 <span aria-hidden="true">+</span> Create folder
             </button>
-            {selectedFolder && (
-                <button
-                    type="button"
-                    className="saved-show-all"
-                    onClick={() => setActiveFolder("all")}>
-                    ← Your saved
-                </button>
-            )}
             <div
                 className="saved-folder-tabs"
-                role="tablist"
-                aria-label="Saved folders"
-                onKeyDown={(event) => {
-                    if (
-                        ![
-                            "ArrowLeft",
-                            "ArrowRight",
-                            "Home",
-                            "End"
-                        ].includes(event.key)
-                    )
-                        return;
-                    event.preventDefault();
-                    const tabs = [
-                        ...event.currentTarget.querySelectorAll(
-                            '[role="tab"]'
-                        )
-                    ];
-                    const index = tabs.indexOf(event.target);
-                    const next =
-                        event.key === "Home"
-                            ? 0
-                            : event.key === "End"
-                              ? tabs.length - 1
-                              : (index +
-                                    (event.key === "ArrowRight"
-                                        ? 1
-                                        : -1) +
-                                    tabs.length) %
-                                tabs.length;
-                    tabs[next]?.click();
-                    tabs[next]?.focus();
-                }}>
+                role="group"
+                aria-label="Saved folders">
                 {folders.map((folder) => (
                     <button
                         type="button"
                         key={folder.id}
-                        role="tab"
-                        aria-selected={
+                        aria-pressed={
                             String(activeFolder) ===
                             String(folder.id)
                         }
                         aria-controls="saved-folder-panel"
                         onClick={() =>
-                            setActiveFolder(String(folder.id))
+                            setActiveFolder((current) =>
+                                String(current) === String(folder.id)
+                                    ? "all"
+                                    : String(folder.id)
+                            )
                         }>
                         <FolderIcon />
                         <span>{folder.name}</span>
@@ -284,18 +247,25 @@ export default function SavedCollection({ userId }) {
             <div
                 className="seller-panel saved-items-panel"
                 id="saved-folder-panel"
-                role="tabpanel"
-                aria-label={
-                    selectedFolder?.name || "Your saved"
-                }>
+                aria-label="Your saved">
                 <div className="profile-panel-heading">
-                    <h3>
-                        {selectedFolder?.name || "Your saved"}
-                    </h3>
+                    <h3>Your saved</h3>
                     <span className="profile-count">
                         {visibleItems.length} items
                     </span>
                 </div>
+                {selectedFolder && (
+                    <div className="saved-active-folder">
+                        <span>Showing {selectedFolder.name}</span>
+                        <button
+                            type="button"
+                            className="saved-delete-folder"
+                            disabled={folderBusy}
+                            onClick={() => setConfirmDelete(true)}>
+                            Delete folder
+                        </button>
+                    </div>
+                )}
                 <div className="saved-panel-toolbar">
                     <CalendarFilter
                         label="Saved"
@@ -303,15 +273,6 @@ export default function SavedCollection({ userId }) {
                         onChange={setFilter}
                         options={filters}
                     />
-                    {selectedFolder && (
-                        <button
-                            type="button"
-                            className="saved-delete-folder"
-                            disabled={folderBusy}
-                            onClick={deleteFolder}>
-                            Delete folder
-                        </button>
-                    )}
                 </div>
                 {loading && (
                     <p role="status">Loading saved items…</p>
@@ -380,9 +341,7 @@ export default function SavedCollection({ userId }) {
                                             ?.url ? (
                                             <img
                                                 src={
-                                                    item
-                                                        .images[0]
-                                                        .url
+                                                    mediaUrl(item.images[0].url)
                                                 }
                                                 alt=""
                                                 className="saved-collection-image"
@@ -422,6 +381,18 @@ export default function SavedCollection({ userId }) {
                     ))}
                 </div>
             </div>
+            {confirmDelete && selectedFolder && (
+                <DraftsDialog
+                    label="Confirm folder deletion"
+                    title="Delete folder?"
+                    onClose={() => setConfirmDelete(false)}>
+                    <p>Delete “{selectedFolder.name}”? Your posts and listings will stay saved.</p>
+                    <div className="saved-confirm-actions">
+                        <button type="button" onClick={() => setConfirmDelete(false)} disabled={folderBusy}>Cancel</button>
+                        <button type="button" className="saved-delete-folder" onClick={deleteFolder} disabled={folderBusy}>{folderBusy ? "Deleting…" : "Delete folder"}</button>
+                    </div>
+                </DraftsDialog>
+            )}
             {creating && (
                 <DraftsDialog
                     title="Create folder"

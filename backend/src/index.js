@@ -7,4 +7,13 @@ const PORT = 4000;
 
 app.listen(PORT);
 
-export default httpServerHandler({ port: PORT });
+const apiHandler = httpServerHandler({ port: PORT });
+
+export default {
+    fetch(request, env, context) {
+        if (new URL(request.url).pathname.startsWith("/api/")) {
+            return apiHandler.fetch(request, env, context);
+        }
+        return env.ASSETS.fetch(request);
+    }
+};

@@ -1,4 +1,55 @@
 /* Buyer cancellation prompt matches Campus Makers' warm UI. */
+.seller-order-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+}
+.seller-order-details { min-width: 0; overflow-wrap: anywhere; }
+.seller-order-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 76px;
+}
+.seller-order-actions > button {
+    min-height: 36px;
+    padding: 7px 9px;
+    border: 1px solid var(--theme-border);
+    border-radius: 9px;
+    background: var(--theme-card);
+    color: var(--theme-accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.seller-order-actions > button:disabled { opacity: .5; cursor: wait; }
+.seller-order-cancel-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2300;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--theme-coffee) 55%, transparent);
+}
+.seller-order-cancel-dialog {
+    width: min(100%, 420px);
+    box-sizing: border-box;
+    padding: 22px;
+    border: 1px solid var(--theme-border);
+    border-radius: 16px;
+    background: var(--theme-card);
+    color: var(--theme-text);
+    box-shadow: 0 12px 36px color-mix(in srgb, var(--theme-shadow) 25%, transparent);
+}
+.seller-order-cancel-dialog h3 { margin: 0 0 10px; }
+.seller-order-cancel-dialog p { line-height: 1.5; }
+.seller-order-cancel-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.seller-order-cancel-dialog-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--theme-border); border-radius: 9px; background: var(--theme-card); color: var(--theme-accent); font: inherit; cursor: pointer; }
+.seller-order-cancel-dialog-actions .seller-order-cancel-confirm { background: var(--theme-accent); color: var(--theme-accent-text); }
+.seller-order-cancel-dialog-actions button:disabled { opacity: .5; cursor: wait; }
 .buyer-order-cancel-form {
     display: grid;
     gap: 10px;

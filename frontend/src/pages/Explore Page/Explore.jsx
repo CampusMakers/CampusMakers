@@ -1,3 +1,4 @@
+import ActionIcon from "../../components/ActionIcon";
 import CalendarFilter from "../../components/CalendarFilter";
 import EventLinks from "../../components/EventLinks";
 import MediaCarousel from "../../components/MediaCarousel";
@@ -1009,6 +1010,7 @@ export function PostDetail({
         : null;
     useEffect(() => {
         if (!profileFeed || embedded) return;
+        if (newestFirst(profileFeed)[0]?.id === post.id) return;
         document
             .getElementById(`profile-post-${post.id}`)
             ?.scrollIntoView({
@@ -1222,7 +1224,7 @@ export function PostDetail({
                                 }
                             }}>
                             <span className="explore-heart">
-                                {liked ? "♥" : "♡"}
+                                <ActionIcon name="heart" filled={liked} />
                             </span>
                             {likeCount}
                         </button>

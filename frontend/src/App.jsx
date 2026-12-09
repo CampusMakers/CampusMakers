@@ -3,6 +3,7 @@ import SellerAppointmentManager from "./pages/SellerAppointmentManager";
 import BuyerAppointments from "./pages/BuyerAppointments";
 import Notifications from "./pages/Notifications";
 import { useNotifications } from "./services/useNotifications";
+import { usePullToRefresh } from "./services/usePullToRefresh";
 import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
 import {
@@ -160,6 +161,7 @@ function Icon({ name, theme }) {
 }
 
 function App() {
+    const pullDistance = usePullToRefresh();
     const [theme, setCurrentTheme] = useState(getTheme);
     useEffect(() => {
         const syncTheme = (event) => setCurrentTheme(event.detail || getTheme());
@@ -707,11 +709,18 @@ function App() {
     const profileFeedPosts = profileFeedUser
         ? [...publishedPosts].filter(
               (post) =>
-                  (post.creator === profileFeedUser ||
+                  (post.id === selectedPost?.id ||
+                      post.creator?.toLowerCase() === profileFeedUser.toLowerCase() ||
                       post.collaborators?.includes(
                           profileFeedUser
                       )) &&
                   post.type !== "listing"
+          ).concat(
+              selectedPost?.type !== "listing" &&
+              selectedPost &&
+              !publishedPosts.some((post) => post.id === selectedPost.id)
+                  ? [selectedPost]
+                  : []
           )
         : null;
     const ownUsername = (
@@ -736,6 +745,11 @@ function App() {
     return (
         <div
             className={`app-shell${page === "Profile" ? " app-profile-scroll" : ""}`}>
+            {pullDistance > 0 && (
+                <div className="pull-refresh-indicator" style={{ transform: `translateY(${Math.min(pullDistance - 46, 68)}px)` }} role="status">
+                    {pullDistance >= 88 ? "Release to refresh" : "Pull to refresh"}
+                </div>
+            )}
             <header className="brand">
                 <a
                     className="brand-home"
@@ -1039,14 +1053,9 @@ function App() {
                         }}
                     />
                 )}
-                {page === "Profile" && loading && (
-                    <p role="status">Checking your session…</p>
-                )}
                 {page === "Login" &&
                     (loading ? (
-                        <p role="status">
-                            Checking your session…
-                        </p>
+                        null
                     ) : (
                         <Login />
                     ))}
@@ -1077,6 +1086,7 @@ function App() {
                             page === item ? "page" : undefined
                         }>
                         <Icon name={item} theme={theme} />
+                        {item === "Home" && activity.hasUnseenNotifications && <span className="nav-unread-dot" role="status" aria-label="New notifications" />}
                         {item === "Profile" && activity.unreadMessages > 0 && <span className="nav-unread-dot" role="status" aria-label="Unread messages" />}
                     </a>
                 ))}

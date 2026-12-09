@@ -25,6 +25,7 @@ export default function OrderHistory({
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(null);
     const [cancellingId, setCancellingId] = useState(null);
+    const [sellerOrderToCancel, setSellerOrderToCancel] = useState(null);
     const [cancelReason, setCancelReason] = useState("");
     const [cancelDetails, setCancelDetails] = useState("");
 
@@ -59,14 +60,6 @@ export default function OrderHistory({
         event.preventDefault();
         if (busy !== null || !cancelReason) return;
         if (cancelReason === "other" && !cancelDetails.trim()) return;
-        if (
-            !window.confirm(
-                "Cancel this order? This cannot be undone. The items will return to inventory."
-            )
-        ) {
-            return;
-        }
-
         setBusy(orderId);
         setError("");
         try {
@@ -87,6 +80,26 @@ export default function OrderHistory({
             closeCancellation();
         } catch (e) {
             setError(e.message || "Unable to cancel this order.");
+        } finally {
+            setBusy(null);
+        }
+    }
+
+    async function updateSellerOrder(order, status) {
+        if (busy !== null) return;
+        setBusy(order.id);
+        setError("");
+        try {
+            const updated = await api(`/orders/${order.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ status })
+            });
+            setOrders((current) => current.map((item) =>
+                item.id === updated.id ? updated : item
+            ));
+            if (status === "cancelled") setSellerOrderToCancel(null);
+        } catch (e) {
+            setError(e.message || "Unable to update this order.");
         } finally {
             setBusy(null);
         }
@@ -121,10 +134,14 @@ export default function OrderHistory({
                     className="buyer-purchase-card"
                     key={order.id}>
                     <DismissItem item={order} onDismiss={dismissed.dismiss} label={`order ${order.orderNumber || order.id}`} />
+                    <div className={role === "seller" ? "seller-order-layout" : undefined}>
+                    <div className="seller-order-details">
                     <h4>
                         {order.orderNumber}
                         <span className="profile-order-status">
-                            {order.status.replaceAll("_", " ")}
+                            {order.status === "scheduled" && !order.pickupAt
+                                ? "confirmed"
+                                : order.status.replaceAll("_", " ")}
                         </span>
                     </h4>
                     <p>
@@ -153,51 +170,17 @@ export default function OrderHistory({
                             <strong>{order.pickupPin}</strong>
                         </p>
                     )}
+                    </div>
                     {role === "seller" &&
                         !["completed", "cancelled"].includes(
                             order.status
                         ) && (
-                            <button
-                                disabled={busy === order.id}
-                                onClick={async () => {
-                                    if (
-                                        !window.confirm(
-                                            "Cancel this order? The items will be returned to inventory."
-                                        )
-                                    )
-                                        return;
-                                    setBusy(order.id);
-                                    setError("");
-                                    try {
-                                        const updated =
-                                            await api(
-                                                `/orders/${order.id}`,
-                                                {
-                                                    method: "PATCH",
-                                                    body: JSON.stringify(
-                                                        {
-                                                            status: "cancelled"
-                                                        }
-                                                    )
-                                                }
-                                            );
-                                        setOrders((current) =>
-                                            current.map((o) =>
-                                                o.id ===
-                                                updated.id
-                                                    ? updated
-                                                    : o
-                                            )
-                                        );
-                                    } catch (e) {
-                                        setError(e.message);
-                                    } finally {
-                                        setBusy(null);
-                                    }
-                                }}>
-                                Cancel order
-                            </button>
+                            <div className="seller-order-actions">
+                                {order.status === "pending" && <button type="button" disabled={busy !== null} onClick={() => updateSellerOrder(order, "scheduled")}>Confirm</button>}
+                                <button type="button" disabled={busy !== null} onClick={() => { setError(""); setSellerOrderToCancel(order); }}>Cancel</button>
+                            </div>
                         )}
+                    </div>
                     {role === "buyer" &&
                         ["pending", "scheduled"].includes(order.status) &&
                         !order.paidAt &&
@@ -289,6 +272,19 @@ export default function OrderHistory({
                         )}
                 </article>
             ))}
+            {sellerOrderToCancel && (
+                <div className="seller-order-cancel-backdrop" onClick={() => { if (busy === null) setSellerOrderToCancel(null); }}>
+                    <section className="seller-order-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="seller-order-cancel-title" aria-describedby="seller-order-cancel-description" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape" && busy === null) setSellerOrderToCancel(null); }}>
+                        <h3 id="seller-order-cancel-title">Cancel order?</h3>
+                        <p id="seller-order-cancel-description">This will cancel order {sellerOrderToCancel.orderNumber} and return its items to inventory.</p>
+                        {error && <p role="alert">{error}</p>}
+                        <div className="seller-order-cancel-dialog-actions">
+                            <button type="button" autoFocus disabled={busy !== null} onClick={() => setSellerOrderToCancel(null)}>Keep order</button>
+                            <button type="button" className="seller-order-cancel-confirm" disabled={busy !== null} onClick={() => updateSellerOrder(sellerOrderToCancel, "cancelled")}>{busy === sellerOrderToCancel.id ? "Cancelling…" : "Cancel order"}</button>
+                        </div>
+                    </section>
+                </div>
+            )}
         </section>
     );
 }

@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import {
     useCallback,
     useEffect,
@@ -8,6 +9,7 @@ import "./Settings.css";
 import { getTheme, setTheme } from "../services/theme";
 import { signOut } from "../services/authApi";
 import { api } from "../services/api";
+import { mediaUrl } from "../services/mediaUrl";
 import { getSellerReviews } from "../services/sellerApi";
 import {
     getMyComments,
@@ -32,51 +34,51 @@ const sections = [
         title: "Account Information",
         description:
             "View your profile and school information.",
-        icon: "👤"
+        icon: "user"
     },
     {
         id: "activities",
         title: "Manage Activities",
         description:
             "Manage comments, replies, ratings, and liked posts.",
-        icon: "☷"
+        icon: "list"
     },
     {
         id: "tags",
         title: "Following Tags",
         description: "Manage the topics you follow.",
-        icon: "#"
+        icon: "tag"
     },
     {
         id: "report",
         title: "Report a Problem",
         description:
             "Report a product, user, or technical issue.",
-        icon: "⚑"
+        icon: "flag"
     },
     {
         id: "about",
         title: "About Us",
         description: "Learn more about Campus Makers.",
-        icon: "ⓘ"
+        icon: "info"
     },
     {
         id: "contact",
         title: "Contact Us",
         description: "Get help or send feedback.",
-        icon: "✉"
+        icon: "message"
     },
     {
         id: "logout",
         title: "Log Out",
         description: "Sign out of your account.",
-        icon: "↪"
+        icon: "logout"
     },
     {
         id: "delete",
         title: "Delete Account",
         description: "Manage account deletion.",
-        icon: "✕"
+        icon: "close"
     }
 ];
 
@@ -1126,7 +1128,7 @@ function Settings({ onBack, profile, email, user }) {
             {activeSection === null && (
                 <div className="settings-header">
                     <div className="settings-header-icon">
-                        ⚙
+                        <ActionIcon name="settings" size={36} />
                     </div>
                     <h2>Settings</h2>
                     <p>
@@ -1180,7 +1182,7 @@ function Settings({ onBack, profile, email, user }) {
                                     setFeedback("");
                                 }}>
                                 <span className="settings-menu-icon">
-                                    {section.icon}
+                                    <ActionIcon name={section.icon} />
                                 </span>
 
                                 <span className="settings-menu-text">
@@ -1912,10 +1914,7 @@ function Settings({ onBack, profile, email, user }) {
                                                                             star
                                                                         )
                                                                     }>
-                                                                    {star <=
-                                                                    item.rating
-                                                                        ? "★"
-                                                                        : "☆"}
+                                                                    <ActionIcon name="star" filled={star <= item.rating} />
                                                                 </button>
                                                             )
                                                         )}
@@ -2043,7 +2042,7 @@ function Settings({ onBack, profile, email, user }) {
                                                         post.mediaUrl && (
                                                             <img
                                                                 src={
-                                                                    post.mediaUrl
+                                                                    mediaUrl(post.mediaUrl)
                                                                 }
                                                                 alt={
                                                                     post.caption ||
@@ -2064,7 +2063,7 @@ function Settings({ onBack, profile, email, user }) {
                                                         post.mediaUrl && (
                                                             <video
                                                                 src={
-                                                                    post.mediaUrl
+                                                                    mediaUrl(post.mediaUrl)
                                                                 }
                                                                 controls
                                                                 preload="metadata"

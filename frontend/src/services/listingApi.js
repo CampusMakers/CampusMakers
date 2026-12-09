@@ -1,4 +1,5 @@
 import { authFetch } from "./authApi";
+import { mediaUrl } from "./mediaUrl";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(
     /\/$/,
@@ -47,7 +48,7 @@ export function toSellerListing(listing) {
         tags: Array.isArray(listing.tags) ? listing.tags : [],
         isDraft: Boolean(listing.isDraft),
         images: (listing.images || []).map(
-            (image) => image.url
+            (image) => mediaUrl(image.url)
         ),
         status: listing.isDraft
             ? "Draft"
@@ -134,14 +135,15 @@ export async function uploadListingPhoto(file) {
     const allowedTypes = [
         "image/jpeg",
         "image/png",
-        "image/webp"
+        "image/webp",
+        "image/heic"
     ];
     if (!allowedTypes.includes(file.type)) {
-        throw new Error("Choose a JPG, PNG, or WebP image.");
+        throw new Error("Choose a JPG, PNG, WebP, or HEIC image.");
     }
-    if (file.size > 4 * 1024 * 1024) {
+    if (file.size > 10 * 1024 * 1024) {
         throw new Error(
-            "Listing photos must be 4 MB or smaller."
+            "Listing photos must be 10 MB or smaller."
         );
     }
 
@@ -169,11 +171,11 @@ export async function uploadListingPhoto(file) {
 }
 
 export async function uploadListingVideo(file) {
-    if (!["video/mp4", "video/webm"].includes(file.type)) throw new Error("Choose an MP4 or WebM video.");
+    if (!["video/mp4", "video/quicktime", "video/webm"].includes(file.type)) throw new Error("Choose an MP4, MOV, or WebM video.");
     if (file.size > 10 * 1024 * 1024) throw new Error("Videos must be 10 MB or smaller.");
     const form = new FormData();
     form.append("file", file);
-    const response = await authFetch(`${API_ORIGIN}/api/uploads`, { method: "POST", body: form });
+    const response = await authFetch(`${API_ORIGIN}/api/uploads/listing-photos`, { method: "POST", body: form });
     const payload = await readResponse(response, "Unable to upload listing video.");
     return payload.data.url;
 }
@@ -195,7 +197,7 @@ export async function getListingCategories() {
 /** Published listings for Home and Explore (drafts are filtered by API). */
 export const listingMedia = (images = []) => images.map((image) => {
     const url = typeof image === "string" ? image : image.url;
-    return { url, type: /\.(mp4|webm)(\?|$)/i.test(url) ? "video" : "image" };
+    return { url, type: /\.(mp4|mov|webm)(\?|$)/i.test(url) ? "video" : "image" };
 });
 
 export async function getPublicListings(query = "") {

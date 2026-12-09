@@ -1,6 +1,7 @@
 .app-shell {
     width: 100%;
     max-width: 480px;
+    box-sizing: border-box;
     min-height: 100svh;
     min-height: 100dvh;
     padding-top: 0;
@@ -13,6 +14,21 @@
         104px + env(safe-area-inset-bottom, 0px)
     );
     box-shadow: 0 0 64px color-mix(in srgb, var(--theme-shadow) 6%, transparent);
+}
+.pull-refresh-indicator {
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 1100;
+    padding: 8px 14px;
+    border: 1px solid var(--theme-border);
+    border-radius: 999px;
+    background: var(--theme-vanilla);
+    color: var(--theme-coffee);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--theme-shadow) 15%, transparent);
+    font-size: 12px;
+    pointer-events: none;
+    translate: -50% 0;
 }
 .app-profile-scroll {
     display: flex;
@@ -44,6 +60,8 @@
 /* Full-width wordmark, kept shallow so the feed stays in view. */
 .brand {
     position: relative;
+    width: 100%;
+    box-sizing: border-box;
     padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 20px;
     background: var(--theme-header);
     border-bottom: 1px solid var(--theme-border);

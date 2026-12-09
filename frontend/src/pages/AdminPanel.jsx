@@ -10,6 +10,7 @@ const reasons = [
     "Other"
 ];
 export default function AdminPanel() {
+    const [activeTab, setActiveTab] = useState("reports");
     const [queue, setQueue] = useState({
         posts: [],
         listings: [],
@@ -155,18 +156,36 @@ export default function AdminPanel() {
     }
     return (
         <section className="admin-panel">
-            <div className="admin-heading">
-                <h2>Community administration</h2>
-                {queue.pendingCount > 0 && (
-                    <span
-                        className="admin-notification"
-                        role="status"
-                        aria-label={`${queue.pendingCount} items awaiting approval`}>
-                        {queue.pendingCount}
-                    </span>
-                )}
+            <h2>Community administration</h2>
+            <div className="admin-tabs" role="tablist" aria-label="Administration sections">
+                {[
+                    ["reports", "Reports"],
+                    ["approvals", "Approvals"],
+                    ["admins", "Admins"]
+                ].map(([id, label]) => (
+                    <button
+                        key={id}
+                        id={`admin-tab-${id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === id}
+                        aria-controls={`admin-panel-${id}`}
+                        onClick={() => setActiveTab(id)}>
+                        {label}
+                        {((id === "reports" && reports.length > 0) ||
+                            (id === "approvals" && queue.pendingCount > 0)) && (
+                            <span
+                                className="admin-tab-dot"
+                                role="status"
+                                aria-label={id === "reports"
+                                    ? `${reports.length} unresolved reports`
+                                    : `${queue.pendingCount} items awaiting approval`}
+                            />
+                        )}
+                    </button>
+                ))}
             </div>
-            <p>
+            {activeTab === "approvals" && <div><p>
                 New content needs one admin approval.
                 Reevaluation needs two distinct admin approvals
                 (a majority of three). Rejections require an
@@ -174,8 +193,9 @@ export default function AdminPanel() {
                 once; a second rejection is final.
             </p>
             {error && <p role="alert">{error}</p>}
+            </div>}
             {/* Reports submitted through Settings. */}
-            <section className="admin-reports">
+            {activeTab === "reports" && <section className="admin-reports" id="admin-panel-reports" role="tabpanel" aria-labelledby="admin-tab-reports">
                 <h3>User Reports</h3>
                 <p>
                     Resolved reports are removed from this list
@@ -256,9 +276,9 @@ export default function AdminPanel() {
                             )}
                         </article>
                     ))}
-            </section>
-            {["posts", "listings", "events"].map((kind) => (
-                <section key={kind}>
+            </section>}
+            {activeTab === "approvals" && <div id="admin-panel-approvals" role="tabpanel" aria-labelledby="admin-tab-approvals">{["posts", "listings", "events"].map((kind) => (
+                <section key={kind} className="admin-approval-group">
                     <h3>
                         {kind === "posts"
                             ? "Posts awaiting approval"
@@ -483,8 +503,8 @@ export default function AdminPanel() {
                         </article>
                     ))}
                 </section>
-            ))}
-            <AdminMembers />
+            ))}</div>}
+            {activeTab === "admins" && <section id="admin-panel-admins" role="tabpanel" aria-labelledby="admin-tab-admins"><AdminMembers /></section>}
         </section>
     );
 }

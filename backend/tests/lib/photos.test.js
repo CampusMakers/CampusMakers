@@ -21,6 +21,8 @@ describe("listing photos", () => {
     it("builds keys and URLs from the base origin", () => {
         assert.equal(listingPhotoKey("u1", file), `listing-photos/u1/${file}`);
         assert.equal(listingPhotoUrl(base, "u1", file), `https://api.example.com/api/uploads/listing-photos/u1/${file}`);
+        const video = file.replace(".webp", ".mov");
+        assert.equal(listingPhotoKey("u1", video), `listing-photos/u1/${video}`);
     });
     it("throws on invalid paths", () => {
         assert.throws(() => listingPhotoKey("u/1", file), /Invalid listing photo path/);

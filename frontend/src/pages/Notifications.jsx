@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./Notifications.css";
+import { getNotificationPermission, requestNotificationPermission } from "../services/deviceNotifications";
 const filters = [
     "All",
     "Orders",
@@ -29,6 +30,19 @@ export default function Notifications({
     }, [markSeen]);
     const [now] = useState(() => Date.now());
     const [filter, setFilter] = useState("All");
+    const [permission, setPermission] = useState("checking");
+    useEffect(() => {
+        let active = true;
+        const refresh = () => getNotificationPermission().then((status) => {
+            if (active) setPermission(status);
+        });
+        refresh();
+        window.addEventListener("focus", refresh);
+        return () => {
+            active = false;
+            window.removeEventListener("focus", refresh);
+        };
+    }, []);
     if (!user)
         return (
             <section className="notifications-page">
@@ -67,6 +81,9 @@ export default function Notifications({
                 Your bookings, conversations, and campus
                 activity.
             </p>
+            {permission === "default" && <button type="button" className="notification-permission" onClick={async () => setPermission(await requestNotificationPermission())}>Enable device notifications</button>}
+            {permission === "granted" && <p>Device notification permission is enabled.</p>}
+            {permission === "denied" && <p>Notifications are blocked. You can enable them in your device or browser settings.</p>}
             <div
                 className="notification-filters"
                 aria-label="Notification filters">

@@ -1839,9 +1839,10 @@ export function PostComposer({
                                 )}
                             </fieldset>
                             <div className="post-hashtags">
-                                <label>
-                                    Hashtags
+                                <label htmlFor="post-hashtag-input">Hashtags</label>
+                                <div className="post-hashtag-entry">
                                     <input
+                                        id="post-hashtag-input"
                                         value={hashtagInput}
                                         onChange={(event) =>
                                             setHashtagInput(
@@ -1861,10 +1862,11 @@ export function PostComposer({
                                                 addHashtags();
                                             }
                                         }}
-                                        placeholder="Type a hashtag and press Enter"
+                                        placeholder="Type a hashtag"
                                         maxLength={400}
                                     />
-                                </label>
+                                    <button type="button" aria-label="Add hashtag" title="Add hashtag" onClick={addHashtags} disabled={!hashtagInput.trim()}>+</button>
+                                </div>
                                 <div className="post-hashtag-chips">
                                     {hashtags.map((tag) => (
                                         <span key={tag}>

@@ -42,6 +42,12 @@ router.get("/bookings/mine", requireAuth, validate({ query: z.object({ seller: u
         order by (b.status='Cancelled'), (b.data->>'starts_at')::timestamptz`, [req.user.id, req.data.query.seller ?? null]);
     res.json({ data: rows.map(bookingRow) });
 });
+router.get("/bookings/seller/cancelled", requireSeller, async (req, res) => {
+    const rows = await many(`select * from appointment_bookings
+        where seller_id=$1 and status='Cancelled'
+        order by updated_at desc limit 100`, [req.user.id]);
+    res.json({ data: rows.map(bookingRow) });
+});
 router.post("/:id/book", requireAuth, validate({ params: idParam, body: z.object({ answers }) }), async(req,res) => {
     const data = await transaction(client => bookSlot(client, { id: req.data.params.id, buyerId: req.user.id, ...req.data.body }));
     res.status(201).json({ data });

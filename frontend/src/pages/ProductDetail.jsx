@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import SaveButton from "../components/SaveButton";
 import EventLinks from "../components/EventLinks";
 import SalePrice from "../components/SalePrice";
@@ -121,7 +122,6 @@ export default function ProductDetail({
                 ← {backLabel}
             </button>
             <article className="explore-post-detail product-detail-card">
-                <SaveButton item={{ ...product, type: "listing" }} viewerId={viewerId || user?.id} />
                 <button
                     type="button"
                     className="explore-creator-link product-creator"
@@ -299,8 +299,8 @@ export default function ProductDetail({
                                                 <span aria-hidden="true">
                                                     {star <=
                                                     selectedRating
-                                                        ? "★"
-                                                        : "☆"}
+                                                        ? <ActionIcon name="star" filled />
+                                                        : <ActionIcon name="star" />}
                                                 </span>
                                                 <span className="product-rating-sr-only">
                                                     {star}{" "}
@@ -412,10 +412,11 @@ export default function ProductDetail({
                                 })
                             }>
                             <span className="explore-heart">
-                                {activity.liked ? "♥" : "♡"}
+                                <ActionIcon name="heart" filled={activity.liked} />
                             </span>{" "}
                             {activity.liked ? "Liked" : "Like"}
                         </button>
+                        <SaveButton item={{ ...product, type: "listing" }} viewerId={viewerId || user?.id} />
                         <span>
                             {commentCount}{" "}
                             {commentCount === 1

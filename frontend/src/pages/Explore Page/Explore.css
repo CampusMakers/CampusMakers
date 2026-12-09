@@ -1450,17 +1450,28 @@
 }
 .explore-profile-full-feed {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 30px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 .explore-profile-full-feed > .explore-back {
     justify-self: start;
     position: sticky;
     z-index: 3;
-    top: 10px;
+    top: max(44px, calc(12px + env(safe-area-inset-top, 0px)));
     margin-bottom: -14px;
 }
 .explore-profile-full-card {
+    min-width: 0;
+    max-width: 100%;
     scroll-margin-top: 16px;
+}
+.explore-profile-full-card .explore-post-detail {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 @media (max-width: 560px) {
     .explore-page {
