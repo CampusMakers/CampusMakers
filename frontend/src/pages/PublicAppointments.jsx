@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bookAppointment, loadSellerAppointmentOverview } from "../services/appointmentsApi";
 import { usePreviewUser } from "../services/usePreviewUser";
 import { requestLogin } from "../services/loginFlow";
@@ -13,10 +13,10 @@ const dayKey = (value) => {
 const timeLabel = (value) => new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 const scheduleTimeLabel = (value) => value ? timeLabel(`2000-01-01T${value}`) : "";
 
-export default function PublicAppointments({ username }) {
+export default function PublicAppointments({ username, initialAppointmentId, initialDay }) {
     const { user } = usePreviewUser();
     const [overview, setOverview] = useState({ schedule: {}, slots: [] });
-    const [selectedDay, setSelectedDay] = useState("");
+    const [selectedDay, setSelectedDay] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(initialDay || "") ? initialDay : "");
     const [showCalendar, setShowCalendar] = useState(false);
     const [details, setDetails] = useState(null);
     const [booking, setBooking] = useState(null);
@@ -26,13 +26,19 @@ export default function PublicAppointments({ username }) {
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [attempt, setAttempt] = useState(0);
+    const focusedSlot = useRef(null);
     useEffect(() => {
         let active = true;
         const load = () => loadSellerAppointmentOverview(username)
             .then((data) => {
                 if (!active) return;
                 setOverview(data);
-                setSelectedDay((current) => current || dayKey(data.slots[0]?.starts_at || new Date()));
+                const target = data.slots.find(slot => String(slot.id) === initialAppointmentId);
+                setSelectedDay((current) => current || dayKey(target?.starts_at || data.slots[0]?.starts_at || new Date()));
+                if (!focusedSlot.current && target) {
+                    setSelectedDay(dayKey(target.starts_at));
+                    setDetails(target.id);
+                }
                 setError("");
             })
             .catch((failure) => { if (active) setError(failure.message); })
@@ -41,7 +47,15 @@ export default function PublicAppointments({ username }) {
         const timer = window.setInterval(load, 30000);
         window.addEventListener("focus", load);
         return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", load); };
-    }, [username, attempt]);
+    }, [username, attempt, initialAppointmentId]);
+    useEffect(() => {
+        if (loading || !initialAppointmentId || focusedSlot.current) return;
+        const target = document.getElementById(`public-appointment-${initialAppointmentId}`);
+        if (!target) return;
+        target.scrollIntoView({ block: "center" });
+        target.focus({ preventScroll: true });
+        focusedSlot.current = initialAppointmentId;
+    }, [loading, overview, selectedDay, initialAppointmentId]);
     const refresh = () => setAttempt((current) => current + 1);
     const daySlots = overview.slots.filter((slot) => dayKey(slot.starts_at) === selectedDay);
     const schedule = overview.schedule || {};
@@ -60,7 +74,7 @@ export default function PublicAppointments({ username }) {
         setSelectedDay(dayKey(next));
     };
     const renderSlots = (slots, available) => <div className="appointment-slot-list">
-        {slots.length ? slots.map((slot) => <article className="appointment-slot" key={slot.id}>
+        {slots.length ? slots.map((slot) => <article className="appointment-slot" key={slot.id} id={`public-appointment-${slot.id}`} tabIndex={-1}>
             <div className="appointment-slot-time"><strong>{timeLabel(slot.starts_at)}</strong><span>{timeLabel(slot.ends_at)}</span></div>
             <div className="appointment-slot-content"><strong>{slot.title}</strong>
                 <button type="button" className="appointment-details-button"

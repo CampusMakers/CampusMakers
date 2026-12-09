@@ -57,6 +57,7 @@ export function useNotifications(userId) {
         refresh();
         const timer = window.setInterval(refresh, 15000);
         window.addEventListener("focus", refresh);
+        window.addEventListener("hashchange", refresh);
         window.addEventListener(
             "campus-makers-messages",
             refresh
@@ -65,6 +66,7 @@ export function useNotifications(userId) {
             live = false;
             clearInterval(timer);
             window.removeEventListener("focus", refresh);
+            window.removeEventListener("hashchange", refresh);
             window.removeEventListener(
                 "campus-makers-messages",
                 refresh

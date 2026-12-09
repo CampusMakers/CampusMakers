@@ -1,3 +1,4 @@
+import { needsNotificationAction } from "../services/notificationReadState";
 import { useEffect, useState } from "react";
 import "./Notifications.css";
 import { getNotificationPermission, requestNotificationPermission } from "../services/deviceNotifications";
@@ -95,6 +96,9 @@ export default function Notifications({
                         aria-pressed={filter === label}
                         onClick={() => setFilter(label)}>
                         {label}
+                        {items.some(item => needsNotificationAction(item) && (label === "All" || item.category === label)) && (
+                            <span className="notification-action-dot" role="img" aria-label="Action required" />
+                        )}
                     </button>
                 ))}
             </div>
@@ -121,6 +125,7 @@ export default function Notifications({
                             </span>
                             <span>
                                 <strong>{item.title}</strong>
+                                {needsNotificationAction(item) && <span className="notification-action-label"><span className="notification-action-dot" aria-hidden="true" />Action required</span>}
                                 <small>
                                     {new Date(
                                         item.createdAt

@@ -83,3 +83,21 @@ test("action notifications target the owner and link to the approval controls", 
         assert.ok(sql.includes(`v.kind='${kind}'`));
     }
 });
+
+test("approval notifications use existing post and event timestamp columns", async () => {
+    calls = [];
+    await request(app).get("/notifications").set("x-user", "admin").expect(200);
+    // Posts and events have created_at, but no updated_at in our schema.
+    // One invalid UNION branch prevents every notification category loading.
+    assert.doesNotMatch(calls[0].sql, /[pe]\.updated_at/);
+    assert.match(calls[0].sql, /p\.created_at, '#admin-approvals\/posts\/'/);
+    assert.match(calls[0].sql, /e\.created_at, '#admin-approvals\/events\/'/);
+});
+
+test("appointment actions appear in Approvals while status history keeps its category", async () => {
+    calls = [];
+    await request(app).get("/notifications").set("x-user", "seller").expect(200);
+    assert.match(calls[0].sql, /select 'action-booking-'[^\n]+, 'Approvals'/);
+    assert.match(calls[0].sql, /select 'action-reschedule-'[^\n]+, 'Approvals'/);
+    assert.match(calls[0].sql, /select 'status-' \|\| n.id, n.category, n.title/);
+});

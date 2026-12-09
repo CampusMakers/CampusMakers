@@ -1,3 +1,4 @@
+import PublicAppointments from "./pages/PublicAppointments";
 import AdminPanel from "./pages/AdminPanel";
 import OrderHistory from "./pages/OrderHistory";
 import { composerEvents } from "./services/composerEvents";
@@ -16,6 +17,7 @@ import {
 } from "react";
 import PasswordRecovery from "./pages/PasswordRecovery";
 import "./App.css";
+import "./pages/AccountDetails.css";
 import VerifySeller from "./pages/VerifySeller";
 import { previewStore } from "./services/previewStore";
 import Profile from "./pages/Profile";
@@ -108,6 +110,7 @@ const currentPage = () => {
         .toLowerCase()
         .split(/[/?]/)[0];
     if (!slug) return "Home";
+    if (slug === "seller-availability") return "SellerAvailability";
     if (slug === "seller-appointment") return "SellerAppointmentDetails";
     if (slug === "seller-orders") return "SellerOrderDetails";
     if (slug === "admin-approvals") return "AdminApprovals";
@@ -808,14 +811,27 @@ function App() {
                         onBack={() => goBack("cart")}
                     />
                 )}
-                {page === "SellerAppointmentDetails" && <section className="seller-appointment-details"><button className="profile-section-button" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
-                {page === "BookingDetails" && <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} onBack={() => goBack("calendar")} />}
-                {page === "SellerOrderDetails" && <section className="seller-appointment-details">
-                    <button className="profile-section-button" onClick={() => goBack("notifications")}>← Back</button>
+                {page === "SellerAvailability" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>
+                    <h2 className="account-detail-title">Appointments</h2>
+                    <PublicAppointments
+                        key={window.location.hash}
+                        username={decodeURIComponent(window.location.hash.split("?")[0].split("/")[1] || "")}
+                        initialAppointmentId={new URLSearchParams(window.location.hash.split("?")[1]).get("appointment")}
+                        initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")}
+                    />
+                </section>}
+                {page === "SellerAppointmentDetails" && <section className="account-detail-page profile-saved-theme"><button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
+                {page === "BookingDetails" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>
+                    <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} />
+                </section>}
+                {page === "SellerOrderDetails" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("notifications")}>← Back</button>
                     {loading ? <p role="status">Loading orders…</p> : user?.sellerVerified ? <OrderHistory key={`${window.location.hash}:${user.id}`} role="seller" targetOrderId={window.location.hash.split("/")[1]} /> : <p>Sign in to your seller account to confirm orders.</p>}
                 </section>}
-                {page === "AdminApprovals" && <section className="seller-appointment-details">
-                    <button className="profile-section-button" onClick={() => goBack("notifications")}>← Back</button>
+                {page === "AdminApprovals" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("notifications")}>← Back</button>
                     {loading ? <p role="status">Loading approvals…</p> : user?.role === "admin" ? <AdminPanel key={`${window.location.hash}:${user.id}`} initialTab="approvals" targetKind={window.location.hash.split("/")[1]} targetId={window.location.hash.split("/")[2]} /> : <p>Sign in to your administrator account to review approvals.</p>}
                 </section>}
                 {page === "Notifications" && <Notifications user={user} {...activity} />}

@@ -459,7 +459,7 @@ function CalendarPage({ user }) {
 
                                                     {event.appointment ? (
                                                         <>
-                                                            <a className="calendar-event-view" href={event.owned ? `#seller-appointment/${String(event.id).replace(/^owned-/, "")}?date=${dateKey(event.startsAt)}` : event.booked ? `#booking/${String(event.id).replace(/^booking-/, "")}` : `#seller/${encodeURIComponent(event.username)}`}>
+                                                            <a className="calendar-event-view" href={event.owned ? `#seller-appointment/${String(event.id).replace(/^owned-/, "")}?date=${dateKey(event.startsAt)}` : event.booked ? `#booking/${String(event.id).replace(/^booking-/, "")}` : `#seller-availability/${encodeURIComponent(event.username)}?appointment=${encodeURIComponent(String(event.id).replace(/^slot-/, ""))}&date=${dateKey(event.startsAt)}`}>
                                                                 {event.owned ? "Manage appointment" : event.booked ? "View appointment details" : "View availability & book"}
                                                             </a>
                                                             {!event.booked && !event.owned && <button type="button" className="calendar-event-view" onClick={() => saveHiddenSlots([...hiddenSlots, event.id])}>Hide from my calendar</button>}

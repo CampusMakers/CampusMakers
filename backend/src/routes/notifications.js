@@ -31,19 +31,19 @@ router.get("/", requireAuth, async (req, res) => {
             from orders o join stores s on s.id=o.store_id
             where s.owner_id=$1 and o.status='pending'
             union all
-            select 'action-booking-' || b.id || '-' || b.updated_at::text, 'Appointments',
+            select 'action-booking-' || b.id || '-' || b.updated_at::text, 'Approvals',
                 'Approval needed: ' || coalesce(b.data->>'title', 'Appointment'), b.updated_at,
                 '#seller-appointment/' || b.appointment_id || '?date=' || left(b.data->>'starts_at', 10)
             from appointment_bookings b where b.seller_id=$1 and b.status='Scheduled'
             union all
-            select 'action-reschedule-' || b.id || '-' || b.updated_at::text, 'Appointments',
+            select 'action-reschedule-' || b.id || '-' || b.updated_at::text, 'Approvals',
                 'Confirm reschedule: ' || coalesce(b.data->>'title', 'Appointment'), b.updated_at,
                 '#booking/' || b.id
             from appointment_bookings b where b.buyer_id=$1 and b.status='Reschedule Requested'
             union all
             select 'approval-post-' || p.id || '-' || p.review_round, 'Approvals',
                 case when p.metadata->>'event_id' is not null then 'Event post' else 'Post' end || ' needs approval: ' || left(coalesce(p.caption, 'New post'), 100),
-                p.updated_at, '#admin-approvals/posts/' || p.id
+                p.created_at, '#admin-approvals/posts/' || p.id
             from posts p
             where p.moderation_status='pending' and p.metadata->>'is_draft' is distinct from 'true'
                 and exists (select 1 from users where id=$1 and role='admin')
@@ -57,7 +57,7 @@ router.get("/", requireAuth, async (req, res) => {
                 and not exists (select 1 from moderation_votes v where v.kind='listings' and v.content_id=l.id and v.review_round=l.review_round and v.admin_id=$1)
             union all
             select 'approval-event-' || e.id || '-' || e.review_round, 'Approvals',
-                'Event needs approval: ' || e.title, e.updated_at, '#admin-approvals/events/' || e.id
+                'Event needs approval: ' || e.title, e.created_at, '#admin-approvals/events/' || e.id
             from events e
             where e.moderation_status='pending'
                 and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)

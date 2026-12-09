@@ -1,0 +1,49 @@
+/* Detail routes share the account styling even outside the Profile page. */
+.account-detail-page {
+    --seller-surface: var(--theme-card);
+    --seller-border: var(--theme-border);
+    --seller-accent: var(--theme-accent);
+    --seller-muted: var(--theme-text);
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 16px 12px 24px;
+    color: var(--theme-text);
+}
+
+.account-detail-page.profile-saved-theme > .account-detail-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    justify-self: start;
+    min-height: 42px;
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--theme-border);
+    border-radius: 22px;
+    background: var(--theme-card);
+    color: var(--theme-accent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.account-detail-page > :is(.profile-order-panel, .appointment-manager, .admin-panel) {
+    margin-top: 0;
+}
+
+.account-detail-page .buyer-appointment-content > h4 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.account-detail-page .buyer-appointment-content p {
+    margin: 8px 0;
+}
+
+.account-detail-title {margin: 0 0 16px;font-size: 18px;line-height: 1.4;color: var(--theme-text);}
+.account-detail-page .appointment-slot:focus {outline:2px solid var(--theme-accent);outline-offset:3px;}
