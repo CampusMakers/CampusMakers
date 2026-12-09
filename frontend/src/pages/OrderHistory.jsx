@@ -133,7 +133,7 @@ export default function OrderHistory({
                             Pickup:{" "}
                             {new Date(
                                 order.pickupAt
-                            ).toLocaleString()}
+                            ).toLocaleString("en-US", { hour12: true })}
                         </p>
                     )}
                     {order.pickupLocation && (

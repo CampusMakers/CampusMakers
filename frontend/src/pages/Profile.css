@@ -285,20 +285,45 @@
 /* PROFILE CONNECTIONS */
 
 .profile-connection-list {
-    display: grid;
-    gap: 8px;
+    overflow: hidden;
+    border: 1px solid #dfcbb0;
+    border-radius: 14px;
+    background: #fff;
 }
 
-.profile-connection-list button {
-    padding: 12px;
-    border: 1px solid #dfd6cd;
-    border-radius: 10px;
-    background: #fff;
-    color: #554433;
+.profile-connection-list .explore-creator-result {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 0;
+    border-bottom: 1px solid #eee8e2;
+    background: #fff8eb;
+    color: #29241f;
     font: inherit;
     text-align: left;
     cursor: pointer;
 }
+.profile-connection-list .explore-creator-result:last-child { border-bottom: 0; }
+.profile-connection-list .explore-creator-result:hover { background: #f8eedc; }
+.profile-connection-list .explore-creator-result-avatar {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    overflow: hidden;
+    place-items: center;
+    border-radius: 50%;
+    background: #f0e5d6;
+    color: #68523d;
+    font-size: 11px;
+    font-weight: 700;
+}
+.profile-connection-list .explore-creator-result-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-connection-list .explore-creator-result strong,
+.profile-connection-list .explore-creator-result small { display: block; }
+.profile-connection-list .explore-creator-result small { margin-top: 1px; color: #786c60; font-size: 12px; }
 
 .profile-connection-close {
     border: 0;

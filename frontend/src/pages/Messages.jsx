@@ -14,9 +14,10 @@ function formatMessageTime(timestamp) {
     const now = new Date();
 
     if (date.toDateString() === now.toDateString()) {
-        return date.toLocaleTimeString([], {
+        return date.toLocaleTimeString("en-US", {
             hour: "numeric",
-            minute: "2-digit"
+            minute: "2-digit",
+            hour12: true
         });
     }
 

@@ -31,7 +31,7 @@ async function writeSlot(client, slot, data) {
     await client.query("update seller_appointments set data=$3, updated_at=now() where id=$1 and seller_id=$2", [slot.id, slot.seller_id, JSON.stringify(data)]);
 }
 function availableData(data) {
-    const { buyer, buyer_id, booking_id, answers, proposed_starts_at, proposed_ends_at, reschedule_reason, cancellation_reason, ...rest } = data;
+    const { buyer, buyer_id, booking_id, answers, proposed_starts_at, proposed_ends_at, reschedule_reason, cancellation_reason, rejection_reason, ...rest } = data;
     return { ...rest, status: "Available" };
 }
 async function buyerIdentity(client, buyerId) {
@@ -66,6 +66,36 @@ export async function cancelBooking(client, { id, buyerId, reason }) {
     const { rows: [saved] } = await client.query("update appointment_bookings set status='Cancelled', data=$3, updated_at=now() where id=$1 and buyer_id=$2 returning *", [id, buyerId, JSON.stringify(data)]);
     await writeSlot(client, slot, availableData(slot.data));
     return bookingRow(saved);
+}
+export async function rejectBooking(client, { id, sellerId, reason }) {
+    await lockSeller(client, sellerId, false);
+    const { rows: [booking] } = await client.query("select * from appointment_bookings where id=$1 and seller_id=$2 for update", [id, sellerId]);
+    if (!booking) throw notFound("Booking not found");
+    if (booking.status !== "Scheduled") throw conflict("Only pending bookings can be rejected");
+    const slot = await slotById(client, booking.appointment_id);
+    if (String(slot.data.booking_id) !== String(booking.id)) throw conflict("This booking has changed. Refresh and try again.");
+    const data = { ...booking.data, status: "Rejected", rejection_reason: reason };
+    const { rows: [saved] } = await client.query("update appointment_bookings set status='Rejected', data=$3, updated_at=now() where id=$1 and seller_id=$2 returning *", [id, sellerId, JSON.stringify(data)]);
+    await writeSlot(client, slot, availableData(slot.data));
+    return bookingRow(saved);
+}
+export async function cancelSellerBooking(client, { id, sellerId, reason }) {
+    await lockSeller(client, sellerId, false);
+    const { rows: [booking] } = await client.query("select * from appointment_bookings where id=$1 and seller_id=$2 for update", [id, sellerId]);
+    if (!booking) throw notFound("Booking not found");
+    if (!activeBooking(booking.status)) throw conflict("This booking is already closed");
+    const slot = await slotById(client, booking.appointment_id);
+    if (String(slot.data.booking_id) !== String(booking.id)) throw conflict("This booking has changed. Refresh and try again.");
+    const data = { ...booking.data, status: "Cancelled", cancellation_reason: reason };
+    const { rows: [saved] } = await client.query("update appointment_bookings set status='Cancelled', data=$3, updated_at=now() where id=$1 and seller_id=$2 returning *", [id, sellerId, JSON.stringify(data)]);
+    await writeSlot(client, slot, availableData(slot.data));
+    return bookingRow(saved);
+}
+export async function dismissRejectedBooking(client, { id, buyerId }) {
+    const { rows: [booking] } = await client.query("select * from appointment_bookings where id=$1 and buyer_id=$2 for update", [id, buyerId]);
+    if (!booking) throw notFound("Booking not found");
+    if (booking.status !== "Rejected") throw conflict("Only rejected bookings can be removed");
+    await client.query("delete from appointment_bookings where id=$1 and buyer_id=$2", [id, buyerId]);
 }
 export async function rescheduleBooking(client, { id, buyerId, appointmentId, answers, reason }) {
     const booking = await ownedBooking(client, id, buyerId);

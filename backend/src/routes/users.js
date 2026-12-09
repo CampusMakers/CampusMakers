@@ -153,14 +153,15 @@ router.get(
             [userId]
         );
         if (!profile) throw notFound("User not found");
-        const following = await many(
+        const viewingOwnConnections = req.user?.id === userId;
+        const following = viewingOwnConnections ? await many(
             `select u.id,u.username,u.name,u.image from follows f join users u on u.id=f.followee_id where f.follower_id=$1 order by f.created_at desc limit 100`,
             [userId]
-        );
-        const followers = await many(
+        ) : [];
+        const followers = viewingOwnConnections ? await many(
             `select u.id,u.username,u.name,u.image from follows f join users u on u.id=f.follower_id where f.followee_id=$1 order by f.created_at desc limit 100`,
             [userId]
-        );
+        ) : [];
         const counts = await one(
             `select (select count(*)::int from follows where follower_id=$1) as "followingCount",
         (select count(*)::int from follows where followee_id=$1) as "followerCount",

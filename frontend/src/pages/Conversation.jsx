@@ -15,9 +15,10 @@ function formatTime(timestamp) {
 
     if (Number.isNaN(date.getTime())) return "";
 
-    return date.toLocaleTimeString([], {
+    return date.toLocaleTimeString("en-US", {
         hour: "numeric",
-        minute: "2-digit"
+        minute: "2-digit",
+        hour12: true
     });
 }
 

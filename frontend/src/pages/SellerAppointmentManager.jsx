@@ -5,7 +5,9 @@ import {
     loadAppointmentPreferences,
     saveAppointmentPreferences,
     createAppointments,
-    updateAppointment
+    updateAppointment,
+    rejectAppointmentBooking,
+    cancelSellerAppointmentBooking
 } from "../services/appointmentsApi";
 import {
     deviceTimeZone,
@@ -409,6 +411,7 @@ function DailySlotTimeline({
                                 )
                             }
                         />
+                        {start && <span>{timeLabel(localDate(day, start))}</span>}
                     </label>
                 ))}
             </div>
@@ -750,6 +753,12 @@ export default function SellerAppointmentManager({
     const [draft, setDraft] = useState(null);
     const [formReturn, setFormReturn] = useState(null);
     const [details, setDetails] = useState(null);
+    const [rejecting, setRejecting] = useState(null);
+    const [rejectionReason, setRejectionReason] = useState("");
+    const [canceling, setCanceling] = useState(null);
+    const [cancellationReason, setCancellationReason] = useState("");
+    const [rescheduling, setRescheduling] = useState(null);
+    const [rescheduleDraft, setRescheduleDraft] = useState({ date: "", start: "", end: "", reason: "" });
     const [showCalendar, setShowCalendar] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -1246,6 +1255,15 @@ export default function SellerAppointmentManager({
         setBusy(true);
         setError("");
         try {
+            if (status === "Cancelled" && item.booking_id) {
+                await cancelSellerAppointmentBooking(item.booking_id, cancellationReason.trim());
+                setItems(await loadAppointments());
+                setNotice("Appointment cancelled. The buyer can see your reason.");
+                setDetails(null);
+                setCanceling(null);
+                setCancellationReason("");
+                return;
+            }
             const values = {
                 seller_id: user.id,
                 title: draft.title.trim(),
@@ -1308,21 +1326,12 @@ export default function SellerAppointmentManager({
     }
 
     async function changeStatus(item, status) {
-        const reason =
-            status === "Cancelled"
-                ? window.prompt(
-                      "Reason for cancellation (required):"
-                  )
-                : null;
-        if (status === "Cancelled" && !reason?.trim()) return;
         setBusy(true);
         setError("");
         try {
             const values = {
                 status,
-                ...(reason
-                    ? { cancellation_reason: reason.trim() }
-                    : {})
+                ...(status === "Cancelled" ? { cancellation_reason: cancellationReason.trim() } : {})
             };
             const data = await updateAppointment(
                 item.id,
@@ -1341,10 +1350,68 @@ export default function SellerAppointmentManager({
                       : "Appointment confirmed."
             );
             setDetails(null);
+            if (status === "Cancelled") { setCanceling(null); setCancellationReason(""); }
         } catch (failure) {
             setError(
                 `Could not update the appointment. ${failure.message}`
             );
+        } finally {
+            setBusy(false);
+        }
+    }
+    function openReschedule(item) {
+        const start = new Date(item.starts_at);
+        const end = new Date(item.ends_at);
+        setRescheduling(item);
+        setRescheduleDraft({
+            date: dateKey(start),
+            start: timeValue(start.getHours() * 60 + start.getMinutes()),
+            end: timeValue(end.getHours() * 60 + end.getMinutes()),
+            reason: ""
+        });
+        setError("");
+    }
+    async function submitReschedule(event) {
+        event.preventDefault();
+        const start = localDate(rescheduleDraft.date, rescheduleDraft.start);
+        const end = localDate(rescheduleDraft.date, rescheduleDraft.end);
+        if (start <= new Date() || end <= start || !rescheduleDraft.reason.trim()) {
+            setError("Choose a future time, an end after the start, and a reason.");
+            return;
+        }
+        if (items.some((item) => item.id !== rescheduling.id && !["Cancelled", "Unavailable"].includes(item.status) && new Date(item.starts_at) < end && new Date(item.ends_at) > start)) {
+            setError("This time overlaps another appointment.");
+            return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+            const data = await updateAppointment(rescheduling.id, {
+                status: "Reschedule Requested",
+                proposed_starts_at: start.toISOString(),
+                proposed_ends_at: end.toISOString(),
+                reschedule_reason: rescheduleDraft.reason.trim()
+            });
+            setItems((current) => current.map((item) => item.id === data.id ? data : item));
+            setRescheduling(null);
+            setNotice("Reschedule request sent to the buyer for approval.");
+        } catch (failure) {
+            setError(`Could not request a reschedule. ${failure.message}`);
+        } finally { setBusy(false); }
+    }
+    async function submitRejection(event) {
+        event.preventDefault();
+        if (!rejecting || !rejectionReason.trim()) return;
+        setBusy(true);
+        setError("");
+        try {
+            await rejectAppointmentBooking(rejecting.booking_id, rejectionReason.trim());
+            setItems(await loadAppointments());
+            setRejecting(null);
+            setRejectionReason("");
+            setNotice("Booking rejected. The buyer can see your reason.");
+        } catch (failure) {
+            setError(`Could not reject the booking. ${failure.message}`);
         } finally {
             setBusy(false);
         }
@@ -1945,37 +2012,26 @@ export default function SellerAppointmentManager({
                                                 </span>
                                             </div>
                                             <div className="appointment-slot-content">
-                                                <div className="appointment-booked-actions">
-                                                    {item.status === "Scheduled" && <button type="button" disabled={busy}
-                                                        onClick={() => changeStatus(item, "Confirmed")}>Approve</button>}
-                                                    {item.status === "Confirmed" && item.buyer?.startsWith("@") && <button type="button"
-                                                        aria-label={`Message ${item.buyer}`}
-                                                        onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`; }}>✉</button>}
-                                                    <button type="button" className="appointment-booked-edit" disabled={busy}
-                                                        onClick={() => openSlot(item)}>Edit</button>
-                                                </div>
-                                                <strong>
-                                                    {item.title}
-                                                </strong>
+                                                <strong>{item.title}</strong>
                                                 <span>{item.status === "Confirmed" ? `Booked by ${item.buyer}` : "Awaiting approval"}</span>
                                                 <button
                                                     type="button"
                                                     className="appointment-details-button"
-                                                    onClick={() =>
-                                                        setDetails(
-                                                            details ===
-                                                                item.id
-                                                                ? null
-                                                                : item.id
-                                                        )
-                                                    }>
-                                                    Appointment
-                                                    details{" "}
-                                                    {details ===
-                                                    item.id
-                                                        ? "⌃"
-                                                        : "⌄"}
+                                                    onClick={() => setDetails(details === item.id ? null : item.id)}>
+                                                    Appointment details {details === item.id ? "⌃" : "⌄"}
                                                 </button>
+                                                <div className={`appointment-booked-actions${item.status === "Scheduled" ? " appointment-booked-actions-pending" : ""}`}>
+                                                    {item.status === "Scheduled" && <button type="button" disabled={busy}
+                                                        onClick={() => changeStatus(item, "Confirmed")}>Approve</button>}
+                                                    {item.status === "Scheduled" && <button type="button" disabled={busy}
+                                                        onClick={() => { setRejecting(item); setRejectionReason(""); }}>Reject</button>}
+                                                    {item.status === "Confirmed" && item.buyer?.startsWith("@") && <button type="button" className="appointment-booked-message"
+                                                        aria-label={`Message ${item.buyer}`}
+                                                        onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`; }}>✉</button>}
+                                                    {item.status === "Confirmed" && <SlotActionMenu item={item} busy={busy} onEdit={openReschedule} onStatus={(slot, status) => {
+                                                        if (status === "Cancelled") { setCanceling(slot); setCancellationReason(""); setError(""); }
+                                                    }} />}
+                                                </div>
                                             </div>
                                             <span className="profile-status">
                                                 {item.status}
@@ -2192,6 +2248,7 @@ export default function SellerAppointmentManager({
                                             Start time
                                             <input
                                                 type="time"
+                                                lang="en-US"
                                                 required
                                                 value={
                                                     draft.start
@@ -2207,11 +2264,13 @@ export default function SellerAppointmentManager({
                                                     })
                                                 }
                                             />
+                                            {draft.start && <span>{timeLabel(localDate(day, draft.start))}</span>}
                                         </label>
                                         <label>
                                             End time
                                             <input
                                                 type="time"
+                                                lang="en-US"
                                                 required
                                                 value={
                                                     draft.end
@@ -2227,6 +2286,7 @@ export default function SellerAppointmentManager({
                                                     })
                                                 }
                                             />
+                                            {draft.end && <span>{timeLabel(localDate(day, draft.end))}</span>}
                                         </label>
                                     </div>
                                     <label>
@@ -2677,6 +2737,7 @@ export default function SellerAppointmentManager({
                                             <input
                                                 required
                                                 type="time"
+                                                lang="en-US"
                                                 value={
                                                     draft.start
                                                 }
@@ -2691,12 +2752,14 @@ export default function SellerAppointmentManager({
                                                     })
                                                 }
                                             />
+                                            {draft.start && <span>{timeLabel(localDate(day, draft.start))}</span>}
                                         </label>
                                         <label>
                                             Ends
                                             <input
                                                 required
                                                 type="time"
+                                                lang="en-US"
                                                 value={
                                                     draft.end
                                                 }
@@ -2711,6 +2774,7 @@ export default function SellerAppointmentManager({
                                                     })
                                                 }
                                             />
+                                            {draft.end && <span>{timeLabel(localDate(day, draft.end))}</span>}
                                         </label>
                                     </div>
                                     <label>
@@ -3193,6 +3257,56 @@ export default function SellerAppointmentManager({
                     </div>,
                     document.body
                 )}
+            {rejecting && createPortal(
+                <div className="appointment-reject-backdrop" onClick={() => !busy && setRejecting(null)}>
+                    <section className="appointment-reject-dialog" role="dialog" aria-modal="true" aria-label="Reject booking" onClick={(event) => event.stopPropagation()}>
+                        <button type="button" className="appointment-dialog-close" aria-label="Close rejection form" disabled={busy} onClick={() => setRejecting(null)}>×</button>
+                        <h3>Reject appointment request</h3>
+                        <p>Tell the buyer why you cannot accept this appointment.</p>
+                        <form onSubmit={submitRejection}>
+                            <label htmlFor="appointment-rejection-reason">Reason for rejection</label>
+                            <textarea id="appointment-rejection-reason" autoFocus required maxLength={2000} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} />
+                            {error && <p role="alert">{error}</p>}
+                            <div className="appointment-reject-actions">
+                                <button type="submit" disabled={busy || !rejectionReason.trim()}>{busy ? "Rejecting…" : "Reject booking"}</button>
+                            </div>
+                        </form>
+                    </section>
+                </div>, document.body
+            )}
+            {canceling && createPortal(
+                <div className="appointment-reject-backdrop" onClick={() => !busy && setCanceling(null)}>
+                    <section className="appointment-reject-dialog" role="dialog" aria-modal="true" aria-label="Cancel appointment" onClick={(event) => event.stopPropagation()}>
+                        <button type="button" className="appointment-dialog-close" aria-label="Close cancellation form" disabled={busy} onClick={() => setCanceling(null)}>×</button>
+                        <h3>Cancel appointment</h3>
+                        <p>Tell the buyer why this appointment is being canceled.</p>
+                        <form onSubmit={(event) => { event.preventDefault(); if (cancellationReason.trim()) changeStatus(canceling, "Cancelled"); }}>
+                            <label htmlFor="appointment-cancellation-reason">Reason for cancellation</label>
+                            <textarea id="appointment-cancellation-reason" autoFocus required maxLength={2000} value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} />
+                            {error && <p role="alert">{error}</p>}
+                            <div className="appointment-reject-actions"><button type="submit" disabled={busy || !cancellationReason.trim()}>{busy ? "Canceling…" : "Cancel appointment"}</button></div>
+                        </form>
+                    </section>
+                </div>, document.body
+            )}
+            {rescheduling && createPortal(
+                <div className="appointment-reject-backdrop" onClick={() => !busy && setRescheduling(null)}>
+                    <section className="appointment-reject-dialog" role="dialog" aria-modal="true" aria-label="Reschedule appointment" onClick={(event) => event.stopPropagation()}>
+                        <button type="button" className="appointment-dialog-close" aria-label="Close reschedule form" disabled={busy} onClick={() => setRescheduling(null)}>×</button>
+                        <h3>Request a new appointment time</h3>
+                        <form onSubmit={submitReschedule}>
+                            <label>Date<input type="date" required min={dateKey(new Date())} value={rescheduleDraft.date} onChange={(event) => setRescheduleDraft({ ...rescheduleDraft, date: event.target.value })} /></label>
+                            <div className="appointment-form-grid">
+                                <label>Starts<input type="time" lang="en-US" required value={rescheduleDraft.start} onChange={(event) => setRescheduleDraft({ ...rescheduleDraft, start: event.target.value })} /><span>{rescheduleDraft.start && timeLabel(localDate(rescheduleDraft.date, rescheduleDraft.start))}</span></label>
+                                <label>Ends<input type="time" lang="en-US" required value={rescheduleDraft.end} onChange={(event) => setRescheduleDraft({ ...rescheduleDraft, end: event.target.value })} /><span>{rescheduleDraft.end && timeLabel(localDate(rescheduleDraft.date, rescheduleDraft.end))}</span></label>
+                            </div>
+                            <label>Reason for rescheduling<textarea required maxLength={2000} value={rescheduleDraft.reason} onChange={(event) => setRescheduleDraft({ ...rescheduleDraft, reason: event.target.value })} /></label>
+                            {error && <p role="alert">{error}</p>}
+                            <div className="appointment-reject-actions"><button type="submit" disabled={busy || !rescheduleDraft.reason.trim()}>{busy ? "Sending…" : "Send to buyer"}</button></div>
+                        </form>
+                    </section>
+                </div>, document.body
+            )}
         </section>
     );
 }

@@ -14,11 +14,11 @@ const DAY_NAMES = [
 const minutes = (time) =>
     Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const timeLabel = (time) =>
-    new Date(`2000-01-01T${time}`).toLocaleTimeString("en-US", {
+    time ? new Date(`2000-01-01T${time}`).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
         hour12: true
-    });
+    }) : "";
 
 function DateTimePicker({
     label,
@@ -178,6 +178,7 @@ function DateTimePicker({
                     Time
                     <input
                         type="time"
+                        lang="en-US"
                         value={time}
                         onChange={(event) =>
                             setTime(event.target.value)
@@ -242,7 +243,8 @@ export default function EventScheduleFields({
         value
             ? new Date(value).toLocaleString("en-US", {
                   dateStyle: "medium",
-                  timeStyle: "short"
+                  timeStyle: "short",
+                  hour12: true
               })
             : "Choose date & time";
     return (
@@ -454,6 +456,7 @@ export default function EventScheduleFields({
                                     Starts
                                     <input
                                         type="time"
+                                        lang="en-US"
                                         value={item.start}
                                         onChange={(event) =>
                                             onHours(
@@ -472,11 +475,13 @@ export default function EventScheduleFields({
                                             )
                                         }
                                     />
+                                    <span>{timeLabel(item.start)}</span>
                                 </label>
                                 <label>
                                     Ends
                                     <input
                                         type="time"
+                                        lang="en-US"
                                         value={item.end}
                                         onChange={(event) =>
                                             onHours(
@@ -495,6 +500,7 @@ export default function EventScheduleFields({
                                             )
                                         }
                                     />
+                                    <span>{timeLabel(item.end)}</span>
                                 </label>
                             </div>
                         ))}

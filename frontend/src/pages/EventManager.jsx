@@ -177,7 +177,7 @@ export default function EventManager({
                 event_appointment_slots: combined,
                 event_include_appointments: true,
                 event_slots: combined.map((slot) =>
-                    new Date(slot.starts_at).toLocaleString()
+                    new Date(slot.starts_at).toLocaleString("en-US", { hour12: true })
                 )
             })
         )

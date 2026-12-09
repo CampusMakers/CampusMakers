@@ -211,7 +211,7 @@ export default function AdminPanel() {
                                 Type: {report.type} · Submitted:{" "}
                                 {new Date(
                                     report.createdAt
-                                ).toLocaleString()}
+                                ).toLocaleString("en-US", { hour12: true })}
                             </p>
 
                             <p>{report.description}</p>

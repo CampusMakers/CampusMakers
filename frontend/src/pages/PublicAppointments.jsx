@@ -10,7 +10,8 @@ const dayKey = (value) => {
     const day = new Date(value);
     return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
-const timeLabel = (value) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const timeLabel = (value) => new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+const scheduleTimeLabel = (value) => value ? timeLabel(`2000-01-01T${value}`) : "";
 
 export default function PublicAppointments({ username }) {
     const { user } = usePreviewUser();
@@ -27,7 +28,7 @@ export default function PublicAppointments({ username }) {
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         let active = true;
-        loadSellerAppointmentOverview(username)
+        const load = () => loadSellerAppointmentOverview(username)
             .then((data) => {
                 if (!active) return;
                 setOverview(data);
@@ -36,7 +37,10 @@ export default function PublicAppointments({ username }) {
             })
             .catch((failure) => { if (active) setError(failure.message); })
             .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
+        load();
+        const timer = window.setInterval(load, 30000);
+        window.addEventListener("focus", load);
+        return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", load); };
     }, [username, attempt]);
     const refresh = () => setAttempt((current) => current + 1);
     const daySlots = overview.slots.filter((slot) => dayKey(slot.starts_at) === selectedDay);
@@ -102,7 +106,7 @@ export default function PublicAppointments({ username }) {
     return <section className="public-appointments appointment-manager" aria-label="Seller appointments">
         {schedule.days?.length > 0 && <div className="appointment-schedule-card">
             <div><h4>Regular schedule</h4>
-                <p><strong>Available:</strong> {schedule.days.map((day) => daysOfWeek[day]).join(", ")} · {schedule.start}–{schedule.end}</p>
+                <p><strong>Available:</strong> {schedule.days.map((day) => daysOfWeek[day]).join(", ")} · {scheduleTimeLabel(schedule.start)}–{scheduleTimeLabel(schedule.end)}</p>
                 {schedule.location && <p><strong>Location:</strong> {schedule.location}</p>}
             </div>
         </div>}
@@ -146,7 +150,7 @@ export default function PublicAppointments({ username }) {
             <section className="public-appointment-dialog" role="dialog" aria-modal="true" aria-label="Book appointment" onClick={(event) => event.stopPropagation()}>
                 <div className="public-appointment-dialog-header"><h3>Book {booking.title}</h3>
                     <button type="button" aria-label="Close booking form" disabled={busy} onClick={() => setBooking(null)}>×</button></div>
-                <p>{new Date(booking.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
+                <p>{new Date(booking.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", hour12: true })}</p>
                 {booking.form?.description && <p>{booking.form.description}</p>}
                 {error && <p role="alert">{error}</p>}
                 <form onSubmit={submitBooking}>

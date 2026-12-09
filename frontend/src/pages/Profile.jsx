@@ -1101,16 +1101,18 @@ function Profile({
                             ).map((person) => (
                                 <button
                                     type="button"
+                                    className="explore-creator-result"
                                     key={person.id}
                                     onClick={() => {
                                         window.location.hash = `seller/${encodeURIComponent(person.username)}`;
                                     }}>
-                                    {person.name && (
-                                        <strong>
-                                            {person.name}{" "}
-                                        </strong>
-                                    )}
-                                    @{person.username}
+                                    <span className="explore-creator-result-avatar" aria-hidden="true">
+                                        {person.image ? <img src={person.image} alt="" /> : person.username.slice(0, 2).toUpperCase()}
+                                    </span>
+                                    <span>
+                                        <strong>@{person.username}</strong>
+                                        {person.name && <small>{person.name}</small>}
+                                    </span>
                                 </button>
                             ))}
                         </div>
@@ -1579,7 +1581,8 @@ function Profile({
                                                                 dateStyle:
                                                                     "medium",
                                                                 timeStyle:
-                                                                    "short"
+                                                                    "short",
+                                                                hour12: true
                                                             }
                                                         )}
                                                     </p>

@@ -768,7 +768,7 @@ export function PostComposer({
                         ? eventAppointmentSlots.map((slot) =>
                               new Date(
                                   slot.starts_at
-                              ).toLocaleString()
+                              ).toLocaleString("en-US", { hour12: true })
                           )
                         : [],
                 event_appointment_slots:
@@ -1622,7 +1622,8 @@ export function PostComposer({
                                                                 dateStyle:
                                                                     "medium",
                                                                 timeStyle:
-                                                                    "short"
+                                                                    "short",
+                                                                hour12: true
                                                             }
                                                         )}
                                                     </p>

@@ -31,6 +31,19 @@ body {
     margin: 0;
     min-width: 280px;
 }
+
+/* Keep every page and dialog scrollable without a visible vertical track. */
+html,
+body,
+body * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+    width: 0 !important;
+}
 button,
 a {
     -webkit-tap-highlight-color: transparent;

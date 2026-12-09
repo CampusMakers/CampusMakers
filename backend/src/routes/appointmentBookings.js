@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 import { many, transaction } from "../db/pool.js";
-import { requireAuth } from "../middleware/session.js";
+import { requireAuth, requireSeller } from "../middleware/session.js";
 import validate from "../middleware/validate.js";
 import { id, idParam, username } from "../lib/schemas.js";
-import { bookSlot, cancelBooking, rescheduleBooking, respondToReschedule, bookingRow } from "../lib/appointmentBookings.js";
+import { bookSlot, cancelBooking, cancelSellerBooking, rescheduleBooking, respondToReschedule, rejectBooking, dismissRejectedBooking, bookingRow } from "../lib/appointmentBookings.js";
 const router = Router();
 const answers = z.record(z.string().max(120), z.string().trim().max(4000)).default({});
 const reason = z.string().trim().min(1).max(2000);
@@ -18,6 +18,16 @@ router.get("/bookings/mine", requireAuth, validate({ query: z.object({ seller: u
 router.post("/:id/book", requireAuth, validate({ params: idParam, body: z.object({ answers }) }), async(req,res) => {
     const data = await transaction(client => bookSlot(client, { id: req.data.params.id, buyerId: req.user.id, ...req.data.body }));
     res.status(201).json({ data });
+});
+router.post("/bookings/:id/reject", requireSeller, validate({ params: idParam, body: z.object({ reason }) }), async(req,res) => {
+    res.json({ data: await transaction(client => rejectBooking(client, { id: req.data.params.id, sellerId: req.user.id, reason: req.data.body.reason })) });
+});
+router.post("/bookings/:id/seller-cancel", requireSeller, validate({ params: idParam, body: z.object({ reason }) }), async(req,res) => {
+    res.json({ data: await transaction(client => cancelSellerBooking(client, { id: req.data.params.id, sellerId: req.user.id, reason: req.data.body.reason })) });
+});
+router.delete("/bookings/:id", requireAuth, validate({ params: idParam }), async(req,res) => {
+    await transaction(client => dismissRejectedBooking(client, { id: req.data.params.id, buyerId: req.user.id }));
+    res.status(204).end();
 });
 router.post("/bookings/:id/cancel", requireAuth, validate({ params: idParam, body: z.object({ reason }) }), async(req,res) => {
     res.json({ data: await transaction(client => cancelBooking(client, { id: req.data.params.id, buyerId: req.user.id, ...req.data.body })) });

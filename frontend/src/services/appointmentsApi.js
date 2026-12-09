@@ -30,3 +30,26 @@ export const bookAppointment = (id, answers) =>
         body: JSON.stringify({ answers })
     });
 export const loadMyAppointmentBookings = () => api("/appointments/bookings/mine");
+export const rejectAppointmentBooking = (id, reason) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason })
+    });
+export const dismissRejectedBooking = (id) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const respondToAppointmentReschedule = (id, accept) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}/respond`, {
+        method: "POST", body: JSON.stringify({ accept })
+    });
+export const cancelAppointmentBooking = (id, reason) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}/cancel`, {
+        method: "POST", body: JSON.stringify({ reason })
+    });
+export const cancelSellerAppointmentBooking = (id, reason) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}/seller-cancel`, {
+        method: "POST", body: JSON.stringify({ reason })
+    });
+export const rescheduleAppointmentBooking = (id, appointmentId, answers, reason) =>
+    api(`/appointments/bookings/${encodeURIComponent(id)}/reschedule`, {
+        method: "POST", body: JSON.stringify({ appointmentId, answers, reason })
+    });
