@@ -16,7 +16,6 @@ export default function AdminPostPin({ post }) {
     if (
         user?.role !== "admin" ||
         post.type === "listing" ||
-        post.demo ||
         post.moderationStatus !== "approved" ||
         !/^\d+$/.test(id)
     )

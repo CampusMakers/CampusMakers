@@ -10,7 +10,7 @@
     margin: 0 auto;
     padding: 20px 16px 110px;
     box-sizing: border-box;
-    color: #3d2c1e;
+    color: var(--theme-text);
 }
 
 /* HEADER */
@@ -21,7 +21,7 @@
     gap: 12px;
     padding-bottom: 16px;
     margin-bottom: 16px;
-    border-bottom: 1px solid #dfcbb0;
+    border-bottom: 1px solid var(--theme-border);
 }
 
 .conversation-back,
@@ -34,15 +34,15 @@
     flex-shrink: 0;
     border: none;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 22px;
     cursor: pointer;
 }
 
 .conversation-back:hover,
 .conversation-refresh:hover {
-    background: #dfc59a;
+    background: var(--theme-panel);
 }
 
 .conversation-avatar {
@@ -54,8 +54,8 @@
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 19px;
     font-weight: 800;
 }
@@ -75,7 +75,7 @@
 .conversation-user h2 {
     overflow: hidden;
     margin: 0 0 4px;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 16px;
     font-weight: 800;
     text-overflow: ellipsis;
@@ -84,7 +84,7 @@
 
 .conversation-user p {
     margin: 0;
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 11px;
 }
 
@@ -120,20 +120,20 @@
 .conversation-bubble {
     padding: 12px 15px;
     border-radius: 17px;
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
 
 .conversation-message-mine .conversation-bubble {
     border-bottom-right-radius: 5px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
 }
 
 .conversation-message-theirs .conversation-bubble {
     border-bottom-left-radius: 5px;
-    background: #fff8eb;
-    border: 1px solid #dfcbb0;
-    color: #3d2c1e;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-border);
+    color: var(--theme-text);
 }
 
 .conversation-bubble p {
@@ -152,7 +152,7 @@
 }
 
 .conversation-message-meta time {
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 10px;
 }
 
@@ -160,7 +160,7 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 10px;
     cursor: pointer;
 }
@@ -177,9 +177,9 @@
     gap: 10px;
     margin-top: 14px;
     padding: 12px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 16px;
-    background: #fff8eb;
+    background: var(--theme-card);
 }
 
 .conversation-composer textarea {
@@ -192,7 +192,7 @@
     outline: none;
     resize: vertical;
     background: transparent;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font: inherit;
     font-size: 13px;
     line-height: 1.5;
@@ -203,15 +203,15 @@
     padding: 12px 10px;
     border: none;
     border-radius: 12px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
 
 .conversation-composer button:hover:not(:disabled) {
-    background: #80501a;
+    background: var(--theme-accent);
 }
 
 .conversation-composer button:disabled {
@@ -230,13 +230,13 @@
     flex: 1;
     padding: 40px 15px;
     text-align: center;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 12px;
 }
 
 .conversation-feedback h3 {
     margin: 0;
-    color: #704b18;
+    color: var(--theme-accent);
     font-size: 16px;
 }
 
@@ -250,8 +250,8 @@
     padding: 10px 18px;
     border: none;
     border-radius: 10px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     cursor: pointer;
 }
 
@@ -262,17 +262,17 @@
     width: 68px;
     height: 68px;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 30px;
 }
 
 .conversation-action-error {
     padding: 12px;
-    border: 1px solid #efc2b9;
+    border: 1px solid var(--theme-border);
     border-radius: 10px;
-    background: #fff1ee;
-    color: #a63c30;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 12px;
 }
 
@@ -280,7 +280,7 @@
 .conversation-refresh:focus-visible,
 .conversation-composer button:focus-visible,
 .conversation-delete:focus-visible {
-    outline: 2px solid #cc8000;
+    outline: 2px solid var(--theme-border);
     outline-offset: 3px;
 }
 

@@ -490,3 +490,64 @@ create index if not exists listings_store_drafts_idx on listings (store_id, crea
 -- Optional product color, kept for published listings and drafts.
 alter table listings add column if not exists color text
     check (color is null or char_length(color) <= 100);
+
+create table if not exists seller_appointment_preferences (
+    seller_id text primary key references users(id) on delete cascade,
+    data jsonb not null,
+    updated_at timestamptz not null default now()
+);
+create table if not exists seller_appointments (
+    id bigint generated always as identity primary key,
+    seller_id text not null references users(id) on delete cascade,
+    data jsonb not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+create index if not exists seller_appointments_owner_idx on seller_appointments(seller_id);
+alter table seller_appointments enable row level security;
+alter table seller_appointment_preferences enable row level security;
+
+create table if not exists appointment_bookings (
+    id bigint generated always as identity primary key,
+    appointment_id bigint not null references seller_appointments(id),
+    seller_id text not null references users(id) on delete cascade,
+    buyer_id text not null references users(id) on delete cascade,
+    status text not null check (status in ('Scheduled','Confirmed','Reschedule Requested','Cancelled','Completed','Rejected')),
+    data jsonb not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+alter table appointment_bookings drop constraint if exists appointment_bookings_status_check;
+alter table appointment_bookings add constraint appointment_bookings_status_check check (status in ('Scheduled','Confirmed','Reschedule Requested','Cancelled','Completed','Rejected'));
+drop index if exists appointment_bookings_active_slot;
+create unique index appointment_bookings_active_slot on appointment_bookings(appointment_id) where status not in ('Cancelled','Rejected');
+create index if not exists appointment_bookings_buyer on appointment_bookings(buyer_id);
+alter table appointment_bookings enable row level security;
+
+create table if not exists saved_folders (
+    id bigint generated always as identity primary key,
+    user_id text not null references users(id) on delete cascade,
+    name text not null check (char_length(trim(name)) between 1 and 60),
+    created_at timestamptz not null default now(),
+    unique (id, user_id)
+);
+create unique index if not exists saved_folders_user_name on saved_folders(user_id, lower(name));
+create table if not exists saved_folder_posts (
+    folder_id bigint not null,
+    user_id text not null,
+    post_id bigint not null,
+    primary key (folder_id, post_id),
+    foreign key (folder_id, user_id) references saved_folders(id, user_id) on delete cascade,
+    foreign key (user_id, post_id) references saved_posts(user_id, post_id) on delete cascade
+);
+create table if not exists saved_folder_listings (
+    folder_id bigint not null,
+    user_id text not null,
+    listing_id bigint not null,
+    primary key (folder_id, listing_id),
+    foreign key (folder_id, user_id) references saved_folders(id, user_id) on delete cascade,
+    foreign key (user_id, listing_id) references saved_listings(user_id, listing_id) on delete cascade
+);
+alter table saved_folders enable row level security;
+alter table saved_folder_posts enable row level security;
+alter table saved_folder_listings enable row level security;

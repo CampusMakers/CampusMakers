@@ -11,7 +11,7 @@
     padding-top: max(12px, env(safe-area-inset-top));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     box-sizing: border-box;
-    background: rgba(0, 0, 0, 0.75);
+    background: color-mix(in srgb, var(--theme-coffee) 75%, transparent);
 }
 
 .profile-crop-dialog {
@@ -23,7 +23,7 @@
     margin: auto;
     padding: clamp(16px, 4vw, 24px);
     border-radius: 18px;
-    background: #fff8eb;
+    background: var(--theme-card);
     text-align: center;
 }
 
@@ -34,7 +34,7 @@
 
 .profile-crop-dialog p {
     font-size: 13px;
-    color: #756149;
+    color: var(--theme-accent);
 }
 
 /* Square resizes naturally on smaller screens. */
@@ -45,7 +45,7 @@
     aspect-ratio: 1 / 1;
     margin: 20px auto;
     overflow: hidden;
-    background: #ead6ad;
+    background: var(--theme-panel);
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -71,9 +71,9 @@
     width: 81.25%;
     height: 81.25%;
     transform: translate(-50%, -50%);
-    border: 2px solid white;
+    border: 2px solid var(--theme-border);
     border-radius: 50%;
-    box-shadow: 0 0 0 500px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 500px color-mix(in srgb, var(--theme-shadow) 55%, transparent);
     box-sizing: border-box;
     pointer-events: none;
 }
@@ -83,7 +83,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    color: white;
+    color: var(--theme-on-dark);
     font-size: 13px;
 }
 
@@ -96,11 +96,11 @@
 
 .profile-crop-zoom input {
     width: 100%;
-    accent-color: #a77c43;
+    accent-color: var(--theme-blush-surface);
 }
 
 .profile-crop-zoom span {
-    color: #75512b;
+    color: var(--theme-accent);
     font-size: 22px;
 }
 
@@ -118,15 +118,15 @@
 .profile-crop-actions button {
     min-height: 44px;
     padding: 10px 18px;
-    border: 1px solid #bd945c;
+    border: 1px solid var(--theme-border);
     border-radius: 8px;
     cursor: pointer;
     font-weight: 600;
 }
 
 .profile-crop-apply {
-    background: #bd945c;
-    color: white;
+    background: var(--theme-blush-surface);
+    color: var(--theme-blush-text);
 }
 
 .profile-crop-apply:disabled {

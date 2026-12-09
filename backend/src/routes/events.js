@@ -32,11 +32,25 @@ const getEvent = async (eventId, viewerId) => {
         `${select} where e.id = ${params.add(eventId)}`,
         params.values
     );
+    const collaboratorAccess = viewerId
+        ? await one(
+              `select 1 from posts
+               where metadata->>'event_id' = $1::text
+                 and metadata->>'is_event' = 'true'
+                 and metadata->'collaborator_profiles' @> $2::jsonb
+               limit 1`,
+              [
+                  String(eventId),
+                  JSON.stringify([{ id: viewerId }])
+              ]
+          )
+        : null;
     if (
         !event ||
         (event.moderationStatus !== "approved" &&
             event.creator?.id !== viewerId &&
-            event.host?.ownerId !== viewerId)
+            event.host?.ownerId !== viewerId &&
+            !collaboratorAccess)
     )
         throw notFound("Event not found");
     const [located] = await withLocationCoordinates([event]);
@@ -68,18 +82,35 @@ const locationIdByName = async (name, campusId) => {
     return location.id;
 };
 
-const canManage = async (eventId, user) => {
+const canManage = async (
+    eventId,
+    user,
+    { allowCollaborators = false } = {}
+) => {
     const event = await one(
-        `select e.rejection_count, e.campus_id, e.created_by, hs.owner_id as host_owner_id
+        `select e.rejection_count, e.campus_id, e.created_by,
+                hs.owner_id as host_owner_id,
+                maker_post.metadata->'collaborator_profiles' as collaborator_profiles
          from events e left join stores hs on hs.id = e.host_store_id
+         left join posts maker_post
+           on maker_post.metadata->>'event_id' = e.id::text
+          and maker_post.metadata->>'is_event' = 'true'
          where e.id = $1`,
         [eventId]
     );
     if (!event) throw notFound("Event not found");
+    const isCollaborator =
+        allowCollaborators &&
+        Array.isArray(event.collaborator_profiles) &&
+        event.collaborator_profiles.some(
+            (profile) =>
+                String(profile.id) === String(user.id)
+        );
     if (
         user.role !== "admin" &&
         event.created_by !== user.id &&
-        event.host_owner_id !== user.id
+        event.host_owner_id !== user.id &&
+        !isCollaborator
     ) {
         throw forbidden(
             "Only the event host can change this event"
@@ -182,7 +213,7 @@ router.get(
                 : "e.starts_at asc";
         const rows = await many(
             `${select} ${whereClause(conditions)}
-             order by ${order}
+             order by ${order}, e.id asc
              limit ${params.add(query.limit)} offset ${params.add(query.offset)}`,
             params.values
         );
@@ -308,7 +339,9 @@ router.patch(
     async (req, res) => {
         const eventId = req.data.params.id;
         const body = req.data.body;
-        const event = await canManage(eventId, req.user);
+        const event = await canManage(eventId, req.user, {
+            allowCollaborators: true
+        });
         if (event.rejection_count >= 2)
             throw badRequest(
                 "This event has been rejected twice and cannot be resubmitted"

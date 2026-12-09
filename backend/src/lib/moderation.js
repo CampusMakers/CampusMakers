@@ -34,6 +34,8 @@ export async function reviewContent(
         [id]
     );
     if (!item) throw notFound("Content not found");
+    if (kind === "posts" && item.metadata?.is_draft === true)
+        throw conflict("Publish this draft before review");
     if (kind === "events") {
         const linked = await client.query(
             "select id from posts where metadata->>'event_id'=$1::text and author_id=$2 limit 1",

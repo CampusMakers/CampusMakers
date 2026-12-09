@@ -129,24 +129,6 @@ test("published posts survive reads, editing and string-id deletion", async () =
         0
     );
 });
-test("follow lists resolve profile names and count saved relationships", async () => {
-    const person = (
-        await previewStore.from("messaging_profiles").select()
-    ).data[1];
-    await previewStore.from("maker_follows").insert({
-        follower_id: "preview-user",
-        followee_id: person.id
-    });
-    const result = await previewStore
-        .from("maker_follows")
-        .select()
-        .eq("follower_id", "preview-user");
-    assert.equal(result.count, 1);
-    assert.equal(
-        result.data[0].followee.username,
-        person.username
-    );
-});
 test("ratings replace the previous rating instead of adding duplicate votes", async () => {
     for (const rating of [2, 5])
         await previewStore.from("maker_product_ratings").upsert(
@@ -246,4 +228,12 @@ test("server failures are reported rather than storing posts only in the browser
         /Server unavailable/
     );
     assert.equal(memory.size, 0);
+});
+
+test("event linking accepts string IDs from the composer", async () => {
+    const { data: post, error } = await previewStore.from("maker_posts").insert({ is_event: true, event_title: "Campus fair", event_status: "Upcoming", event_starts_at: "2999-01-01T12:00:00Z" }).select().single();
+    assert.equal(error, null);
+    const linked = await previewStore.rpc("update_maker_event", { p_id: String(post.id), p_changes: { event_posts: ["42"] } });
+    assert.equal(linked.error, null);
+    assert.deepEqual(linked.data.event_posts, ["42"]);
 });

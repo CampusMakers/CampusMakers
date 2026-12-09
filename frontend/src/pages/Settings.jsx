@@ -5,6 +5,7 @@ import {
     useState
 } from "react";
 import "./Settings.css";
+import { getTheme, setTheme } from "../services/theme";
 import { signOut } from "../services/authApi";
 import { api } from "../services/api";
 import { getSellerReviews } from "../services/sellerApi";
@@ -84,6 +85,7 @@ function Settings({ onBack, profile, email, user }) {
 
     // Start on the Settings menu instead of opening a section.
     const [activeSection, setActiveSection] = useState(null);
+    const [theme, setSelectedTheme] = useState(getTheme);
     const [activityTab, setActivityTab] = useState("comments");
 
     // Comments saved in PostgreSQL for the signed-in account.
@@ -1133,6 +1135,19 @@ function Settings({ onBack, profile, email, user }) {
                     </p>
                 </div>
             )}
+            {activeSection === null && (
+                <div className="settings-appearance">
+                    <h3>Appearance</h3>
+                    <div className="settings-theme-switch" role="group" aria-label="Appearance mode">
+                        {["light", "dark"].map((mode) => (
+                            <button type="button" key={mode} aria-pressed={theme === mode}
+                                onClick={() => { setTheme(mode); setSelectedTheme(mode); }}>
+                                {mode === "light" ? "Light Mode" : "Dark Mode"}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             <div className="settings-container">
                 {activeSection === null && (
@@ -2167,12 +2182,12 @@ function Settings({ onBack, profile, email, user }) {
                                                     key={
                                                         tag.id
                                                     }>
-                                                    <strong>
-                                                        #
-                                                        {
-                                                            tag.name
-                                                        }
-                                                    </strong>
+                                                    <a
+                                                        className="settings-tag-link"
+                                                        href={`#/tag/${encodeURIComponent(tag.name)}`}
+                                                        aria-label={`View posts tagged ${tag.name}`}>
+                                                        #{tag.name}
+                                                    </a>
 
                                                     <button
                                                         type="button"

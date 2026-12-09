@@ -10,20 +10,20 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 50%;
-    background: #fff8eb;
-    color: #704b18;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     cursor: pointer;
-    box-shadow: 0 2px 6px #3d2c1e14;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--theme-shadow) 8%, transparent);
 }
 .admin-post-pin button[aria-pressed="true"] {
-    background: #704b18;
-    color: #fff8eb;
-    border-color: #513611;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
+    border-color: var(--theme-border);
 }
 .admin-post-pin button:focus-visible {
-    outline: 3px solid #704b18;
+    outline: 3px solid var(--theme-border);
     outline-offset: 3px;
 }
 .admin-post-pin button:disabled {
@@ -46,8 +46,8 @@
     width: 190px;
     padding: 8px;
     border-radius: 8px;
-    background: #fff8eb;
-    color: #9a3324;
+    background: var(--theme-card);
+    color: var(--theme-accent);
 }
 .explore-card-body:has(> .admin-post-pin) > .save-control {
     right: 40px;

@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import {
     AUTH_CHANGE_EVENT,
     getSession,
-    getMyProfile
+    getMyProfile,
+    getMyAccess
 } from "./authApi";
 
 // Signed-in user from the backend session (Better Auth).
@@ -49,15 +50,25 @@ function loadSession() {
                     loading: false
                 });
             } catch {
-                // Keep the session, but deny seller access if
-                // the profile could not be verified.
+                // The full profile includes unrelated counts and details.
+                // Verify the store separately if that request fails.
+                let access = null;
+                try {
+                    access = await getMyAccess();
+                } catch {
+                    // Keep the session; seller access is still unverified.
+                }
+                const sellerVerified =
+                    access?.store?.verified === true &&
+                    access?.store?.active === true;
                 setState({
                     user: {
                         ...session.user,
-                        sellerVerified: false
+                        ...access,
+                        sellerVerified
                     },
                     loading: false,
-                    profileError: true
+                    profileError: !access
                 });
             }
         })

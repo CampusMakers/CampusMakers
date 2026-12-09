@@ -1,14 +1,14 @@
 /* Shared account sections use the existing Saved collection palette and scale.
    Scope to the signed-in profile shell, including its account subpages. */
 .profile-saved-theme {
-    --collection-panel: #ebddc5;
-    --collection-card: #fff8eb;
-    --collection-border: #dfcbb0;
-    --collection-card-border: #e8d0aa;
-    --collection-text: #3d2c1e;
-    --collection-muted: #69533d;
-    --collection-accent: #a36500;
-    --collection-action: #faf2e3;
+    --collection-panel: var(--theme-panel);
+    --collection-card: var(--theme-card);
+    --collection-border: var(--theme-border);
+    --collection-card-border: var(--theme-border);
+    --collection-text: var(--theme-text);
+    --collection-muted: var(--theme-text);
+    --collection-accent: var(--theme-accent);
+    --collection-action: var(--theme-card);
 }
 
 .profile-saved-theme
@@ -196,7 +196,7 @@
     ) {
     min-height: 42px;
     padding: 10px 14px;
-    border: 1px solid #cc8000;
+    border: 1px solid var(--theme-border);
     border-radius: 10px;
     background: var(--collection-action);
     color: var(--collection-accent);
@@ -216,14 +216,14 @@
         .profile-become-seller-button,
         .admin-panel button
     ):hover:not(:disabled) {
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
 .profile-saved-theme
     :is(
         .profile-section-button,
         .admin-panel button
     ):focus-visible {
-    outline: 3px solid #765019;
+    outline: 3px solid var(--theme-border);
     outline-offset: 3px;
 }
 .profile-saved-theme

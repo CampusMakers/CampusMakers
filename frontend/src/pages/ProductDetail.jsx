@@ -1,4 +1,8 @@
+import SaveButton from "../components/SaveButton";
+import EventLinks from "../components/EventLinks";
 import SalePrice from "../components/SalePrice";
+import MediaCarousel from "../components/MediaCarousel";
+import { listingMedia } from "../services/listingApi";
 import { api } from "../services/api";
 import { requestLogin } from "../services/loginFlow";
 import { useEffect, useState } from "react";
@@ -69,7 +73,8 @@ export default function ProductDetail({
     suggestions.forEach((item, index) =>
         suggestionColumns[index % 2].push(item)
     );
-    const image = product.image || product.images?.[0];
+    const media = product.media?.length ? product.media : listingMedia(product.images?.length ? product.images : product.image ? [product.image] : []);
+    const avatar = product.creator_profile?.image || product.store?.owner?.image;
 
     useEffect(() => {
         const id = String(product.id).replace(/^listing-/, "");
@@ -115,46 +120,27 @@ export default function ProductDetail({
                 onClick={onBack}>
                 ← {backLabel}
             </button>
-            <article className="explore-post-detail">
+            <article className="explore-post-detail product-detail-card">
+                <SaveButton item={{ ...product, type: "listing" }} viewerId={viewerId || user?.id} />
                 <button
                     type="button"
                     className="explore-creator-link product-creator"
                     onClick={() =>
                         onOpenSeller(product.creator)
                     }>
-                    <span
-                        className="explore-avatar"
-                        aria-hidden="true">
-                        {product.creator
-                            .replace(/^@/, "")
-                            .slice(0, 2)
-                            .toUpperCase()}
+                    <span className="explore-avatar" aria-hidden="true">
+                        {avatar ? <img src={avatar} alt="" /> : product.creator.replace(/^@/, "").slice(0, 2).toUpperCase()}
                     </span>
                     <span className="explore-creator">
                         {product.creator}
                     </span>
                 </button>
-                <div
-                    className={`explore-visual ${product.tone || "peach"}`}>
-                    {image ? (
-                        <img
-                            className="seller-post-photo"
-                            src={image}
-                            alt={product.name}
-                        />
-                    ) : (
+                {media.length ? <MediaCarousel items={media} caption={product.name} allowExpand /> : <div className={`explore-visual ${product.tone || "peach"}`}>
                         <span className="explore-placeholder-label">
                             Product photo
                         </span>
-                    )}
-                </div>
+                </div>}
                 <div className="explore-detail-body">
-                    {product.demo && (
-                        <p className="product-rating-notice">
-                            Demo listing — preview only. This
-                            item cannot be purchased.
-                        </p>
-                    )}
                     <h2 className="product-detail-name">
                         {product.name}
                     </h2>
@@ -163,7 +149,6 @@ export default function ProductDetail({
                             "No details provided yet."}
                     </p>
                     {(product.category ||
-                        product.condition ||
                         product.color ||
                         product.pickupLocation) && (
                         <dl className="product-detail-specs">
@@ -171,12 +156,6 @@ export default function ProductDetail({
                                 <>
                                     <dt>Category</dt>
                                     <dd>{product.category}</dd>
-                                </>
-                            )}
-                            {product.condition && (
-                                <>
-                                    <dt>Condition</dt>
-                                    <dd>{product.condition}</dd>
                                 </>
                             )}
                             {product.color && (
@@ -234,6 +213,7 @@ export default function ProductDetail({
                             )}
                         </div>
                     </div>
+                    <EventLinks events={product.relatedEvents || (product.is_event ? [product] : [])} />
                     {product.availability && (
                         <p className="event-listing-label">
                             {
@@ -482,12 +462,6 @@ export default function ProductDetail({
                                 type="button"
                                 disabled={quantityLimit === 0}
                                 onClick={() => {
-                                    if (product.demo) {
-                                        setCartNotice(
-                                            "This is a demo listing and cannot be purchased."
-                                        );
-                                        return;
-                                    }
                                     const added =
                                         (user
                                             ? onAddToCart?.(

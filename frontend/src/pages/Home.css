@@ -1,28 +1,29 @@
 .home-page {
     padding: 24px 20px;
-    color: #3d2c1e;
+    color: var(--theme-text);
 }
 .home-intro {
     margin-bottom: 22px;
 }
 .home-intro h2 {
     margin: 0 0 8px;
-    color: #704b18;
+    color: var(--theme-accent);
     font-size: 23px;
     line-height: 1.2;
     letter-spacing: -0.6px;
 }
 .home-intro > p:last-child {
     margin: 0;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 13px;
     line-height: 1.6;
 }
 .home-panel {
     margin-top: 20px;
     padding: 16px;
-    background: #ebddc5;
-    border: 1px solid #dfcbb0;
+    background: var(--theme-blush-surface);
+    color: var(--theme-blush-text);
+    border: 1px solid var(--theme-border);
     border-radius: 16px;
 }
 .home-panel-heading {
@@ -32,11 +33,11 @@
     gap: 8px;
     padding-bottom: 12px;
     margin-bottom: 14px;
-    border-bottom: 1px solid #dfcbb0;
+    border-bottom: 1px solid var(--theme-border);
 }
 .home-panel-heading h2 {
     margin: 0;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 12px;
     line-height: 1.5;
     text-transform: uppercase;
@@ -46,9 +47,9 @@
     flex-shrink: 0;
     padding: 5px 8px;
     border-radius: 20px;
-    background: #fff8eb;
-    border: 1px solid #dfcbb0;
-    color: #a36500;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-border);
+    color: var(--theme-accent);
     font-size: 10px;
 }
 .home-product-grid {
@@ -58,13 +59,13 @@
 }
 .home-product-card {
     overflow: hidden;
-    background: #fff8eb;
-    border: 1px solid #e8d0aa;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
     cursor: pointer;
 }
 .home-product-card:focus-visible {
-    outline: 3px solid #8d7356;
+    outline: 3px solid var(--theme-border);
     outline-offset: 3px;
 }
 .home-product-card > img,
@@ -73,12 +74,12 @@
     width: 100%;
     aspect-ratio: 4 / 5;
     object-fit: cover;
-    background: #e9dfc9;
+    background: var(--theme-panel);
 }
 .home-product-placeholder {
     display: grid;
     place-items: center;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 12px;
 }
 .home-product-info {
@@ -87,7 +88,7 @@
 .home-product-info p {
     margin: 0 0 5px;
     font-size: 10px;
-    color: #69533d;
+    color: var(--theme-text);
     overflow-wrap: anywhere;
 }
 .home-product-info h3 {
@@ -96,7 +97,7 @@
     line-height: 1.5;
 }
 .home-product-info > span {
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 13px;
 }
 .home-more {
@@ -108,25 +109,25 @@
     min-height: 44px;
     margin-top: 12px;
     padding: 10px 14px;
-    border: 1px solid #cc8000;
+    border: 1px solid var(--theme-border);
     border-radius: 25px;
-    background: #faf2e3;
-    color: #765019;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 12px;
 }
 .home-more:hover {
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
 .home-more > span {
     font-size: 18px;
 }
 .home-intro h2 span {
-    color: #a36500;
+    color: var(--theme-accent);
     overflow-wrap: anywhere;
 }
 .home-section-note {
     margin: 0 0 14px;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 12px;
     line-height: 1.6;
 }
@@ -135,8 +136,8 @@
     column-gap: 12px;
 }
 .home-suggestions .explore-card {
-    background: #fff8eb;
-    border-color: #e8d0aa;
+    background: var(--theme-card);
+    border-color: var(--theme-border);
     border-radius: 12px;
 }
 .home-suggestions .explore-card-body {
@@ -179,7 +180,7 @@
 
 .home-login-prompt > p {
     margin: 0 0 16px;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 13px;
     line-height: 1.6;
 }
@@ -190,14 +191,31 @@
     gap: 12px;
     min-height: 44px;
     padding: 12px 14px;
-    border: 1px solid #cc8000;
+    border: 1px solid var(--theme-border);
     border-radius: 24px;
-    background: #faf2e3;
-    color: #765019;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 12px;
     line-height: 1.5;
     text-decoration: none;
 }
 .home-login-link:hover {
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
+.home-followed-creators {
+    overflow: hidden;
+    border: 1px solid var(--theme-border);
+    border-radius: 14px;
+    background: var(--theme-card);
+}
+.home-followed-creators .explore-creator-result {
+    background: var(--theme-card);
+}
+.home-followed-creators .explore-creator-result:hover {
+    background: var(--theme-card);
+}
+.home-followed-creators + .home-login-link {
+    margin-top: 12px;
+}
+
+.home-product-card {position:relative;}

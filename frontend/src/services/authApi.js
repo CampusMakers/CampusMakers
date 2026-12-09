@@ -188,3 +188,11 @@ export async function getMyProfile() {
 
     return result.data;
 }
+
+export async function getMyAccess() {
+    const response = await authFetch(`${API_ORIGIN}/api/users/me/access`);
+    if (!response.ok) throw new Error("Unable to verify seller access.");
+    const result = await response.json();
+    if (!result?.data) throw new Error("Seller access was not returned.");
+    return result.data;
+}

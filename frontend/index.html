@@ -2,10 +2,23 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/manifest.webmanifest" />
         <meta
             name="viewport"
             content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-        <meta name="theme-color" content="#fbf0d5" />
+        <meta name="theme-color" content="#fff8e3" />
+        <script>
+            try {
+                if (localStorage.getItem("campusMakersTheme") === "dark") {
+                    document.documentElement.dataset.theme = "dark";
+                    document.documentElement.style.colorScheme = "dark";
+                    document.querySelector('meta[name="theme-color"]').content = "#240a03";
+                }
+            } catch { /* Keep the default light mode. */ }
+        </script>
         <title>Campus Makers</title>
     </head>
     <body>

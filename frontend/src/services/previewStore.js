@@ -1,7 +1,5 @@
 import { api } from "./api.js";
-import { deleteEvent, loadPosts, savePost } from "./postsApi.js";
-// Browser-only storage for the pre-authentication demo. Never contacts a server.
-import { explorePosts } from "../pages/Explore Page/exploreData.js";
+import { deleteEvent, loadDraftPosts, loadPosts, savePost } from "./postsApi.js";
 import { eventStatusAt } from "./eventStatus.js";
 const KEY = "campusMakersCelestePreview";
 export function previewUser() {
@@ -35,28 +33,8 @@ function write(db) {
     window.dispatchEvent(new Event("campus-makers-preview"));
 }
 function profiles() {
-    const names = [
-        ...new Set(
-            explorePosts
-                .flatMap((post) => [
-                    post.creator,
-                    ...(post.collaborators || [])
-                ])
-                .filter(Boolean)
-        )
-    ];
-    const user = previewUser();
-    return [
-        { ...user, seller_verified: user.sellerVerified },
-        ...names
-            .filter((name) => name !== `@${user.username}`)
-            .map((name) => ({
-                id: `preview:${name}`,
-                username: name.slice(1),
-                name: name.slice(1),
-                seller_verified: true
-            }))
-    ];
+    // Public and searchable accounts come from the users API.
+    return [];
 }
 class Query {
     constructor(table) {
@@ -141,7 +119,7 @@ class Query {
                 ) {
                     const existing =
                         this.action === "update"
-                            ? (await loadPosts()).find(
+                            ? ([...(await loadPosts()), ...(await loadDraftPosts())]).find(
                                   (row) =>
                                       String(row.id) ===
                                       String(this.equalities.id)
@@ -159,7 +137,7 @@ class Query {
                         )
                     ];
                 } else if (this.action === "delete") {
-                    const post = (await loadPosts()).find(
+                    const post = ([...(await loadPosts()), ...(await loadDraftPosts())]).find(
                         (row) =>
                             String(row.id) ===
                             String(this.equalities.id)
@@ -170,7 +148,7 @@ class Query {
                     });
                     rows = [{ id: this.equalities.id }];
                 } else {
-                    rows = (await loadPosts()).filter((row) =>
+                    rows = (this.equalities.isDraft ? await loadDraftPosts() : await loadPosts()).filter((row) =>
                         this.filters.every((filter) =>
                             filter(row)
                         )
@@ -333,7 +311,7 @@ export const previewStore = {
                         "Unsupported preview operation."
                     );
                 const post = (await loadPosts()).find(
-                    (row) => row.id === args.p_id
+                    (row) => String(row.id) === String(args.p_id)
                 );
                 if (!post)
                     throw new Error(

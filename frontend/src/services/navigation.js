@@ -33,6 +33,10 @@ export function createNavigation(browser) {
     browser.addEventListener("popstate", sync);
     browser.addEventListener("hashchange", sync);
     return {
+        replaceRoute(route) {
+            const hash = `#${route.replace(/^#/, "")}`;
+            browser.history.replaceState({ ...browser.history.state, [KEY]: { depth, route: hash } }, "", hash);
+        },
         back(fallback = "home") {
             if (
                 (browser.history.state?.[KEY]?.depth ?? 0) > 0
@@ -77,3 +81,5 @@ export const goBack = (fallback = "home") =>
     initializeNavigation().back(fallback);
 export const setNavigationView = (key, value, replace) =>
     initializeNavigation().setView(key, value, replace);
+
+export const replaceNavigationRoute = route => initializeNavigation().replaceRoute(route);

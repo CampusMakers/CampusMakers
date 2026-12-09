@@ -15,3 +15,28 @@ test("manual status stays as selected and finished status stays finished", () =>
     assert.equal(eventStatusAt({ event_status_mode: "automatic", event_status: "Event Ended", event_starts_at: "2026-12-02T11:00:00Z" }, time), "Event Ended");
     assert.equal(eventStatusAt({}, time), "Upcoming");
 });
+
+test("multi-day automatic events show a break status between scheduled days", () => {
+    const event = {
+        event_status_mode: "automatic",
+        event_hours: [
+            {
+                date: "2026-12-01",
+                start: "10:00",
+                end: "12:00"
+            },
+            {
+                date: "2026-12-03",
+                start: "14:00",
+                end: "16:00"
+            }
+        ]
+    };
+    assert.equal(
+        eventStatusAt(
+            event,
+            new Date("2026-12-02T12:00").getTime()
+        ),
+        "Coming Back Soon"
+    );
+});

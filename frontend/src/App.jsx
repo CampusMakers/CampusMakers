@@ -1,3 +1,8 @@
+import { composerEvents } from "./services/composerEvents";
+import SellerAppointmentManager from "./pages/SellerAppointmentManager";
+import BuyerAppointments from "./pages/BuyerAppointments";
+import Notifications from "./pages/Notifications";
+import { useNotifications } from "./services/useNotifications";
 import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
 import {
@@ -10,7 +15,6 @@ import PasswordRecovery from "./pages/PasswordRecovery";
 import "./App.css";
 import VerifySeller from "./pages/VerifySeller";
 import { previewStore } from "./services/previewStore";
-import { sellerListings } from "./pages/mockProfileData";
 import Profile from "./pages/Profile";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -20,11 +24,17 @@ import exploreIcon from "./assets/nav-icons/Explore.svg";
 import homeIcon from "./assets/nav-icons/Home.svg";
 import mapIcon from "./assets/nav-icons/Map.svg";
 import profileIcon from "./assets/nav-icons/Profile.svg";
+import calendarIconDark from "./assets/nav-icons/Calendar-dark.svg";
+import exploreIconDark from "./assets/nav-icons/Explore-dark.svg";
+import homeIconDark from "./assets/nav-icons/Home-dark.svg";
+import mapIconDark from "./assets/nav-icons/Map-dark.svg";
+import profileIconDark from "./assets/nav-icons/Profile-dark.svg";
+import { getTheme } from "./services/theme";
+import { listingMedia } from "./services/listingApi";
 import MapPage from "./pages/Map";
 import CalendarPage from "./pages/Calendar";
 import ProductDetail from "./pages/ProductDetail";
 import { CartPage, CheckoutPage } from "./pages/Cart";
-import SellerDemo from "./pages/SellerDemo";
 import { useCart } from "./services/useCart";
 import { cartItemCount } from "./services/cartModel";
 import {
@@ -34,8 +44,7 @@ import {
     TagPage
 } from "./pages/Explore Page/Explore";
 import {
-    explorePosts,
-    exploreListings,
+    isAdminPostPinned,
     currentProfileFeedUsername,
     currentExplorePostId,
     currentPostSource,
@@ -45,22 +54,14 @@ import {
 import { getStoreListings } from "./services/listingApi";
 import { getPublicListings } from "./services/listingApi";
 
-const demoPosts = explorePosts
-    .filter((post) => [1, 2, 4].includes(post.id))
-    .map((post) => ({
-        ...post,
-        demo: true,
-        caption: `Demo — ${post.caption}`
-    }));
-const demoListings = exploreListings
-    .slice(0, 2)
-    .map((listing, index) => ({
-        ...listing,
-        id: `listing-demo-${index + 1}`,
-        demo: true,
-        name: `Demo — ${listing.name}`,
-        caption: `Demo — ${listing.name}`
-    }));
+const exploreOrderHash = (post, seed) => {
+    const key = `${seed}:${post.type}:${post.id}`;
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < key.length; index += 1) {
+        hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193);
+    }
+    return hash >>> 0;
+};
 
 const asExplorePost = (post) => ({
     ...post,
@@ -104,10 +105,12 @@ const currentPage = () => {
         .toLowerCase()
         .split(/[/?]/)[0];
     if (!slug) return "Home";
+    if (slug === "seller-appointment") return "SellerAppointmentDetails";
+    if (slug === "booking") return "BookingDetails";
+    if (slug === "notifications") return "Notifications";
     if (slug === "login") return "Login";
     if (slug === "cart") return "Cart";
     if (slug === "checkout") return "Checkout";
-    if (slug === "seller-demo") return "SellerDemo";
     if (slug === "verify-seller") return "VerifySeller";
     return slug === "seller"
         ? "Seller"
@@ -131,8 +134,14 @@ const currentMessageRecipient = () => {
     }
 };
 
-function Icon({ name }) {
-    const icons = {
+function Icon({ name, theme }) {
+    const icons = theme === "dark" ? {
+        Home: homeIconDark,
+        Map: mapIconDark,
+        Calendar: calendarIconDark,
+        Explore: exploreIconDark,
+        Profile: profileIconDark
+    } : {
         Home: homeIcon,
         Map: mapIcon,
         Calendar: calendarIcon,
@@ -151,7 +160,14 @@ function Icon({ name }) {
 }
 
 function App() {
+    const [theme, setCurrentTheme] = useState(getTheme);
+    useEffect(() => {
+        const syncTheme = (event) => setCurrentTheme(event.detail || getTheme());
+        window.addEventListener("campus-makers-theme-change", syncTheme);
+        return () => window.removeEventListener("campus-makers-theme-change", syncTheme);
+    }, []);
     const { user, loading } = usePreviewUser();
+    const activity = useNotifications(user?.id);
     useEffect(() => {
         const guardLoginLink = (event) => {
             const link = event.target.closest?.(
@@ -169,6 +185,89 @@ function App() {
                 guardLoginLink
             );
     }, [user]);
+    useEffect(() => {
+        const root = document.documentElement;
+        const visualViewport = window.visualViewport;
+        let fullHeight = window.innerHeight;
+        const isTextEntry = (element) => {
+            if (!(element instanceof HTMLElement)) return false;
+            if (element.isContentEditable) return true;
+            if (element instanceof HTMLTextAreaElement) return true;
+            if (!(element instanceof HTMLInputElement)) return false;
+            return ![
+                "button",
+                "checkbox",
+                "color",
+                "file",
+                "hidden",
+                "image",
+                "radio",
+                "range",
+                "reset",
+                "submit"
+            ].includes(element.type);
+        };
+        const updateKeyboardOffset = () => {
+            const textEntryFocused = isTextEntry(
+                document.activeElement
+            );
+            const visibleHeight =
+                visualViewport?.height ?? window.innerHeight;
+            const viewportOffset =
+                visualViewport?.offsetTop ?? 0;
+            const keyboardHeight = Math.max(
+                0,
+                fullHeight - visibleHeight - viewportOffset
+            );
+            if (!textEntryFocused || keyboardHeight < 100) {
+                if (!textEntryFocused)
+                    fullHeight = window.innerHeight;
+                root.style.setProperty(
+                    "--nav-keyboard-offset",
+                    "0px"
+                );
+                return;
+            }
+            root.style.setProperty(
+                "--nav-keyboard-offset",
+                `${-keyboardHeight}px`
+            );
+        };
+        const onFocusOut = () =>
+            window.setTimeout(updateKeyboardOffset, 0);
+        window.addEventListener("resize", updateKeyboardOffset);
+        document.addEventListener("focusin", updateKeyboardOffset);
+        document.addEventListener("focusout", onFocusOut);
+        visualViewport?.addEventListener(
+            "resize",
+            updateKeyboardOffset
+        );
+        visualViewport?.addEventListener(
+            "scroll",
+            updateKeyboardOffset
+        );
+        updateKeyboardOffset();
+        return () => {
+            window.removeEventListener(
+                "resize",
+                updateKeyboardOffset
+            );
+            document.removeEventListener(
+                "focusin",
+                updateKeyboardOffset
+            );
+            document.removeEventListener("focusout", onFocusOut);
+            visualViewport?.removeEventListener(
+                "resize",
+                updateKeyboardOffset
+            );
+            visualViewport?.removeEventListener(
+                "scroll",
+                updateKeyboardOffset
+            );
+            root.style.removeProperty("--nav-keyboard-offset");
+        };
+    }, []);
     const {
         items: cartItems,
         add: addToCart,
@@ -204,17 +303,11 @@ function App() {
         ),
         [selectedTag, setSelectedTag] =
             useState(currentTagName),
-        [exploreFeed, setExploreFeed] = useState(demoPosts);
+        [exploreShuffleSeed, setExploreShuffleSeed] =
+            useState(() => Math.random());
 
     const [publishedPosts, setPublishedPosts] = useState([]);
-    const [listingsByUser, setListingsByUser] = useState(
-        () => ({
-            "preview-user": sellerListings.map((item) => ({
-                ...item,
-                images: [...(item.images || [])]
-            }))
-        })
-    );
+    const [listingsByUser, setListingsByUser] = useState({});
     const listingOwner = user?.id || "guest";
     const myListings = listingsByUser[listingOwner] || [];
     const setMyListings = (value) =>
@@ -245,7 +338,7 @@ function App() {
 
         let cancelled = false;
 
-        getPublicListings()
+        const refreshListings = () => getPublicListings()
             .then((listings) => {
                 if (cancelled) return;
                 setPublicListings(listings);
@@ -261,8 +354,12 @@ function App() {
                 if (!cancelled) setPublicListingsLoaded(true);
             });
 
+        refreshListings();
+        const timer = window.setInterval(refreshListings, 30000);
+
         return () => {
             cancelled = true;
+            window.clearInterval(timer);
         };
     }, [page]);
 
@@ -366,11 +463,7 @@ function App() {
     const joinedEvents = realEvents.filter((event) =>
         joinedEventIds.includes(event.id)
     );
-    const hostedEvents = user?.id
-        ? realEvents.filter(
-              (event) => event.seller_id === user.id
-          )
-        : [];
+    const hostedEvents = composerEvents(publishedPosts, user);
 
     const joinEvent = (id) => {
         if (!user?.id) {
@@ -410,22 +503,84 @@ function App() {
         return true;
     };
 
-    const visiblePublishedPosts = publishedPosts.filter(
-        (post) => post.moderationStatus === "approved"
-    );
-    const allPosts = [
-        ...visiblePublishedPosts,
-        ...demoPosts
-    ].sort(
+    const visiblePublishedPosts = publishedPosts.filter((post) => {
+        if (post.moderationStatus === "approved") return true;
+        if (user?.id && String(post.seller_id) === String(user.id) && post.moderationStatus === "pending") return true;
+        if (
+            post.moderationStatus !== "pending" ||
+            !user?.id
+        )
+            return false;
+        const profiles = Array.isArray(
+            post.collaborator_profiles
+        )
+            ? post.collaborator_profiles
+            : [];
+        const usernames = Array.isArray(post.collaborators)
+            ? post.collaborators
+            : [];
+        const hasCollaborators =
+            usernames.length > 1 || profiles.length > 1;
+        if (!hasCollaborators) return false;
+        const viewerUsername = `@${user.username || user.email?.split("@")[0] || ""}`.toLowerCase();
+        return (
+            String(post.seller_id) === String(user.id) ||
+            profiles.some(
+                (profile) =>
+                    String(profile.id) === String(user.id)
+            ) ||
+            (viewerUsername !== "@" &&
+                usernames.some(
+                    (username) =>
+                        String(username).toLowerCase() ===
+                        viewerUsername
+                ))
+        );
+    });
+    const allPosts = [...visiblePublishedPosts].sort(
         (a, b) =>
             Number(Boolean(b.pinned)) -
             Number(Boolean(a.pinned))
     );
 
-    const allListings = [...publicListings, ...demoListings];
+    const ownListings = myListings
+        .filter((listing) => !listing.isDraft)
+        .map((listing) => ({
+            ...listing,
+            id: `listing-${listing.id}`,
+            image: listing.images?.[0] || "",
+            media: listingMedia(listing.images),
+            creator: `@${user?.username || user?.email?.split("@")[0] || "maker"}`,
+            creator_profile: user ? {
+                id: user.id,
+                username: `@${user.username || user.email?.split("@")[0] || "maker"}`,
+                name: user.name,
+                image: user.image
+            } : null,
+            type: "listing",
+            caption: listing.name,
+            layout: "portrait",
+            tone: "peach"
+        }));
+    const allListings = [
+        ...ownListings,
+        ...publicListings.filter((listing) => !ownListings.some((own) => own.id === listing.id))
+    ];
+    const exploreContent = [...visiblePublishedPosts, ...publicListings, ...ownListings.filter((listing) => listing.moderationStatus === "pending")];
+    const orderedExplorePosts = [
+        ...exploreContent.filter(isAdminPostPinned),
+        ...exploreContent
+            .filter((post) => !isAdminPostPinned(post))
+            .sort(
+                (left, right) =>
+                    exploreOrderHash(left, exploreShuffleSeed) -
+                    exploreOrderHash(right, exploreShuffleSeed)
+            )
+    ];
     const exploreSession = useRef(
-        ["Explore", "Tag"].includes(currentPage())
+        currentPage() === "Explore"
     );
+    const mainScrollRef = useRef(null);
 
     const [messageRecipient, setMessageRecipient] = useState(
         currentMessageRecipient
@@ -433,7 +588,14 @@ function App() {
     useEffect(() => {
         const onNavigation = () => {
             const nextPage = currentPage();
-            if (nextPage === "Explore" || nextPage === "Tag")
+            if (
+                nextPage !== "Explore" &&
+                exploreSession.current
+            ) {
+                setExploreShuffleSeed(Math.random());
+                exploreSession.current = false;
+            }
+            if (nextPage === "Explore")
                 exploreSession.current = true;
             setPage(nextPage);
             setSelectedPostId(currentExplorePostId());
@@ -456,6 +618,11 @@ function App() {
             );
     }, []);
     useLayoutEffect(() => {
+        mainScrollRef.current?.scrollTo({
+            top: 0,
+            left: 0,
+            behavior: "instant"
+        });
         window.scrollTo({
             top: 0,
             left: 0,
@@ -470,9 +637,21 @@ function App() {
     ]);
 
     const openPost = (id, source = "explore") => {
-            window.location.hash = `explore/${id}${source === "home" ? "?from=home" : ""}`;
+            window.location.hash = `explore/${id}${source === "explore" ? "" : `?from=${source}`}`;
         },
         openSeller = (creator) => {
+            const creatorUsername = creator
+                .replace(/^@/, "")
+                .toLowerCase();
+            const ownUsername = (
+                user?.username ||
+                user?.email?.split("@")[0] ||
+                ""
+            ).toLowerCase();
+            if (user && creatorUsername === ownUsername) {
+                window.location.hash = "profile";
+                return;
+            }
             const source =
                 page === "Home" ? "home" : postSource;
             window.location.hash = `seller/${encodeURIComponent(creator.slice(1))}${source === "home" ? "?from=home" : ""}`;
@@ -486,7 +665,11 @@ function App() {
             ...publishedPosts.filter(
                 (post) => user && post.seller_id === user.id
             )
-        ].find((post) => post.id === selectedPostId);
+        ].map(post => ({ ...post, relatedEvents: realEvents.filter(event =>
+            event.id === post.id || (post.type === "listing"
+                ? (event.event_listings || []).some(item => String(item.id).replace(/^listing-/, "") === String(post.id).replace(/^listing-/, ""))
+                : (event.event_posts || []).some(id => String(id).replace(/^post-/, "") === String(post.id).replace(/^post-/, "")))
+        ) })).find((post) => post.id === selectedPostId);
     // R04: Open the existing event details screen, preserving the source
     // so Back returns to Calendar or Profile.
     const openEvent = (id, from = "calendar") => {
@@ -522,7 +705,7 @@ function App() {
             ? `seller/${encodeURIComponent(profileFeedUser.slice(1))}?tab=listings${new URLSearchParams(window.location.hash.split("?")[1]).get("source") === "home" ? "&from=home" : ""}`
             : null;
     const profileFeedPosts = profileFeedUser
-        ? [...publishedPosts, ...exploreFeed].filter(
+        ? [...publishedPosts].filter(
               (post) =>
                   (post.creator === profileFeedUser ||
                       post.collaborators?.includes(
@@ -531,6 +714,16 @@ function App() {
                   post.type !== "listing"
           )
         : null;
+    const ownUsername = (
+        user?.username ||
+        user?.email?.split("@")[0] ||
+        ""
+    ).toLowerCase();
+    const profileFeedReturn = profileFeedUser
+        ? profileFeedUser.toLowerCase() === `@${ownUsername}`
+            ? "profile"
+            : `seller/${encodeURIComponent(profileFeedUser.slice(1))}`
+        : postSource;
 
     if (
         new URLSearchParams(window.location.search).has(
@@ -541,7 +734,8 @@ function App() {
     }
 
     return (
-        <div className="app-shell">
+        <div
+            className={`app-shell${page === "Profile" ? " app-profile-scroll" : ""}`}>
             <header className="brand">
                 <a
                     className="brand-home"
@@ -551,35 +745,9 @@ function App() {
                         <span>Campus</span> <span>Makers</span>
                     </h1>
                 </a>
-                <button
-                    type="button"
-                    className="brand-cart"
-                    aria-label={`Shopping cart, ${cartCount} items`}
-                    onClick={() => {
-                        window.location.hash = "cart";
-                    }}>
-                    <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round">
-                        <circle cx="9" cy="21" r="1" />
-                        <circle cx="20" cy="21" r="1" />
-                        <path d="M1 1h4l2.7 13.3a2 2 0 0 0 2 1.7h9.7a2 2 0 0 0 2-1.7L23 6H6" />
-                    </svg>
-                    {cartCount > 0 && (
-                        <span
-                            className="brand-cart-count"
-                            aria-hidden="true">
-                            {cartCount > 99 ? "99+" : cartCount}
-                        </span>
-                    )}
-                </button>
             </header>
             <main
+                ref={mainScrollRef}
                 aria-label={`${page} page`}
                 className={
                     page === "Home"
@@ -590,7 +758,6 @@ function App() {
                             ? "explore"
                             : "blank-page"
                 }>
-                {page === "SellerDemo" && <SellerDemo />}
                 {page === "VerifySeller" && <VerifySeller />}
                 {page === "Cart" && (
                     <CartPage
@@ -623,8 +790,12 @@ function App() {
                         onBack={() => goBack("cart")}
                     />
                 )}
+                {page === "SellerAppointmentDetails" && <section className="seller-appointment-details"><button className="profile-section-button" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
+                {page === "BookingDetails" && <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} onBack={() => goBack("calendar")} />}
+                {page === "Notifications" && <Notifications user={user} {...activity} />}
                 {page === "Home" && (
                     <Home
+                        hasUnseenNotifications={activity.hasUnseenNotifications}
                         posts={allPosts}
                         listings={allListings}
                         listingsLoading={publicListingsLoading}
@@ -703,9 +874,7 @@ function App() {
                                     (eventDetailsOpen &&
                                         eventBackTarget) ||
                                         linkedEventDetails ||
-                                        (profileFeedUser
-                                            ? `seller/${encodeURIComponent(profileFeedUser.slice(1))}`
-                                            : postSource)
+                                        profileFeedReturn
                                 )
                             }
                             profileFeed={profileFeedPosts}
@@ -738,11 +907,7 @@ function App() {
                         />
                     ) : (
                         <ExplorePage
-                            posts={[
-                                ...visiblePublishedPosts,
-                                ...allListings,
-                                ...exploreFeed
-                            ]}
+                            posts={orderedExplorePosts}
                             onOpenPost={openPost}
                             onOpenSeller={openSeller}
                         />
@@ -764,10 +929,6 @@ function App() {
                         seller={selectedSeller}
                         posts={[
                             ...visiblePublishedPosts,
-                            ...exploreFeed.filter(
-                                (post) =>
-                                    post.type !== "listing"
-                            ),
                             ...allListings.filter(
                                 (item, index) =>
                                     allListings.findIndex(
@@ -821,7 +982,7 @@ function App() {
                 )}
                 {page === "Map" && <MapPage />}
                 {page === "Calendar" && (
-                    <CalendarPage user={user} />
+                    <CalendarPage key={user?.id || "guest"} user={user} />
                 )}
                 {page === "Profile" && !loading && (
                     <Profile
@@ -829,6 +990,7 @@ function App() {
                         user={user}
                         posts={publishedPosts}
                         myListings={myListings}
+                        onOpenListing={(id) => openPost(String(id).startsWith("listing-") ? id : `listing-${id}`, "profile")}
                         setMyListings={setMyListings}
                         postsError={postsError}
                         onPublished={(post) => {
@@ -846,13 +1008,10 @@ function App() {
                             const updatedPost =
                                 asExplorePost(post);
 
-                            setPublishedPosts((current) =>
-                                current.map((item) =>
-                                    item.id === updatedPost.id
-                                        ? updatedPost
-                                        : item
-                                )
-                            );
+                            setPublishedPosts((current) => [
+                                updatedPost,
+                                ...current.filter((item) => item.id !== updatedPost.id)
+                            ]);
                         }}
                         onPostDeleted={(postId) => {
                             setPublishedPosts((current) =>
@@ -874,6 +1033,10 @@ function App() {
                         onOpenEvent={(id) =>
                             openEvent(id, "profile")
                         }
+                        cartCount={cartCount}
+                        onOpenCart={() => {
+                            window.location.hash = "cart";
+                        }}
                     />
                 )}
                 {page === "Profile" && loading && (
@@ -900,9 +1063,12 @@ function App() {
                                 item !== "Explore" &&
                                 exploreSession.current
                             ) {
-                                setExploreFeed(demoPosts);
+                                setExploreShuffleSeed(
+                                    Math.random()
+                                );
                                 exploreSession.current = false;
-                            }
+                            } else if (item === "Explore")
+                                exploreSession.current = true;
                             setPage(item);
                             setSelectedPostId(null);
                         }}
@@ -910,7 +1076,8 @@ function App() {
                         aria-current={
                             page === item ? "page" : undefined
                         }>
-                        <Icon name={item} />
+                        <Icon name={item} theme={theme} />
+                        {item === "Profile" && activity.unreadMessages > 0 && <span className="nav-unread-dot" role="status" aria-label="Unread messages" />}
                     </a>
                 ))}
             </nav>

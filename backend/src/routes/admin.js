@@ -80,7 +80,7 @@ router.get("/queue", async (req, res) => {
         p.moderation_status as status, p.rejection_count as "rejectionCount", p.rejection_reason as "rejectionReason", p.rejection_description as "rejectionDescription", p.appeal_explanation as "appealExplanation", p.pinned, p.announcement, u.username,
         (select count(*)::int from moderation_votes v where v.kind='posts' and v.content_id=p.id and v.review_round=p.review_round) as "approvalCount"
         from posts p join users u on u.id=p.author_id
-        where p.moderation_status='pending'
+        where p.moderation_status='pending' and p.metadata->>'is_draft' is distinct from 'true'
         order by p.created_at desc limit 100`);
     const listings =
         await many(`select l.id, l.title, l.description, l.price,
@@ -94,7 +94,7 @@ router.get("/queue", async (req, res) => {
       (select count(*)::int from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round) as "approvalCount"
       from events e left join users u on u.id=e.created_by where e.moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by) order by e.created_at`);
     const counts = await one(
-        `select (select count(*) from posts where moderation_status='pending') + (select count(*) from listings where moderation_status='pending' and not is_draft) + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
+        `select (select count(*) from posts where moderation_status='pending' and metadata->>'is_draft' is distinct from 'true') + (select count(*) from listings where moderation_status='pending' and not is_draft) + (select count(*) from events e where moderation_status='pending' and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)) as total`
     );
     res.json({
         data: {
@@ -113,7 +113,7 @@ router.patch(
     }),
     async (req, res) => {
         const row = await one(
-            "update posts set pinned=$2 where id=$1 and moderation_status='approved' returning id, pinned",
+            "update posts set pinned=$2 where id=$1 and moderation_status='approved' and metadata->>'is_draft' is distinct from 'true' returning id, pinned",
             [req.data.params.id, req.data.body.pinned]
         );
         if (!row)

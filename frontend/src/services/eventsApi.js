@@ -6,7 +6,6 @@ import { api } from "./api.js";
 // latitude/longitude already filled in.
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 10;
 
 const toNumber = (value) => {
     if (value === null || value === undefined || value === "") return null;
@@ -32,6 +31,7 @@ export function toCampusEvent(event) {
 
     return {
         id: event.id,
+        postId: event.postId ?? null,
         title: event.title || "Campus event",
         description: event.description || "",
         startsAt: toDate(event.startsAt),
@@ -78,7 +78,7 @@ export async function listEvents({
     signal
 } = {}) {
     const events = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; ; page += 1) {
         const params = new URLSearchParams({
             when,
             limit: String(PAGE_SIZE),

@@ -1,10 +1,165 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { previewStore } from "../services/previewStore";
-import { uploadPhoto } from "../services/previewPhotos";
-import {
-    deviceTimeZone,
-    formatScheduledTime
-} from "../services/dateTime";
+import { deviceTimeZone } from "../services/dateTime";
+import { api } from "../services/api";
+import "./PostComposer.css";
+import MediaCarousel from "../components/MediaCarousel";
+import EventScheduleFields from "./EventScheduleFields";
+import { eventHours, eventHoursError } from "./eventSchedule";
+import SellerAppointmentManager from "./SellerAppointmentManager";
+import { PostCard } from "./Explore Page/Explore";
+import { eventStatusAt } from "../services/eventStatus";
+
+function PostTypeMenu({
+    value,
+    onChange,
+    allowAdmin,
+    disabled
+}) {
+    const [open, setOpen] = useState(false);
+    const root = useRef(null);
+    const trigger = useRef(null);
+    const options = [
+        "post",
+        "event",
+        ...(allowAdmin ? ["admin"] : [])
+    ];
+    useEffect(() => {
+        if (!open) return;
+        root.current
+            ?.querySelector('[aria-checked="true"]')
+            ?.focus();
+        function outside(event) {
+            if (!root.current?.contains(event.target))
+                setOpen(false);
+        }
+        document.addEventListener("pointerdown", outside);
+        return () =>
+            document.removeEventListener(
+                "pointerdown",
+                outside
+            );
+    }, [open]);
+    return (
+        <div
+            className="post-folder-tab"
+            ref={root}
+            onBlur={(event) => {
+                if (
+                    !event.currentTarget.contains(
+                        event.relatedTarget
+                    )
+                )
+                    setOpen(false);
+            }}
+            onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    setOpen(false);
+                    trigger.current?.focus();
+                }
+                if (
+                    !open &&
+                    ["ArrowDown", "ArrowUp"].includes(event.key)
+                ) {
+                    event.preventDefault();
+                    setOpen(true);
+                } else if (
+                    open &&
+                    [
+                        "ArrowDown",
+                        "ArrowUp",
+                        "Home",
+                        "End"
+                    ].includes(event.key)
+                ) {
+                    event.preventDefault();
+                    const buttons = [
+                        ...root.current.querySelectorAll(
+                            '[role="menuitemradio"]'
+                        )
+                    ];
+                    const index = buttons.indexOf(
+                        document.activeElement
+                    );
+                    const next =
+                        event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? buttons.length - 1
+                              : (index +
+                                    (event.key === "ArrowDown"
+                                        ? 1
+                                        : -1) +
+                                    buttons.length) %
+                                buttons.length;
+                    buttons[next]?.focus();
+                }
+            }}>
+            <button
+                ref={trigger}
+                type="button"
+                className="post-type-trigger"
+                aria-label={`Post type: ${value}`}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                disabled={disabled}
+                onClick={() => setOpen(!open)}>
+                <span>
+                    {value[0].toUpperCase() + value.slice(1)}
+                </span>
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className={
+                        open
+                            ? "post-type-chevron open"
+                            : "post-type-chevron"
+                    }>
+                    <path
+                        d="M4 6 L8 10 L12 6"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+                </svg>
+            </button>
+            {open && (
+                <div
+                    className="post-type-menu"
+                    role="menu"
+                    aria-label="Post type">
+                    {options.map((option) => (
+                        <button
+                            type="button"
+                            key={option}
+                            role="menuitemradio"
+                            aria-checked={value === option}
+                            disabled={disabled}
+                            // Keep Safari from blurring the focused option and closing
+                            // the menu before the tapped option receives its click.
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                                onChange(option);
+                                setOpen(false);
+                                trigger.current?.focus();
+                            }}>
+                            <span>
+                                {option[0].toUpperCase() +
+                                    option.slice(1)}
+                            </span>
+                            <span aria-hidden="true">
+                                {value === option ? "✓" : ""}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 function toLocalDateTime(value) {
     if (!value) return "";
@@ -23,13 +178,99 @@ export function PostComposer({
     user,
     onPublished,
     onUpdated,
+    onDraftSaved,
     onCancel,
     initialPost = null,
     listings = [],
-    promotablePosts = []
+    promotablePosts = [],
+    hostedEvents = []
 }) {
     const isEditing = Boolean(initialPost);
-
+    const [linkPicker, setLinkPicker] = useState(null);
+    const [eventToLinkId, setEventToLinkId] = useState("");
+    useEffect(() => {
+        if (!linkPicker) return;
+        const previousFocus = document.activeElement;
+        const overflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const dialog = document.querySelector(
+            ".event-link-dialog"
+        );
+        dialog?.querySelector("button")?.focus();
+        function handleKey(event) {
+            if (event.key === "Escape") setLinkPicker(null);
+            if (event.key !== "Tab" || !dialog) return;
+            const controls = [
+                ...dialog.querySelectorAll(
+                    "button:not(:disabled), input:not(:disabled), select:not(:disabled)"
+                )
+            ];
+            const first = controls[0];
+            const last = controls.at(-1);
+            if (
+                event.shiftKey &&
+                document.activeElement === first
+            ) {
+                event.preventDefault();
+                last?.focus();
+            } else if (
+                !event.shiftKey &&
+                document.activeElement === last
+            ) {
+                event.preventDefault();
+                first?.focus();
+            }
+        }
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.body.style.overflow = overflow;
+            document.removeEventListener("keydown", handleKey);
+            previousFocus?.focus();
+        };
+    }, [linkPicker]);
+    const publishedListings = listings.filter(
+        (item) =>
+            item.moderationStatus === "approved" &&
+            item.status !== "Draft"
+    );
+    const publishedPosts = promotablePosts.filter(
+        (post) => post.moderationStatus === "approved"
+    );
+    const activeHostedEvents = hostedEvents.filter(
+        (event) => eventStatusAt(event) !== "Event Ended"
+    );
+    const isAdmin = user.role === "admin";
+    const [hashtags, setHashtags] = useState(
+        (initialPost?.tags || []).map((tag) =>
+            String(tag).replace(/^#+/, "").toLowerCase()
+        )
+    );
+    const [hashtagInput, setHashtagInput] = useState("");
+    function addHashtags() {
+        const next = [
+            ...new Set([
+                ...hashtags,
+                ...hashtagInput
+                    .split(/[\s,]+/)
+                    .map((tag) =>
+                        tag.replace(/^#+/, "").toLowerCase()
+                    )
+                    .filter(Boolean)
+            ])
+        ];
+        if (
+            next.length > 10 ||
+            next.some((tag) => tag.length > 40)
+        ) {
+            setError(
+                "Use up to 10 hashtags with at most 40 characters each."
+            );
+            return;
+        }
+        setHashtags(next);
+        setHashtagInput("");
+        setError("");
+    }
     const creator =
         `@${user.username || user.email.split("@")[0]}`.toLowerCase();
 
@@ -42,20 +283,68 @@ export function PostComposer({
     const [caption, setCaption] = useState(
         initialPost?.caption || ""
     );
-    const [file, setFile] = useState(null);
-    const [postType, setPostType] = useState(
-        initialPost?.post_type || initialPost?.type || "text"
+    const [media, setMedia] = useState(
+        () =>
+            initialPost?.media ||
+            (initialPost?.image
+                ? [
+                      {
+                          url: initialPost.image,
+                          type:
+                              (initialPost.post_type ||
+                                  initialPost.type) === "video"
+                                  ? "video"
+                                  : "image"
+                      }
+                  ]
+                : [])
     );
+    const mediaUrls = useRef(new Set());
+    const photoInput = useRef(null);
+    const videoInput = useRef(null);
+    const postType = media[0]?.type || "text";
+    useEffect(() => {
+        const urls = mediaUrls.current;
+        return () => {
+            for (const url of urls) URL.revokeObjectURL(url);
+        };
+    }, []);
+    function selectMedia(event, type) {
+        const selected = [...(event.target.files || [])];
+        event.target.value = "";
+        if (!selected.length) return;
+        if (media.length + selected.length > 10) {
+            setError(
+                "You can add up to 10 photos and videos total."
+            );
+            return;
+        }
+        if (
+            selected.some(
+                (file) => file.size > 10 * 1024 * 1024
+            )
+        ) {
+            setError(
+                "Each photo or video must be smaller than 10 MB."
+            );
+            return;
+        }
+        const added = selected.map((file) => {
+            const url = URL.createObjectURL(file);
+            mediaUrls.current.add(url);
+            return { url, type, file };
+        });
+        setMedia((current) => [...current, ...added]);
+        setError("");
+    }
     const [postKind, setPostKind] = useState(
-        initialPost?.is_event ? "event" : "post"
+        initialPost?.is_event
+            ? "event"
+            : initialPost?.is_admin_post ||
+                initialPost?.announcement
+              ? "admin"
+              : "post"
     );
-    const [videoUrl, setVideoUrl] = useState(
-        (initialPost?.post_type || initialPost?.type) ===
-            "video"
-            ? initialPost?.image || ""
-            : ""
-    );
-
     const [eventTitle, setEventTitle] = useState(
         initialPost?.event_title || ""
     );
@@ -68,14 +357,39 @@ export function PostComposer({
     const [eventEndsAt, setEventEndsAt] = useState(
         toLocalDateTime(initialPost?.event_ends_at)
     );
+    const [dailyHours, setDailyHours] = useState(
+        initialPost?.event_hours || []
+    );
+    const [excludedEventDates, setExcludedEventDates] =
+        useState(initialPost?.event_excluded_dates || []);
+    const currentEventHours = eventHours(
+        eventStartsAt,
+        eventEndsAt,
+        dailyHours
+    ).filter((item) => !excludedEventDates.includes(item.date));
+    const scheduleError = eventHoursError(
+        eventStartsAt,
+        eventEndsAt,
+        currentEventHours
+    );
     const [eventStatusMode, setEventStatusMode] = useState(
         initialPost?.event_status_mode || "manual"
     );
-    const [eventSlots, setEventSlots] = useState(
-        Array.isArray(initialPost?.event_slots)
-            ? initialPost.event_slots.join("\n")
-            : ""
+    const [eventAppointmentSlots, setEventAppointmentSlots] =
+        useState(initialPost?.event_appointment_slots || []);
+    const [eventDetailTab, setEventDetailTab] =
+        useState("posts");
+    const [includeListings, setIncludeListings] = useState(
+        initialPost?.event_include_listings ??
+            existingListings.length > 0
     );
+    const [includeAppointments, setIncludeAppointments] =
+        useState(
+            initialPost?.event_include_appointments ??
+                Boolean(
+                    initialPost?.event_appointment_slots?.length
+                )
+        );
     const [eventListingIds, setEventListingIds] = useState(
         existingListings.map((item) => String(item.id))
     );
@@ -100,35 +414,67 @@ export function PostComposer({
             (username) => username !== creator
         )
     );
+    const [collaboratorProfiles, setCollaboratorProfiles] =
+        useState(
+            (initialPost?.collaborator_profiles || []).filter(
+                (profile) => profile.username !== creator
+            )
+        );
     const [profiles, setProfiles] = useState([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
-        if (!previewStore) return;
         let active = true;
-        previewStore
-            .from("messaging_profiles")
-            .select("username")
-            .then(({ data }) => {
-                if (active && data)
+        const query = collaborator.trim().replace(/^@/, "");
+        const timer = setTimeout(async () => {
+            if (!query) {
+                if (active) setProfiles([]);
+                return;
+            }
+            try {
+                const rows = await api(
+                    `/users?search=${encodeURIComponent(query)}&limit=30`
+                );
+                if (active)
                     setProfiles(
-                        data.map(
-                            ({ username }) => `@${username}`
-                        )
+                        rows
+                            .map((profile) => ({
+                                ...profile,
+                                username: `@${profile.username}`
+                            }))
+                            .filter(
+                                (profile) =>
+                                    profile.username !==
+                                        creator &&
+                                    !collaborators.includes(
+                                        profile.username
+                                    )
+                            )
                     );
-            });
+            } catch {
+                if (active) {
+                    setProfiles([]);
+                    setError(
+                        "Could not search registered users. Please try again."
+                    );
+                }
+            }
+        }, 250);
         return () => {
             active = false;
+            clearTimeout(timer);
         };
-    }, []);
+    }, [collaborator, collaborators, creator]);
 
-    function addCollaborator() {
-        const username = collaborator
+    async function addCollaborator(selectedProfile = null) {
+        const username = (
+            selectedProfile?.username || collaborator
+        )
             .trim()
             .replace(/^@?/, "@")
             .toLowerCase();
-        if (!username) return;
+        if (username === "@" || busy) return;
         if (
             username === creator ||
             collaborators.includes(username)
@@ -138,45 +484,118 @@ export function PostComposer({
             );
             return;
         }
-        if (profiles.length && !profiles.includes(username)) {
-            setError(
-                "Choose an existing Campus Makers account."
-            );
-            return;
-        }
         if (collaborators.length >= 9) {
             setError(
                 "A collaboration can include up to 10 accounts."
             );
             return;
         }
+        setBusy(true);
+        let verifiedProfile = selectedProfile;
+        try {
+            verifiedProfile ??= await api(
+                `/users/${encodeURIComponent(username.slice(1))}`
+            );
+        } catch {
+            setError(
+                "Could not verify that account. Choose a registered Campus Makers username and try again."
+            );
+            return;
+        } finally {
+            setBusy(false);
+        }
         setCollaborators((current) => [...current, username]);
+        setCollaboratorProfiles((current) => [
+            ...current.filter(
+                (profile) =>
+                    profile.username.toLowerCase() !== username
+            ),
+            {
+                id: verifiedProfile.id,
+                username,
+                name: verifiedProfile.name,
+                image: verifiedProfile.image
+            }
+        ]);
         setCollaborator("");
+        setProfiles([]);
         setError("");
     }
 
-    async function publish(event) {
+    async function publish(event, asDraft = false) {
         event.preventDefault();
-        if (busy || !caption.trim()) return;
+        if (busy || (!asDraft && !caption.trim())) return;
+        if (
+            !asDraft &&
+            postKind === "event" &&
+            eventAppointmentSlots.some(
+                (slot) =>
+                    new Date(slot.starts_at) <
+                        new Date(eventStartsAt) ||
+                    !eventEndsAt ||
+                    new Date(slot.ends_at) >
+                        new Date(eventEndsAt)
+            )
+        ) {
+            setError(
+                "The event dates must include its linked appointment slots."
+            );
+            return;
+        }
+        if (!asDraft && postKind === "event" && scheduleError) {
+            setError(scheduleError);
+            return;
+        }
+        if (
+            !asDraft &&
+            postKind === "event" &&
+            currentEventHours.length &&
+            eventAppointmentSlots.some((slot) => {
+                const starts = new Date(slot.starts_at);
+                const ends = new Date(slot.ends_at);
+                return !currentEventHours.some(
+                    (hours) =>
+                        starts >=
+                            new Date(
+                                `${hours.date}T${hours.start}`
+                            ) &&
+                        ends <=
+                            new Date(
+                                `${hours.date}T${hours.end}`
+                            )
+                );
+            })
+        ) {
+            setError(
+                "The daily event hours must include all linked appointment slots."
+            );
+            return;
+        }
+        const tags = [
+            ...new Set([
+                ...hashtags,
+                ...hashtagInput
+                    .split(/[\s,]+/)
+                    .map((tag) =>
+                        tag.replace(/^#+/, "").toLowerCase()
+                    )
+                    .filter(Boolean)
+            ])
+        ];
+        if (
+            tags.length > 10 ||
+            tags.some((tag) => tag.length > 40)
+        ) {
+            setError(
+                "Use up to 10 hashtags, with no more than 40 characters each."
+            );
+            return;
+        }
         const mentions = [
             ...caption.matchAll(/(?:^|\s)@([a-z0-9._-]+)/gi)
         ].map(([, username]) => `@${username}`.toLowerCase());
         if (
-            profiles.length &&
-            mentions.some(
-                (username) => !profiles.includes(username)
-            )
-        ) {
-            setError(
-                "Caption mentions must use existing Campus Makers accounts."
-            );
-            return;
-        }
-        if (postType === "video" && !videoUrl.trim()) {
-            setError("Add a video URL for a video post.");
-            return;
-        }
-        if (
+            !asDraft &&
             postKind === "event" &&
             (!eventTitle.trim() ||
                 !eventLocation.trim() ||
@@ -188,6 +607,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventEndsAt &&
             new Date(eventEndsAt) <= new Date(eventStartsAt)
@@ -198,6 +618,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventStatusMode === "automatic" &&
             (!eventEndsAt ||
@@ -209,6 +630,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventListingIds.some(
                 (id) => !eventListingAvailability[id]
@@ -222,22 +644,54 @@ export function PostComposer({
         setBusy(true);
         setError("");
         try {
+            const accounts = [
+                ...new Set([...mentions, ...collaborators])
+            ];
+            if (!asDraft) {
+                await Promise.all(
+                    accounts.map((name) =>
+                        api(
+                            `/users/${encodeURIComponent(name.slice(1))}`
+                        )
+                    )
+                );
+            }
             if (!previewStore)
                 throw new Error(
                     "Please log in to publish a post."
                 );
-            const image =
-                postType === "image"
-                    ? file
-                        ? await uploadPhoto(file)
-                        : isEditing &&
-                            (initialPost.post_type ||
-                                initialPost.type) === "image"
-                          ? initialPost.image
-                          : null
-                    : postType === "video"
-                      ? videoUrl.trim()
-                      : null;
+            const savedMedia = [];
+            for (const item of media) {
+                let url = item.url;
+                if (item.file) {
+                    const body = new FormData();
+                    body.append("file", item.file);
+                    url = (
+                        await api("/uploads", {
+                            method: "POST",
+                            body
+                        })
+                    ).url;
+                    setMedia((current) =>
+                        current.map((entry) =>
+                            entry.url === item.url
+                                ? { ...entry, url, file: null }
+                                : entry
+                        )
+                    );
+                }
+                savedMedia.push({
+                    url,
+                    type: item.type,
+                    ...(item.width && item.height
+                        ? {
+                              width: item.width,
+                              height: item.height
+                          }
+                        : {})
+                });
+            }
+            const image = savedMedia[0]?.url || null;
             const selectedListings = listings
                 .filter((item) =>
                     eventListingIds.includes(String(item.id))
@@ -258,14 +712,27 @@ export function PostComposer({
                 }));
 
             const postData = {
+                isDraft: asDraft,
                 creator,
+                tags,
+                event_hours:
+                    postKind === "event"
+                        ? currentEventHours
+                        : [],
+                event_excluded_dates:
+                    postKind === "event"
+                        ? excludedEventDates
+                        : [],
                 caption: caption.trim(),
                 image,
+                media: savedMedia,
                 post_type: postType,
                 collaborators: collaborators.length
                     ? [creator, ...collaborators]
                     : [],
                 is_event: postKind === "event",
+                is_admin_post:
+                    isAdmin && postKind === "admin",
                 event_title:
                     postKind === "event"
                         ? eventTitle.trim()
@@ -275,7 +742,7 @@ export function PostComposer({
                         ? eventLocation.trim()
                         : null,
                 event_starts_at:
-                    postKind === "event"
+                    postKind === "event" && eventStartsAt
                         ? new Date(eventStartsAt).toISOString()
                         : null,
                 event_ends_at:
@@ -291,16 +758,25 @@ export function PostComposer({
                     postKind === "event"
                         ? eventStatusMode
                         : "manual",
+                event_include_listings:
+                    postKind === "event" && includeListings,
+                event_include_appointments:
+                    postKind === "event" && includeAppointments,
                 event_listings:
                     postKind === "event"
                         ? selectedListings
                         : [],
                 event_slots:
                     postKind === "event"
-                        ? eventSlots
-                              .split("\n")
-                              .map((value) => value.trim())
-                              .filter(Boolean)
+                        ? eventAppointmentSlots.map((slot) =>
+                              new Date(
+                                  slot.starts_at
+                              ).toLocaleString("en-US", { hour12: true })
+                          )
+                        : [],
+                event_appointment_slots:
+                    postKind === "event"
+                        ? eventAppointmentSlots
                         : [],
                 event_posts:
                     postKind === "event" ? eventPostIds : []
@@ -334,446 +810,1070 @@ export function PostComposer({
 
             if (result.error) throw result.error;
 
-            if (isEditing) {
+            if (!asDraft && eventToLinkId && postKind !== "event") {
+                const eventId = String(eventToLinkId).replace(
+                    /^post-/,
+                    ""
+                );
+                const event = hostedEvents.find(
+                    (item) =>
+                        String(item.id).replace(/^post-/, "") ===
+                        eventId
+                );
+                const linkedPostId = String(result.data.id).replace(
+                    /^post-/,
+                    ""
+                );
+                const currentLinks = (event?.event_posts || []).map(
+                    (id) => String(id).replace(/^post-/, "")
+                );
+                if (event && !currentLinks.includes(linkedPostId)) {
+                    const linked = await previewStore.rpc(
+                        "update_maker_event",
+                        {
+                            p_id: eventId,
+                            p_changes: {
+                                event_posts: [
+                                    ...currentLinks,
+                                    linkedPostId
+                                ]
+                            }
+                        }
+                    );
+                    if (linked.error) throw linked.error;
+                }
+            }
+
+            if (asDraft) {
+                onDraftSaved?.(result.data);
+            } else if (isEditing) {
                 onUpdated?.(result.data);
             } else {
                 onPublished?.(result.data);
             }
         } catch (failure) {
             setError(
-                `Could not ${isEditing ? "update" : "publish"} your post. ${failure.message}`
+                `Could not ${asDraft ? "save draft" : isEditing ? "update" : "publish"} your post. ${failure.message}`
             );
         } finally {
             setBusy(false);
         }
     }
     return (
-        <section className="profile-panel seller-panel">
-            <div className="profile-panel-heading">
-                <h3>
+        <section className="post-folder-composer">
+            <div className="post-folder-toolbar">
+                <button
+                    type="button"
+                    className="post-folder-back"
+                    aria-label="Back"
+                    onClick={onCancel}
+                    disabled={busy}>
+                    &larr;
+                </button>
+                <span>
                     {isEditing
-                        ? postKind === "event"
-                            ? "Edit Event"
-                            : "Edit Post"
-                        : postKind === "event"
-                          ? "Create an event"
-                          : "Create a post"}
-                </h3>
+                        ? "Edit your post"
+                        : "Create something new"}
+                </span>
+                {(!isEditing || initialPost.isDraft) && (
+                    <button
+                        type="button"
+                        className="post-folder-draft"
+                        disabled={busy}
+                        onClick={(event) => publish(event, true)}>
+                        Save as Draft
+                    </button>
+                )}
+                <button
+                    type="submit"
+                    form="post-composer-form"
+                    className="post-folder-publish"
+                    disabled={busy || !caption.trim()}>
+                    {busy
+                        ? "Saving..."
+                        : isEditing && !initialPost.isDraft
+                          ? "Save"
+                          : "Publish"}
+                </button>
             </div>
-            <p className="seller-section-description">
-                Share a text, photo, or video with the campus.
-                Add 1–9 other accounts to make it a
-                collaboration.
-            </p>
-            <form
-                className="seller-tool-form"
-                onSubmit={publish}>
-                <label>
-                    Publish as
-                    <select
-                        value={postKind}
-                        onChange={(e) =>
-                            setPostKind(e.target.value)
-                        }>
-                        <option value="post">Post</option>
-                        <option value="event">
-                            Event post
-                        </option>
-                    </select>
-                </label>
-                {postKind === "event" && (
-                    <fieldset className="event-composer-details">
-                        <legend>Event details</legend>
-                        <label>
-                            Event name
-                            <input
-                                required
-                                maxLength={120}
-                                value={eventTitle}
-                                onChange={(e) =>
-                                    setEventTitle(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Spring Makers Market"
-                            />
-                        </label>
-                        <label>
-                            Location
-                            <input
-                                required
-                                maxLength={200}
-                                value={eventLocation}
-                                onChange={(e) =>
-                                    setEventLocation(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Campus Union courtyard"
-                            />
-                        </label>
-                        <div className="event-time-fields">
-                            <label>
-                                Starts
-                                <input
-                                    required
-                                    type="datetime-local"
-                                    value={eventStartsAt}
-                                    onChange={(e) =>
-                                        setEventStartsAt(
-                                            e.target.value
+            <div className="post-folder-tabs">
+                <PostTypeMenu
+                    value={postKind}
+                    onChange={(kind) => {
+                        setPostKind(kind);
+                        setError("");
+                    }}
+                    allowAdmin={isAdmin}
+                    disabled={busy}
+                />
+            </div>
+            <div className="post-folder-body">
+                <form
+                    id="post-composer-form"
+                    className="seller-tool-form post-folder-paper"
+                    onSubmit={(event) => publish(event)}>
+                    <label className="post-writing-area">
+                        <span className="post-visually-hidden">
+                            Caption
+                        </span>
+                        <textarea
+                            required
+                            maxLength={2000}
+                            rows={5}
+                            value={caption}
+                            onChange={(e) =>
+                                setCaption(e.target.value)
+                            }
+                            placeholder="What will you share today?"
+                        />
+                    </label>
+                    {["post", "event", "admin"].includes(
+                        postKind
+                    ) && (
+                        <>
+                            {media.length > 0 && (
+                                <MediaCarousel
+                                    items={media}
+                                    caption={
+                                        caption ||
+                                        "Post preview"
+                                    }
+                                    onRemove={
+                                        busy
+                                            ? undefined
+                                            : (index) =>
+                                                  setMedia(
+                                                      (
+                                                          current
+                                                      ) =>
+                                                          current.filter(
+                                                              (
+                                                                  _,
+                                                                  position
+                                                              ) =>
+                                                                  position !==
+                                                                  index
+                                                          )
+                                                  )
+                                    }
+                                    onDimensions={(
+                                        url,
+                                        width,
+                                        height
+                                    ) =>
+                                        setMedia((current) =>
+                                            current.map(
+                                                (item) =>
+                                                    item.url ===
+                                                        url &&
+                                                    (item.width !==
+                                                        width ||
+                                                        item.height !==
+                                                            height)
+                                                        ? {
+                                                              ...item,
+                                                              width,
+                                                              height
+                                                          }
+                                                        : item
+                                            )
                                         )
                                     }
                                 />
-                            </label>
+                            )}
+                            <p className="post-media-count">
+                                {media.length}/10 photos and
+                                videos
+                            </p>
+                            <div className="post-media-buttons">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        photoInput.current?.click()
+                                    }>
+                                    + Photo
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        videoInput.current?.click()
+                                    }>
+                                    + Video
+                                </button>
+                            </div>
+                            <input
+                                className="post-native-picker"
+                                ref={photoInput}
+                                type="file"
+                                multiple
+                                disabled={
+                                    busy || media.length >= 10
+                                }
+                                accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
+                                aria-label="Choose a photo"
+                                onChange={(event) =>
+                                    selectMedia(event, "image")
+                                }
+                            />
+                            <input
+                                className="post-native-picker"
+                                ref={videoInput}
+                                type="file"
+                                multiple
+                                disabled={
+                                    busy || media.length >= 10
+                                }
+                                accept="video/mp4,video/quicktime,video/webm"
+                                aria-label="Choose a video"
+                                onChange={(event) =>
+                                    selectMedia(event, "video")
+                                }
+                            />
+                        </>
+                    )}
+                    {isAdmin && postKind === "admin" && (
+                        <span
+                            className="post-admin-marker"
+                            role="img"
+                            aria-label="This post will be pinned to the top of Explore"
+                            title="Pinned to Explore">
+                            !
+                        </span>
+                    )}
+                    {postKind === "event" && (
+                        <div className="post-event-heading-fields">
                             <label>
-                                Ends{" "}
-                                <span>
-                                    (
-                                    {eventStatusMode ===
-                                    "automatic"
-                                        ? "required for automatic status"
-                                        : "optional"}
-                                    )
-                                </span>
+                                Event name
                                 <input
-                                    type="datetime-local"
-                                    required={
-                                        eventStatusMode ===
-                                        "automatic"
-                                    }
-                                    value={eventEndsAt}
+                                    required
+                                    maxLength={120}
+                                    value={eventTitle}
                                     onChange={(e) =>
-                                        setEventEndsAt(
+                                        setEventTitle(
                                             e.target.value
                                         )
                                     }
+                                    placeholder="Spring Makers Market"
+                                />
+                            </label>
+                            <label>
+                                Location
+                                <input
+                                    required
+                                    maxLength={200}
+                                    value={eventLocation}
+                                    onChange={(e) =>
+                                        setEventLocation(
+                                            e.target.value
+                                        )
+                                    }
+                                    placeholder="Campus Union courtyard"
                                 />
                             </label>
                         </div>
-                        <p>
-                            Event times use your device time
-                            zone: {deviceTimeZone()}.
-                        </p>
-                        <label>
-                            Status updates
-                            <select
-                                value={eventStatusMode}
-                                onChange={(e) =>
-                                    setEventStatusMode(
-                                        e.target.value
-                                    )
-                                }>
-                                <option value="manual">
-                                    Manual
-                                </option>
-                                <option value="automatic">
-                                    Automatic using event times
-                                </option>
-                            </select>
-                        </label>
-                        {eventStatusMode === "automatic" && (
-                            <p>
-                                At the end time, the event will
-                                be marked Event Ended and can no
-                                longer be edited.
-                            </p>
-                        )}
-                        {listings.length > 0 && (
-                            <div className="event-link-picker">
-                                <strong>
-                                    Listings{" "}
-                                    <span>(optional)</span>
-                                </strong>
-                                {listings.map((item) => {
-                                    const id = String(item.id);
-                                    const selected =
-                                        eventListingIds.includes(
-                                            id
-                                        );
-                                    return (
-                                        <div
-                                            className="event-listing-option"
-                                            key={id}>
-                                            <label>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={
-                                                        selected
-                                                    }
-                                                    onChange={() =>
-                                                        setEventListingIds(
-                                                            (
-                                                                current
-                                                            ) =>
-                                                                selected
-                                                                    ? current.filter(
-                                                                          (
-                                                                              value
-                                                                          ) =>
-                                                                              value !==
-                                                                              id
-                                                                      )
-                                                                    : [
-                                                                          ...current,
-                                                                          id
-                                                                      ]
-                                                        )
-                                                    }
-                                                />{" "}
-                                                {item.name}
-                                            </label>
-                                            {selected && (
-                                                <label className="event-listing-availability">
-                                                    Availability
-                                                    for{" "}
-                                                    {item.name}
-                                                    <select
-                                                        required
-                                                        value={
-                                                            eventListingAvailability[
-                                                                id
-                                                            ] ||
-                                                            ""
-                                                        }
-                                                        onChange={(
-                                                            e
-                                                        ) =>
-                                                            setEventListingAvailability(
-                                                                (
-                                                                    current
-                                                                ) => ({
-                                                                    ...current,
-                                                                    [id]: e
-                                                                        .target
-                                                                        .value
-                                                                })
-                                                            )
-                                                        }>
-                                                        <option value="">
-                                                            Choose
-                                                            availability
-                                                        </option>
-                                                        <option value="event">
-                                                            Available
-                                                            at
-                                                            the
-                                                            event
-                                                        </option>
-                                                        <option value="preorder">
-                                                            Available
-                                                            for
-                                                            preorder
-                                                        </option>
-                                                        <option value="both">
-                                                            Available
-                                                            at
-                                                            the
-                                                            event
-                                                            and
-                                                            for
-                                                            preorder
-                                                        </option>
-                                                    </select>
-                                                </label>
-                                            )}
-                                        </div>
+                    )}
+                    {postKind === "event" && (
+                        <div className="post-event-details">
+                            <EventScheduleFields
+                                start={eventStartsAt}
+                                end={eventEndsAt}
+                                onStart={(value) => {
+                                    setEventStartsAt(value);
+                                    setDailyHours([]);
+                                    setExcludedEventDates([]);
+                                }}
+                                onEnd={(value) => {
+                                    setEventEndsAt(value);
+                                    setDailyHours([]);
+                                    setExcludedEventDates([]);
+                                }}
+                                hours={currentEventHours}
+                                onHours={setDailyHours}
+                                onRemoveDay={(date) => {
+                                    setExcludedEventDates(
+                                        (current) => [
+                                            ...new Set([
+                                                ...current,
+                                                date
+                                            ])
+                                        ]
                                     );
-                                })}
-                            </div>
-                        )}
-                        <label>
-                            Available appointment slots{" "}
-                            <span>
-                                (optional, one per line)
-                            </span>
-                            <textarea
-                                value={eventSlots}
-                                onChange={(e) =>
-                                    setEventSlots(
-                                        e.target.value
+                                    setDailyHours((current) =>
+                                        current.filter(
+                                            (item) =>
+                                                item.date !==
+                                                date
+                                        )
+                                    );
+                                }}
+                                onAddDay={(date) =>
+                                    setExcludedEventDates(
+                                        (current) =>
+                                            current.filter(
+                                                (item) =>
+                                                    item !==
+                                                    date
+                                            )
                                     )
                                 }
-                                placeholder={
-                                    "Saturday, 10:00 AM\nSaturday, 10:30 AM"
-                                }
+                                error={scheduleError}
                             />
-                        </label>
-                        {promotablePosts.length > 0 && (
-                            <div className="event-link-picker">
-                                <strong>
-                                    Promotion posts{" "}
-                                    <span>(optional)</span>
-                                </strong>
-                                {promotablePosts.map((item) => (
-                                    <label key={item.id}>
-                                        <input
-                                            type="checkbox"
-                                            checked={eventPostIds.includes(
-                                                String(item.id)
-                                            )}
-                                            onChange={() =>
-                                                setEventPostIds(
-                                                    (
-                                                        current
-                                                    ) =>
-                                                        current.includes(
-                                                            String(
-                                                                item.id
-                                                            )
-                                                        )
-                                                            ? current.filter(
-                                                                  (
-                                                                      id
-                                                                  ) =>
-                                                                      id !==
-                                                                      String(
-                                                                          item.id
-                                                                      )
-                                                              )
-                                                            : [
-                                                                  ...current,
-                                                                  String(
-                                                                      item.id
-                                                                  )
-                                                              ]
-                                                )
-                                            }
-                                        />{" "}
-                                        {item.caption.slice(
-                                            0,
-                                            80
-                                        )}
-                                        {item.caption.length >
-                                        80
-                                            ? "..."
-                                            : ""}
-                                    </label>
-                                ))}
-                            </div>
-                        )}
-                    </fieldset>
-                )}
-                <label>
-                    Post type
-                    <select
-                        value={postType}
-                        onChange={(e) =>
-                            setPostType(e.target.value)
-                        }>
-                        <option value="text">Text</option>
-                        <option value="image">Photo</option>
-                        <option value="video">Video</option>
-                    </select>
-                </label>
-                <label>
-                    Caption{" "}
-                    <span>
-                        (use @username to tag an account)
-                    </span>
-                    <textarea
-                        required
-                        maxLength={2000}
-                        value={caption}
-                        onChange={(e) =>
-                            setCaption(e.target.value)
-                        }
-                    />
-                </label>
-
-                {postType === "image" && (
-                    <>
-                        <label>
-                            Photo (optional)
-                            <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                onChange={(e) =>
-                                    setFile(
-                                        e.target.files?.[0] ||
-                                            null
-                                    )
-                                }
-                            />
-                        </label>
-
-                        {isEditing &&
-                            initialPost?.image &&
-                            !file && (
-                                <p className="seller-section-description">
-                                    Your current photo will be
-                                    kept unless you upload a
-                                    replacement.
+                            <label>
+                                Status updates
+                                <select
+                                    value={eventStatusMode}
+                                    onChange={(e) =>
+                                        setEventStatusMode(
+                                            e.target.value
+                                        )
+                                    }>
+                                    <option value="manual">
+                                        Manual
+                                    </option>
+                                    <option value="automatic">
+                                        Automatic using event
+                                        times
+                                    </option>
+                                </select>
+                            </label>
+                            {eventStatusMode ===
+                                "automatic" && (
+                                <p>
+                                    At the end time, the event
+                                    will be marked Event Ended
+                                    and can no longer be edited.
                                 </p>
                             )}
-                    </>
-                )}
-
-                {postType === "video" && (
-                    <label>
-                        Video URL
-                        <input
-                            type="url"
-                            required
-                            placeholder="https://…"
-                            value={videoUrl}
-                            onChange={(e) =>
-                                setVideoUrl(e.target.value)
-                            }
-                        />
-                    </label>
-                )}
-                <fieldset className="post-collaborators">
-                    <legend>
-                        Collaborators{" "}
-                        <span>
-                            (optional, up to 10 accounts total)
-                        </span>
-                    </legend>
-                    <p>
-                        Adding a collaborator makes this a
-                        shared post. Caption tags and
-                        collaborators are independent: tagging
-                        someone does not add them as a
-                        collaborator, and collaborators do not
-                        need to be tagged.
-                    </p>
-                    <div>
-                        <input
-                            list="campus-maker-profiles"
-                            value={collaborator}
-                            onChange={(e) =>
-                                setCollaborator(e.target.value)
-                            }
-                            placeholder="@username"
-                        />
-                        <datalist id="campus-maker-profiles">
-                            {profiles.map((username) => (
-                                <option
-                                    key={username}
-                                    value={username}
-                                />
-                            ))}
-                        </datalist>
-                        <button
-                            className="profile-action-button"
-                            type="button"
-                            onClick={addCollaborator}>
-                            Add
-                        </button>
-                    </div>
-                    {collaborators.length > 0 && (
-                        <ul>
-                            {[creator, ...collaborators].map(
-                                (username) => (
-                                    <li key={username}>
-                                        {username}
-                                        {username !==
-                                            creator && (
+                            <h3 className="event-details-divider">
+                                Event Details
+                            </h3>
+                            <div className="event-nested-folder">
+                                <div
+                                    className="event-nested-tabs"
+                                    role="group"
+                                    aria-label="Event details">
+                                    <button
+                                        type="button"
+                                        aria-pressed={
+                                            eventDetailTab ===
+                                            "posts"
+                                        }
+                                        onClick={() =>
+                                            setEventDetailTab(
+                                                "posts"
+                                            )
+                                        }>
+                                        Posts
+                                    </button>
+                                    <div
+                                        className={`event-tab-with-remove ${!includeListings ? "event-optional-tab" : ""}`}>
+                                        <button
+                                            type="button"
+                                            aria-pressed={
+                                                eventDetailTab ===
+                                                "listings"
+                                            }
+                                            onClick={() => {
+                                                setIncludeListings(
+                                                    true
+                                                );
+                                                setEventDetailTab(
+                                                    "listings"
+                                                );
+                                            }}>
+                                            {includeListings
+                                                ? "Listings"
+                                                : "+ Listings"}
+                                        </button>
+                                        {includeListings && (
                                             <button
                                                 type="button"
+                                                className="event-remove-tab"
+                                                aria-label="Remove listings from event"
+                                                onClick={() => {
+                                                    setIncludeListings(
+                                                        false
+                                                    );
+                                                    setEventListingIds(
+                                                        []
+                                                    );
+                                                    setEventListingAvailability(
+                                                        {}
+                                                    );
+                                                    setEventDetailTab(
+                                                        "posts"
+                                                    );
+                                                    setLinkPicker(
+                                                        null
+                                                    );
+                                                }}>
+                                                &minus;
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div
+                                        className={`event-tab-with-remove ${!includeAppointments ? "event-optional-tab" : ""}`}>
+                                        <button
+                                            type="button"
+                                            aria-pressed={
+                                                eventDetailTab ===
+                                                "appointments"
+                                            }
+                                            onClick={() => {
+                                                setIncludeAppointments(
+                                                    true
+                                                );
+                                                setEventDetailTab(
+                                                    "appointments"
+                                                );
+                                            }}>
+                                            {includeAppointments
+                                                ? "Appt."
+                                                : "+ Appt."}
+                                        </button>
+                                        {includeAppointments && (
+                                            <button
+                                                type="button"
+                                                className="event-remove-tab"
+                                                aria-label="Remove appointments from event"
+                                                onClick={() => {
+                                                    setIncludeAppointments(
+                                                        false
+                                                    );
+                                                    setEventAppointmentSlots(
+                                                        []
+                                                    );
+                                                    setEventDetailTab(
+                                                        "posts"
+                                                    );
+                                                }}>
+                                                &minus;
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="event-nested-paper">
+                                    {eventDetailTab ===
+                                        "posts" && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="profile-action-button event-link-open"
                                                 onClick={() =>
-                                                    setCollaborators(
+                                                    setLinkPicker(
+                                                        "posts"
+                                                    )
+                                                }>
+                                                + Link published
+                                                posts
+                                            </button>
+                                            <p>
+                                                {
+                                                    eventPostIds.length
+                                                }{" "}
+                                                posts linked.
+                                                You can link
+                                                more posts after
+                                                publishing by
+                                                editing this
+                                                event.
+                                            </p>
+                                        </>
+                                    )}
+                                    {eventDetailTab ===
+                                        "listings" && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="profile-action-button event-link-open"
+                                                onClick={() =>
+                                                    setLinkPicker(
+                                                        "listings"
+                                                    )
+                                                }>
+                                                + Link published
+                                                listings
+                                            </button>
+                                            <p>
+                                                {
+                                                    eventListingIds.length
+                                                }{" "}
+                                                listings linked.
+                                                You can link
+                                                more listings
+                                                after publishing
+                                                by editing this
+                                                event.
+                                            </p>
+                                        </>
+                                    )}
+                                    {linkPicker === "posts" && (
+                                        <div
+                                            className="event-link-picker event-link-dialog"
+                                            role="dialog"
+                                            aria-modal="true"
+                                            aria-label={
+                                                linkPicker ===
+                                                "posts"
+                                                    ? "Select published posts"
+                                                    : "Select published listings"
+                                            }>
+                                            <div className="event-link-dialog-heading">
+                                                <strong>
+                                                    {linkPicker ===
+                                                    "posts"
+                                                        ? "Link posts"
+                                                        : "Link listings"}
+                                                </strong>
+                                                <button
+                                                    type="button"
+                                                    className="profile-action-button"
+                                                    onClick={() =>
+                                                        setLinkPicker(
+                                                            null
+                                                        )
+                                                    }>
+                                                    Done
+                                                </button>
+                                            </div>
+                                            <p>
+                                                Link your
+                                                published posts
+                                                here. You can
+                                                continue linking
+                                                posts after the
+                                                event is
+                                                published by
+                                                editing this
+                                                event.
+                                            </p>
+                                            {!publishedPosts.length && (
+                                                <p>
+                                                    No published
+                                                    posts to
+                                                    link yet.
+                                                </p>
+                                            )}
+                                            <div className="event-link-post-grid">
+                                                {[0, 1].map((column) => (
+                                                    <div className="event-link-post-column" key={column}>
+                                                        {publishedPosts
+                                                            .filter((_, index) => index % 2 === column)
+                                                            .map((item) => {
+                                                                const id = String(item.id);
+                                                                const selected = eventPostIds.includes(id);
+                                                                return (
+                                                                    <div className="event-link-post-option" key={id}>
+                                                                        <label>
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={selected}
+                                                                                onChange={() =>
+                                                                                    setEventPostIds((current) =>
+                                                                                        selected
+                                                                                            ? current.filter((value) => value !== id)
+                                                                                            : [...current, id]
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <span>{selected ? "Linked" : "Link post"}</span>
+                                                                        </label>
+                                                                        <PostCard
+                                                                            post={item}
+                                                                            onOpenPost={() => {}}
+                                                                            onOpenSeller={() => {}}
+                                                                        />
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {linkPicker ===
+                                        "listings" && (
+                                        <div
+                                            className="event-link-picker event-link-dialog"
+                                            role="dialog"
+                                            aria-modal="true"
+                                            aria-label={
+                                                linkPicker ===
+                                                "posts"
+                                                    ? "Select published posts"
+                                                    : "Select published listings"
+                                            }>
+                                            <div className="event-link-dialog-heading">
+                                                <strong>
+                                                    {linkPicker ===
+                                                    "posts"
+                                                        ? "Link posts"
+                                                        : "Link listings"}
+                                                </strong>
+                                                <button
+                                                    type="button"
+                                                    className="profile-action-button"
+                                                    onClick={() =>
+                                                        setLinkPicker(
+                                                            null
+                                                        )
+                                                    }>
+                                                    Done
+                                                </button>
+                                            </div>
+                                            <p>
+                                                Link existing
+                                                listings. You
+                                                can add more
+                                                after publishing
+                                                by editing this
+                                                event.
+                                            </p>
+                                            {!publishedListings.length && (
+                                                <p>
+                                                    No listings
+                                                    to link yet.
+                                                </p>
+                                            )}
+                                            <div className="event-link-listing-grid">
+                                            {publishedListings.map(
+                                                (item) => {
+                                                    const id =
+                                                        String(
+                                                            item.id
+                                                        );
+                                                    const selected =
+                                                        eventListingIds.includes(
+                                                            id
+                                                        );
+                                                    return (
+                                                        <div
+                                                            className="event-listing-option"
+                                                            key={
+                                                                id
+                                                            }>
+                                                            <div className="event-listing-preview">
+                                                                {(item.images?.[0] || item.image) && (
+                                                                    <img
+                                                                        src={item.images?.[0] || item.image}
+                                                                        alt=""
+                                                                    />
+                                                                )}
+                                                                <span>
+                                                                    <strong>{item.name}</strong>
+                                                                    <small>${Number(item.price || 0).toFixed(2)}</small>
+                                                                </span>
+                                                            </div>
+                                                            <label>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={
+                                                                        selected
+                                                                    }
+                                                                    onChange={() =>
+                                                                        setEventListingIds(
+                                                                            (
+                                                                                current
+                                                                            ) =>
+                                                                                selected
+                                                                                    ? current.filter(
+                                                                                          (
+                                                                                              value
+                                                                                          ) =>
+                                                                                              value !==
+                                                                                              id
+                                                                                      )
+                                                                                    : [
+                                                                                          ...current,
+                                                                                          id
+                                                                                      ]
+                                                                        )
+                                                                    }
+                                                                />{" "}
+                                                                {
+                                                                    item.name
+                                                                }
+                                                            </label>
+                                                            {selected && (
+                                                                <label className="event-listing-availability">
+                                                                    Availability
+                                                                    for{" "}
+                                                                    {
+                                                                        item.name
+                                                                    }
+                                                                    <select
+                                                                        required
+                                                                        value={
+                                                                            eventListingAvailability[
+                                                                                id
+                                                                            ] ||
+                                                                            ""
+                                                                        }
+                                                                        onChange={(
+                                                                            e
+                                                                        ) =>
+                                                                            setEventListingAvailability(
+                                                                                (
+                                                                                    current
+                                                                                ) => ({
+                                                                                    ...current,
+                                                                                    [id]: e
+                                                                                        .target
+                                                                                        .value
+                                                                                })
+                                                                            )
+                                                                        }>
+                                                                        <option value="">
+                                                                            Choose
+                                                                            availability
+                                                                        </option>
+                                                                        <option value="event">
+                                                                            Available
+                                                                            at
+                                                                            the
+                                                                            event
+                                                                        </option>
+                                                                        <option value="preorder">
+                                                                            Available
+                                                                            for
+                                                                            preorder
+                                                                        </option>
+                                                                        <option value="both">
+                                                                            Available
+                                                                            at
+                                                                            the
+                                                                            event
+                                                                            and
+                                                                            for
+                                                                            preorder
+                                                                        </option>
+                                                                    </select>
+                                                                </label>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                }
+                                            )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {eventDetailTab ===
+                                        "appointments" && (
+                                        <>
+                                            <p>
+                                                Time slots save
+                                                to your
+                                                appointments
+                                                immediately.
+                                                Publishing this
+                                                event links them
+                                                here.
+                                            </p>
+                                            {eventStartsAt &&
+                                            eventEndsAt &&
+                                            new Date(
+                                                eventEndsAt
+                                            ) >
+                                                new Date(
+                                                    eventStartsAt
+                                                ) ? (
+                                                <SellerAppointmentManager
+                                                    user={user}
+                                                    eventContext={{
+                                                        startsAt:
+                                                            eventStartsAt,
+                                                        endsAt: eventEndsAt,
+                                                        hours: currentEventHours,
+                                                        location:
+                                                            eventLocation
+                                                    }}
+                                                    onSlotsCreated={(
+                                                        slots
+                                                    ) =>
+                                                        setEventAppointmentSlots(
+                                                            (
+                                                                current
+                                                            ) => [
+                                                                ...current,
+                                                                ...slots
+                                                            ]
+                                                        )
+                                                    }
+                                                />
+                                            ) : (
+                                                <p>
+                                                    Choose the
+                                                    event start
+                                                    and end date
+                                                    and time to
+                                                    add
+                                                    appointment
+                                                    slots.
+                                                </p>
+                                            )}
+                                            {eventAppointmentSlots.map(
+                                                (slot) => (
+                                                    <p
+                                                        key={
+                                                            slot.id
+                                                        }>
+                                                        {new Date(
+                                                            slot.starts_at
+                                                        ).toLocaleString(
+                                                            [],
+                                                            {
+                                                                dateStyle:
+                                                                    "medium",
+                                                                timeStyle:
+                                                                    "short",
+                                                                hour12: true
+                                                            }
+                                                        )}
+                                                    </p>
+                                                )
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {["post", "event", "admin"].includes(
+                        postKind
+                    ) && (
+                        <>
+                            <fieldset className="post-collaborators">
+                                <legend>
+                                    Collaborators{" "}
+                                    <span>
+                                        (optional, up to 10
+                                        accounts total)
+                                    </span>
+                                </legend>
+                                <div className="post-collaborator-controls">
+                                    <div className="post-collaborator-picker">
+                                        <input
+                                            value={collaborator}
+                                            onChange={(e) =>
+                                                setCollaborator(
+                                                    e.target
+                                                        .value
+                                                )
+                                            }
+                                            onKeyDown={(
+                                                event
+                                            ) => {
+                                                if (
+                                                    event.key ===
+                                                    "Enter"
+                                                ) {
+                                                    event.preventDefault();
+                                                    void addCollaborator();
+                                                }
+                                            }}
+                                            placeholder="Search registered users"
+                                            autoComplete="off"
+                                            aria-label="Search for a collaborator"
+                                        />
+                                        {collaborator.trim() &&
+                                            profiles.length >
+                                                0 && (
+                                                <div
+                                                    className="post-collaborator-results"
+                                                    role="listbox"
+                                                    aria-label="Matching Campus Makers users">
+                                                    {profiles.map(
+                                                        (
+                                                            profile
+                                                        ) => (
+                                                            <button
+                                                                type="button"
+                                                                role="option"
+                                                                aria-selected="false"
+                                                                key={
+                                                                    profile.id
+                                                                }
+                                                                onMouseDown={(
+                                                                    event
+                                                                ) =>
+                                                                    event.preventDefault()
+                                                                }
+                                                                onClick={() =>
+                                                                    void addCollaborator(
+                                                                        profile
+                                                                    )
+                                                                }>
+                                                                <span className="post-collaborator-avatar">
+                                                                    {profile.image ? (
+                                                                        <img
+                                                                            src={
+                                                                                profile.image
+                                                                            }
+                                                                            alt=""
+                                                                        />
+                                                                    ) : (
+                                                                        profile.username
+                                                                            .slice(
+                                                                                1,
+                                                                                3
+                                                                            )
+                                                                            .toUpperCase()
+                                                                    )}
+                                                                </span>
+                                                                <span>
+                                                                    <strong>
+                                                                        {
+                                                                            profile.username
+                                                                        }
+                                                                    </strong>
+                                                                    {profile.name && (
+                                                                        <small>
+                                                                            {
+                                                                                profile.name
+                                                                            }
+                                                                        </small>
+                                                                    )}
+                                                                </span>
+                                                            </button>
+                                                        )
+                                                    )}
+                                                </div>
+                                            )}
+                                    </div>
+                                    <button
+                                        className="profile-action-button post-collaborator-add"
+                                        type="button"
+                                        disabled={
+                                            busy ||
+                                            !collaborator.trim()
+                                        }
+                                        onClick={() =>
+                                            void addCollaborator()
+                                        }>
+                                        Add
+                                    </button>
+                                </div>
+                                {collaborators.length > 0 && (
+                                    <ul>
+                                        {[
+                                            creator,
+                                            ...collaborators
+                                        ].map((username) => (
+                                            <li key={username}>
+                                                {(() => {
+                                                    const profile =
+                                                        username ===
+                                                        creator
+                                                            ? {
+                                                                  image: user.image
+                                                              }
+                                                            : collaboratorProfiles.find(
+                                                                  (
+                                                                      item
+                                                                  ) =>
+                                                                      item.username.toLowerCase() ===
+                                                                      username.toLowerCase()
+                                                              );
+                                                    return (
+                                                        <span className="post-collaborator-chip-identity">
+                                                            <span className="post-collaborator-avatar">
+                                                                {profile?.image ? (
+                                                                    <img
+                                                                        src={
+                                                                            profile.image
+                                                                        }
+                                                                        alt=""
+                                                                    />
+                                                                ) : (
+                                                                    username
+                                                                        .slice(
+                                                                            1,
+                                                                            3
+                                                                        )
+                                                                        .toUpperCase()
+                                                                )}
+                                                            </span>
+                                                            {
+                                                                username
+                                                            }
+                                                        </span>
+                                                    );
+                                                })()}
+                                                {username !==
+                                                    creator && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setCollaborators(
+                                                                (
+                                                                    current
+                                                                ) =>
+                                                                    current.filter(
+                                                                        (
+                                                                            item
+                                                                        ) =>
+                                                                            item !==
+                                                                            username
+                                                                    )
+                                                            );
+                                                            setCollaboratorProfiles(
+                                                                (
+                                                                    current
+                                                                ) =>
+                                                                    current.filter(
+                                                                        (
+                                                                            profile
+                                                                        ) =>
+                                                                            profile.username.toLowerCase() !==
+                                                                            username.toLowerCase()
+                                                                    )
+                                                            );
+                                                        }}
+                                                        aria-label={`Remove ${username}`}>
+                                                        ×
+                                                    </button>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </fieldset>
+                            <div className="post-hashtags">
+                                <label>
+                                    Hashtags
+                                    <input
+                                        value={hashtagInput}
+                                        onChange={(event) =>
+                                            setHashtagInput(
+                                                event.target
+                                                    .value
+                                            )
+                                        }
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.key ===
+                                                    "Enter" &&
+                                                !event
+                                                    .nativeEvent
+                                                    .isComposing
+                                            ) {
+                                                event.preventDefault();
+                                                addHashtags();
+                                            }
+                                        }}
+                                        placeholder="Type a hashtag and press Enter"
+                                        maxLength={400}
+                                    />
+                                </label>
+                                <div className="post-hashtag-chips">
+                                    {hashtags.map((tag) => (
+                                        <span key={tag}>
+                                            #{tag}
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove hashtag ${tag}`}
+                                                onClick={() =>
+                                                    setHashtags(
                                                         (
                                                             current
                                                         ) =>
@@ -782,258 +1882,45 @@ export function PostComposer({
                                                                     item
                                                                 ) =>
                                                                     item !==
-                                                                    username
+                                                                    tag
                                                             )
                                                     )
-                                                }
-                                                aria-label={`Remove ${username}`}>
-                                                ×
+                                                }>
+                                                &times;
                                             </button>
-                                        )}
-                                    </li>
-                                )
-                            )}
-                        </ul>
-                    )}
-                </fieldset>
-                {error && <p role="alert">{error}</p>}
-                <div className="profile-appointment-actions">
-                    <button
-                        className="profile-action-button"
-                        type="button"
-                        disabled={busy}
-                        onClick={onCancel}>
-                        Cancel
-                    </button>
-                    <button
-                        className="profile-action-button profile-action-primary"
-                        disabled={busy || !caption.trim()}>
-                        {busy
-                            ? isEditing
-                                ? "Saving…"
-                                : "Publishing…"
-                            : isEditing
-                              ? "Save Changes"
-                              : "Publish to Explore"}
-                    </button>
-                </div>
-            </form>
-        </section>
-    );
-}
-
-export function AppointmentManager({ user }) {
-    const [items, setItems] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [busy, setBusy] = useState(false);
-    useEffect(() => {
-        let active = true;
-        async function load() {
-            try {
-                if (!previewStore)
-                    throw new Error(
-                        "Please log in to manage appointments."
-                    );
-                const { data, error: failure } = await previewStore
-                    .from("maker_appointments")
-                    .select("*")
-                    .eq("seller_id", user.id)
-                    .order("starts_at");
-                if (failure) throw failure;
-                if (active) setItems(data);
-            } catch (failure) {
-                if (active)
-                    setError(
-                        `Could not load appointments. ${failure.message}`
-                    );
-            } finally {
-                if (active) setLoading(false);
-            }
-        }
-        load();
-        return () => {
-            active = false;
-        };
-    }, [user.id]);
-    async function save(event) {
-        event.preventDefault();
-        if (busy) return;
-        const form = event.currentTarget;
-        const fields = new FormData(form);
-        const startsAt = new Date(fields.get("starts_at"));
-        if (startsAt <= new Date()) {
-            setError("Choose a future appointment time.");
-            return;
-        }
-        setBusy(true);
-        setError("");
-        try {
-            const { data, error: failure } = await previewStore
-                .from("maker_appointments")
-                .insert({
-                    seller_id: user.id,
-                    title: fields.get("title").trim(),
-                    buyer: fields.get("buyer").trim(),
-                    location: fields.get("location").trim(),
-                    starts_at: startsAt.toISOString(),
-                    time_zone: deviceTimeZone()
-                })
-                .select()
-                .single();
-            if (failure) throw failure;
-            setItems((current) =>
-                [...current, data].sort((a, b) =>
-                    a.starts_at.localeCompare(b.starts_at)
-                )
-            );
-            form.reset();
-        } catch (failure) {
-            setError(
-                `Could not save appointment. ${failure.message}`
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-    async function update(item, status) {
-        setBusy(true);
-        setError("");
-        try {
-            const { data, error: failure } = await previewStore
-                .from("maker_appointments")
-                .update({ status })
-                .eq("id", item.id)
-                .eq("seller_id", user.id)
-                .select()
-                .single();
-            if (failure) throw failure;
-            setItems((current) =>
-                current.map((row) =>
-                    row.id === data.id ? data : row
-                )
-            );
-        } catch (failure) {
-            setError(
-                `Could not update appointment. ${failure.message}`
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-    return (
-        <section className="profile-panel seller-panel">
-            <div className="profile-panel-heading">
-                <h3>Your appointments</h3>
-                <span className="profile-count">
-                    {loading || error ? "—" : items.length}{" "}
-                    appointments
-                </span>
-            </div>
-            <p className="seller-section-description">
-                Keep track of your pickups and meetings. These
-                entries are private to you.
-            </p>
-            <form className="seller-tool-form" onSubmit={save}>
-                <label>
-                    Appointment
-                    <input
-                        name="title"
-                        required
-                        maxLength={120}
-                        placeholder="Custom order pickup"
-                    />
-                </label>
-                <label>
-                    Buyer
-                    <input
-                        name="buyer"
-                        required
-                        maxLength={120}
-                        placeholder="Name or username"
-                    />
-                </label>
-                <label>
-                    Date and time
-                    <input
-                        name="starts_at"
-                        type="datetime-local"
-                        required
-                    />
-                </label>
-                <p>
-                    Appointment time uses your device time zone:{" "}
-                    {deviceTimeZone()}.
-                </p>
-                <label>
-                    Meeting location
-                    <input
-                        name="location"
-                        required
-                        maxLength={200}
-                    />
-                </label>
-                <button
-                    className="profile-action-button profile-action-primary"
-                    disabled={busy || loading}>
-                    {busy ? "Saving…" : "+ Add appointment"}
-                </button>
-            </form>
-            {error && <p role="alert">{error}</p>}
-            {loading ? (
-                <p role="status">Loading appointments…</p>
-            ) : !items.length && !error ? (
-                <p className="seller-empty-state">
-                    No appointments yet. Add your first one
-                    above.
-                </p>
-            ) : null}
-            <div className="profile-card-stack">
-                {items.map((item) => (
-                    <article
-                        key={item.id}
-                        className="profile-appointment-card">
-                        <h4>{item.title}</h4>
-                        <p>
-                            {item.buyer} ·{" "}
-                            {formatScheduledTime(
-                                item.starts_at,
-                                item.time_zone
-                            )}
-                        </p>
-                        <p>{item.location}</p>
-                        <span
-                            className={`profile-status ${item.status === "Completed" ? "profile-status-confirmed" : item.status === "Scheduled" ? "profile-status-pending" : "seller-status-neutral"}`}>
-                            {item.status}
-                        </span>
-                        {item.status === "Scheduled" && (
-                            <div className="profile-appointment-actions">
-                                <button
-                                    className="profile-action-button"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        update(
-                                            item,
-                                            "Completed"
-                                        )
-                                    }>
-                                    Mark completed
-                                </button>
-                                <button
-                                    className="profile-action-button"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        update(
-                                            item,
-                                            "Cancelled"
-                                        )
-                                    }>
-                                    Cancel appointment
-                                </button>
+                                        </span>
+                                    ))}
+                                </div>
                             </div>
-                        )}
-                    </article>
-                ))}
+                        </>
+                    )}
+                    {!isEditing && postKind !== "event" && (
+                        <label className="post-event-link-field">
+                            Link this post to an event (optional)
+                            <select
+                                value={eventToLinkId}
+                                disabled={busy}
+                                onChange={(event) =>
+                                    setEventToLinkId(event.target.value)
+                                }>
+                                <option value="">No event</option>
+                                {activeHostedEvents.map((event) => (
+                                        <option key={event.id} value={event.id}>
+                                            {event.event_title || "Untitled event"}
+                                            {event.moderationStatus === "pending" ? " (Pending approval)" : ""}
+                                            {event.event_location
+                                                ? ` · ${event.event_location}`
+                                                : ""}
+                                        </option>
+                                    ))}
+                            </select>
+                            {!activeHostedEvents.length && (
+                                <small>No active events available. Create an event first, or ask its host to add you as a collaborator.</small>
+                            )}
+                        </label>
+                    )}
+                    {error && <p role="alert">{error}</p>}
+                </form>
             </div>
         </section>
     );

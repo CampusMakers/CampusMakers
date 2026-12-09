@@ -9,8 +9,8 @@
 
 .buyer-purchases-panel {
     padding: 16px;
-    background: #ebddc5;
-    border: 1px solid #dfcbb0;
+    background: var(--theme-panel);
+    border: 1px solid var(--theme-border);
     border-radius: 16px;
 }
 
@@ -22,12 +22,12 @@
     justify-content: space-between;
     gap: 10px;
     padding-bottom: 12px;
-    border-bottom: 1px solid #dfcbb0;
+    border-bottom: 1px solid var(--theme-border);
 }
 
 .buyer-purchases-heading h3 {
     margin: 0;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
@@ -37,17 +37,17 @@
 .buyer-purchases-count {
     flex-shrink: 0;
     padding: 5px 8px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 20px;
-    background: #fff8eb;
-    color: #68420d;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 10px;
     font-weight: 700;
 }
 
 .buyer-purchases-description {
     margin: 12px 0 16px;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 11px;
     line-height: 1.6;
 }
@@ -61,11 +61,37 @@
 }
 
 .buyer-purchase-card {
+    position: relative;
     padding: 12px;
-    background: #fff8eb;
-    border: 1px solid #e8d0aa;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
 }
+.buyer-appointment-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--theme-border);
+    border-radius: 50%;
+    background: var(--theme-card);
+    color: #b42e25;
+    font-size: 20px;
+    cursor: pointer;
+}
+.buyer-purchase-card:has(.buyer-appointment-dismiss) h4 { padding-right: 30px; }
+.buyer-appointment-reason { overflow-wrap: anywhere; }
+.buyer-appointment-card { display: flex; align-items: flex-start; gap: 12px; }
+.buyer-appointment-content { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.buyer-appointment-actions { display: grid; gap: 7px; min-width: 58px; margin-left: auto; }
+.buyer-appointment-actions > button, .buyer-appointment-actions summary { display: grid; place-items: center; box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid var(--theme-border); border-radius: 9px; background: var(--theme-card); color: var(--theme-accent); font-size: 19px; cursor: pointer; list-style: none; }
+.buyer-appointment-actions summary::-webkit-details-marker { display: none; }
+.buyer-appointment-actions details { position: relative; }
+.buyer-appointment-actions details > div { position: absolute; top: 100%; right: 0; z-index: 5; display: grid; min-width: 110px; padding: 5px; border: 1px solid var(--theme-border); border-radius: 9px; background: var(--theme-card); box-shadow: 0 6px 18px color-mix(in srgb, var(--theme-shadow) 18%, transparent); }
+.buyer-appointment-actions details button { border: 0; background: transparent; color: var(--theme-accent); padding: 8px; text-align: left; cursor: pointer; }
+.buyer-appointment-proposal button { margin: 4px 6px 0 0; border: 1px solid var(--theme-border); border-radius: 9px; padding: 7px 10px; background: var(--theme-card); color: var(--theme-accent); cursor: pointer; }
+.buyer-purchases-page .appointment-reject-dialog select { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--theme-border); border-radius: 9px; font: inherit; }
 
 .buyer-purchase-order-header {
     display: flex;
@@ -73,8 +99,8 @@
     gap: 8px;
     padding-bottom: 12px;
     margin-bottom: 12px;
-    border-bottom: 1px solid #dfcbb0;
-    color: #85745e;
+    border-bottom: 1px solid var(--theme-border);
+    color: var(--theme-accent);
     font-size: 10px;
 }
 
@@ -88,7 +114,7 @@
     width: 76px;
     height: 76px;
     flex-shrink: 0;
-    border: 1px solid #e8d0aa;
+    border: 1px solid var(--theme-border);
     border-radius: 10px;
     object-fit: cover;
 }
@@ -97,8 +123,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #ead6ad;
-    color: #765019;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 20px;
     font-weight: 700;
 }
@@ -110,19 +136,19 @@
 
 .buyer-purchase-product-info h4 {
     margin: 0 0 5px;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
     line-height: 1.4;
 }
 
 .buyer-purchase-product-info p {
     margin: 0 0 8px;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 11px;
 }
 
 .buyer-purchase-product-info strong {
-    color: #805516;
+    color: var(--theme-accent);
     font-size: 14px;
 }
 
@@ -144,22 +170,22 @@
 }
 
 .buyer-purchase-status-complete {
-    background: #e5edda;
-    color: #42613b;
+    background: var(--theme-panel);
+    color: var(--theme-text);
 }
 
 .buyer-purchase-status-ready {
-    background: #dcebe8;
-    color: #2d6159;
+    background: var(--theme-panel);
+    color: var(--theme-text);
 }
 
 .buyer-purchase-status-scheduled {
-    background: #fff0cf;
-    color: #906000;
+    background: var(--theme-card);
+    color: var(--theme-accent);
 }
 
 .buyer-purchase-delivery {
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 10px;
 }
 
@@ -181,23 +207,23 @@
 }
 
 .buyer-purchase-primary {
-    border: 1px solid #805516;
-    background: #805516;
-    color: white;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
 }
 
 .buyer-purchase-primary:hover {
-    background: #68420d;
+    background: var(--theme-accent);
 }
 
 .buyer-purchase-secondary {
-    border: 1px solid #805516;
-    background: #faf2e3;
-    color: #68420d;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-card);
+    color: var(--theme-accent);
 }
 
 .buyer-purchase-secondary:hover {
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
 
 /* EXPANDED ORDER DETAILS */
@@ -208,14 +234,14 @@
     gap: 12px;
     margin-top: 14px;
     padding: 12px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 10px;
-    background: #faf2e3;
+    background: var(--theme-card);
 }
 
 .buyer-purchase-expanded h5 {
     margin: 0;
-    color: #704b18;
+    color: var(--theme-accent);
     font-size: 12px;
 }
 
@@ -228,22 +254,22 @@
 }
 
 .buyer-purchase-expanded > div span {
-    color: #85745e;
+    color: var(--theme-accent);
 }
 
 .buyer-purchase-expanded > div strong {
     max-width: 60%;
-    color: #3d2c1e;
+    color: var(--theme-text);
     text-align: right;
     overflow-wrap: anywhere;
 }
 
 .buyer-purchase-expanded > button {
     padding: 10px;
-    border: 1px solid #805516;
+    border: 1px solid var(--theme-border);
     border-radius: 9px;
-    background: #fff8eb;
-    color: #68420d;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
@@ -263,9 +289,9 @@
     align-items: center;
     gap: 10px;
     padding: 12px;
-    border: 1px solid #e8d0aa;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #fff8eb;
+    background: var(--theme-card);
 }
 
 .buyer-purchase-event-icon {
@@ -276,8 +302,8 @@
     height: 36px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #e5edda;
-    color: #42613b;
+    background: var(--theme-panel);
+    color: var(--theme-text);
     font-size: 17px;
     font-weight: 700;
 }
@@ -289,21 +315,21 @@
 
 .buyer-purchase-event-info h4 {
     margin: 0 0 5px;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 12px;
 }
 
 .buyer-purchase-event-info p {
     margin: 3px 0;
-    color: #69533d;
+    color: var(--theme-text);
     font-size: 10px;
 }
 
 .buyer-purchase-attended {
     padding: 5px 7px;
     border-radius: 15px;
-    background: #e5edda;
-    color: #42613b;
+    background: var(--theme-panel);
+    color: var(--theme-text);
     font-size: 9px;
     font-weight: 700;
 }
@@ -322,3 +348,14 @@
         flex-wrap: wrap;
     }
 }
+
+.booking-title-link {color:inherit;text-decoration:none;}
+.booking-title-link:hover {text-decoration:underline;}
+.booking-details-extra {padding-top:12px;margin-top:12px;border-top:1px solid #dfcbb0;}
+
+/* Keep appointment menus above adjacent cards, with readable single-line actions. */
+.buyer-purchase-card.buyer-appointment-card:has(.buyer-appointment-actions details[open]) {position:relative;z-index:10;}
+.buyer-appointment-actions details > div {width:max-content;min-width:150px;max-width:calc(100vw - 64px);padding:6px;border-radius:12px;z-index:20;}
+.buyer-appointment-actions details > div > button {display:block;width:100%;min-height:42px;padding:10px 14px;border:0;border-radius:8px;background:transparent;color:#80501a;font:inherit;font-size:13px;line-height:1.4;text-align:left;white-space:nowrap;overflow-wrap:normal;word-break:normal;}
+.buyer-appointment-actions details > div > button:hover {background:#ebddc5;}
+.buyer-appointment-actions details > div > button:focus-visible {outline:2px solid #cc8000;outline-offset:-2px;}

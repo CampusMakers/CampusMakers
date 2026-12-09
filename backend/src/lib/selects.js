@@ -7,7 +7,7 @@ export const listingSelect = (params, viewerId) => `
         l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription",
         l.moderation_status as "moderationStatus",
         l.is_draft as "isDraft",
-        l.draft_details as "draftDetails",
+        l.draft_details - 'condition' as "draftDetails",
         l.color as "color",
         l.title,
         l.description,
@@ -49,11 +49,31 @@ export const postSelect = (params, viewerId) => `
         po.id,
         po.rejection_count as "rejectionCount", po.rejection_reason as "rejectionReason", po.rejection_description as "rejectionDescription",
         po.moderation_status as "moderationStatus",
+        (po.metadata->>'is_draft' = 'true') as "isDraft",
         po.pinned, po.announcement, po.metadata,
         ${viewerId ? `exists (select 1 from saved_posts sp where sp.post_id=po.id and sp.user_id=${params.add(viewerId)})` : "false"} as "isSaved",
         po.type,
         po.caption,
         po.media_url as "mediaUrl",
+        coalesce((
+            select json_agg(
+                json_build_object(
+                    'id', collaborator.id,
+                    'username', '@' || collaborator.username,
+                    'name', collaborator.name,
+                    'image', collaborator.image
+                ) order by participant.position
+            )
+            from jsonb_array_elements_text(
+                case
+                    when jsonb_typeof(po.metadata->'collaborators') = 'array'
+                        then po.metadata->'collaborators'
+                    else '[]'::jsonb
+                end
+            ) with ordinality as participant(username, position)
+            join users collaborator
+                on lower(collaborator.username) = lower(ltrim(participant.username, '@'))
+        ), '[]'::json) as "collaboratorProfiles",
         po.created_at as "createdAt",
         ${userJson("a")} as author,
         coalesce((
@@ -123,6 +143,8 @@ export const eventSelect = (params, viewerId) => {
         e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription",
         e.moderation_status as "moderationStatus",
         e.title,
+        (select po.id from posts po where po.metadata->>'event_id'=e.id::text
+            and po.moderation_status='approved' order by po.id limit 1) as "postId",
         e.description,
         e.starts_at as "startsAt",
         e.ends_at as "endsAt",

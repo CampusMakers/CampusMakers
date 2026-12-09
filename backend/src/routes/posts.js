@@ -20,6 +20,84 @@ import validate from "../middleware/validate.js";
 
 const router = Router();
 
+async function validateCollaborators(metadata) {
+    const collaborators = metadata?.collaborators;
+    if (collaborators === undefined) return;
+    if (
+        !Array.isArray(collaborators) ||
+        collaborators.length > 10 ||
+        collaborators.some(
+            (name) =>
+                typeof name !== "string" ||
+                !/^@[a-z0-9._-]+$/i.test(name)
+        )
+    ) {
+        throw badRequest(
+            "Choose up to 10 registered collaborators."
+        );
+    }
+    const names = [
+        ...new Set(
+            collaborators.map((name) =>
+                name.slice(1).toLowerCase()
+            )
+        )
+    ];
+    if (!names.length) return [];
+    const found = await many(
+        "select id, username, name, image from users where lower(username) = any($1::text[])",
+        [names]
+    );
+    if (found.length !== names.length)
+        throw badRequest(
+            "Every collaborator must be a registered Campus Makers user."
+        );
+    const profiles = new Map(
+        found.map((profile) => [
+            profile.username.toLowerCase(),
+            profile
+        ])
+    );
+    return collaborators.map((collaborator) => {
+        const profile = profiles.get(
+            collaborator.slice(1).toLowerCase()
+        );
+        return {
+            id: profile.id,
+            username: `@${profile.username}`,
+            name: profile.name,
+            image: profile.image
+        };
+    });
+}
+
+function validatePostMedia(metadata, mediaUrl) {
+    const media = metadata?.media;
+    if (media === undefined) return;
+    if (
+        !Array.isArray(media) ||
+        media.length > 10 ||
+        media.some(
+            (item) =>
+                !item ||
+                !["image", "video"].includes(item.type) ||
+                typeof item.url !== "string" ||
+                !URL.canParse(item.url) ||
+                (item.width !== undefined &&
+                    (!Number.isInteger(item.width) ||
+                        item.width < 1)) ||
+                (item.height !== undefined &&
+                    (!Number.isInteger(item.height) ||
+                        item.height < 1))
+        ) ||
+        (media.length > 0 && media[0].url !== mediaUrl)
+    ) {
+        throw badRequest(
+            "Choose up to 10 valid photos or videos."
+        );
+    }
+}
+
 const postTypes = ["image", "video", "text"];
 
 const sorts = {
@@ -37,7 +115,8 @@ const getPost = async (postId, viewerId) => {
     );
     if (
         !post ||
-        (post.moderationStatus !== "approved" &&
+        (post.isDraft && post.author.id !== viewerId) ||
+        (!post.isDraft && post.moderationStatus !== "approved" &&
             post.author.id !== viewerId)
     )
         throw notFound("Post not found");
@@ -55,6 +134,7 @@ router.get(
             tag: tagName.optional(),
             author: username.optional(),
             includeOwn: z.stringbool().default(false),
+            drafts: z.stringbool().default(false),
             following: z.stringbool().default(false),
             sort: z.enum(Object.keys(sorts)).default("recent"),
             ...pagination
@@ -62,11 +142,25 @@ router.get(
     }),
     async (req, res) => {
         const query = req.data.query;
+        if (query.drafts && !req.user) throw badRequest("Sign in to see drafts");
         const params = new Params();
         const select = postSelect(params, req.user?.id);
+        const participantId =
+            query.drafts
+                ? "true"
+                : query.includeOwn && req.user
+                ? params.add(
+                      JSON.stringify([{ id: req.user.id }])
+                  )
+                : null;
         const conditions = [
+            query.drafts
+                ? `po.metadata->>'is_draft' = 'true' and po.author_id = ${params.add(req.user.id)}`
+                : "po.metadata->>'is_draft' is distinct from 'true'",
             query.includeOwn && req.user
-                ? `(po.moderation_status = 'approved' or po.author_id = ${params.add(req.user.id)})`
+                ? `(po.moderation_status = 'approved'
+                    or po.author_id = ${params.add(req.user.id)}
+                    or po.metadata->'collaborator_profiles' @> ${participantId}::jsonb)`
                 : "po.moderation_status = 'approved'"
         ];
 
@@ -187,34 +281,53 @@ router.post(
                 metadata: z
                     .record(z.string(), z.unknown())
                     .default({}),
-                tags: z.array(tagName).max(10).default([])
+                tags: z.array(tagName).max(10).default([]),
+                isDraft: z.boolean().default(false)
             })
             .refine(
-                (body) => body.type === "text" || body.mediaUrl,
+                (body) => body.isDraft || body.type === "text" || body.mediaUrl,
                 "Image and video posts need a mediaUrl"
             )
             .refine(
-                (body) => body.type !== "text" || body.caption,
+                (body) => body.isDraft || body.type !== "text" || body.caption,
                 "Text posts need a caption"
             )
     }),
     async (req, res) => {
         const body = req.data.body;
+        const collaboratorProfiles = body.isDraft
+            ? undefined : await validateCollaborators(body.metadata);
+        if (collaboratorProfiles !== undefined)
+            body.metadata.collaborator_profiles =
+                collaboratorProfiles;
+        body.metadata.is_admin_post =
+            req.user.role === "admin" &&
+            body.metadata.is_admin_post === true &&
+            body.metadata.is_event !== true;
+        body.metadata.is_draft = body.isDraft;
+        validatePostMedia(body.metadata, body.mediaUrl);
         const tags = [
             ...new Set(body.tags.map((tag) => tag.trim()))
         ];
 
         const postId = await transaction(async (client) => {
             const created = await client.query(
-                `insert into posts (author_id, type, caption, media_url, metadata)
-                 values ($1, $2, $3, $4, $5)
+                `insert into posts (author_id, type, caption, media_url, metadata, moderation_status, announcement, pinned)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8)
                  returning id`,
                 [
                     req.user.id,
                     body.type,
                     body.caption ?? null,
                     body.type === "text" ? null : body.mediaUrl,
-                    JSON.stringify(body.metadata)
+                    JSON.stringify(body.metadata),
+                    body.isDraft ? "pending" : req.user.role === "admin"
+                        ? "approved"
+                        : "pending",
+                    !body.isDraft && req.user.role === "admin" &&
+                        body.metadata.is_admin_post,
+                    !body.isDraft && req.user.role === "admin" &&
+                        body.metadata.is_admin_post
                 ]
             );
             const newId = created.rows[0].id;
@@ -245,8 +358,10 @@ router.patch(
         params: idParam,
         body: z.object({
             type: z.enum(postTypes),
-            caption: z.string().trim().min(1).max(2200),
+            caption: z.string().trim().max(2200),
+            isDraft: z.boolean().default(false),
             mediaUrl: z.url().nullable().optional(),
+            tags: z.array(tagName).max(10).optional(),
             metadata: z
                 .record(z.string(), z.unknown())
                 .default({})
@@ -254,22 +369,90 @@ router.patch(
     }),
     async (req, res) => {
         const body = req.data.body;
-        if (body.type !== "text" && !body.mediaUrl)
+        if (!body.isDraft && !body.caption)
+            throw badRequest("A caption is required");
+        const collaboratorProfiles = body.isDraft
+            ? undefined : await validateCollaborators(body.metadata);
+        if (collaboratorProfiles !== undefined)
+            body.metadata.collaborator_profiles =
+                collaboratorProfiles;
+        body.metadata.is_admin_post =
+            req.user.role === "admin" &&
+            body.metadata.is_admin_post === true &&
+            body.metadata.is_event !== true;
+        body.metadata.is_draft = body.isDraft;
+        validatePostMedia(body.metadata, body.mediaUrl);
+        if (!body.isDraft && body.type !== "text" && !body.mediaUrl)
             throw badRequest("Media is required");
-        const row = await one(
-            `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end, pinned=false, announcement=false
-        where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
-            [
-                req.data.params.id,
-                req.user.id,
-                body.type,
-                body.caption,
-                body.mediaUrl ?? null,
-                JSON.stringify(body.metadata)
-            ]
-        );
-        if (!row) throw notFound("Post not found");
+        const row = await transaction(async (client) => {
+            const currentResult = await client.query(
+                `select author_id, metadata from posts
+                 where id = $1 and (rejection_count < 2 or metadata->>'is_draft' = 'true') for update`,
+                [req.data.params.id]
+            );
+            const currentPost = currentResult.rows[0];
+            if (!currentPost) throw notFound("Post not found");
+            const currentMetadata = currentPost.metadata || {};
+            const isOwner = currentPost.author_id === req.user.id;
+            const isEventCollaborator =
+                currentMetadata.is_event === true &&
+                Array.isArray(
+                    currentMetadata.collaborator_profiles
+                ) &&
+                currentMetadata.collaborator_profiles.some(
+                    (profile) =>
+                        String(profile.id) ===
+                        String(req.user.id)
+                );
+            if (!isOwner && !isEventCollaborator)
+                throw notFound("Post not found");
+            if (currentMetadata.is_draft === true && !isOwner)
+                throw notFound("Post not found");
+            if (!isOwner) {
+                body.metadata.collaborators =
+                    currentMetadata.collaborators || [];
+                body.metadata.collaborator_profiles =
+                    currentMetadata.collaborator_profiles || [];
+            }
+            const result = await client.query(
+                `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
+        moderation_status=case when $10 then 'pending' when $8 then 'approved' when $9 then moderation_status when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $10 or $8 or $9 or moderation_status='rejected' then 0 else 1 end, pinned=case when $10 or $9 then false else $7 end, announcement=case when $10 or $9 then false else $7 end
+        where id=$1 and author_id=$2 and (rejection_count < 2 or metadata->>'is_draft' = 'true') returning id`,
+                [
+                    req.data.params.id,
+                    currentPost.author_id,
+                    body.type,
+                    body.caption,
+                    body.mediaUrl ?? null,
+                    JSON.stringify(body.metadata),
+                    req.user.role === "admin" &&
+                        body.metadata.is_admin_post,
+                    req.user.role === "admin",
+                    body.metadata.is_event === true,
+                    body.isDraft
+                ]
+            );
+            const row = result.rows[0];
+            if (!row) throw notFound("Post not found");
+            if (body.tags) {
+                const tags = [...new Set(body.tags)];
+                await client.query(
+                    "delete from post_tags where post_id=$1",
+                    [row.id]
+                );
+                if (tags.length) {
+                    await client.query(
+                        "insert into tags (name) select unnest($1::text[]) on conflict (name) do nothing",
+                        [tags]
+                    );
+                    await client.query(
+                        "insert into post_tags (post_id, tag_id) select $1, id from tags where name = any($2::text[])",
+                        [row.id, tags]
+                    );
+                }
+            }
+            return row;
+        });
         res.json({ data: await getPost(row.id, req.user.id) });
     }
 );
