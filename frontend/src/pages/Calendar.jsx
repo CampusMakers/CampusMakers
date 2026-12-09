@@ -332,9 +332,8 @@ function CalendarPage({ user }) {
                                         {events.slice(0, VISIBLE_PER_DAY).map((event) => (
                                             <span
                                                 className={`calendar-chip ${event.tone}`}
-                                                key={event.id}>
-                                                {event.title}
-                                            </span>
+                                                key={event.id}
+                                            />
                                         ))}
                                         {extra > 0 && (
                                             <span className="calendar-more">+{extra} more</span>
