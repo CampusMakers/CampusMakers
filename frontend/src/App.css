@@ -179,3 +179,12 @@ h2 {
     padding-left: max(10px, env(safe-area-inset-left, 0px));
     padding-right: max(10px, env(safe-area-inset-right, 0px));
 }
+
+/* iOS WebView zooms into inputs under 16px; keep form fields at 16px on touch devices. */
+@media (hover: none) and (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
