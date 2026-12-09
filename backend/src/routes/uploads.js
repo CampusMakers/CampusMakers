@@ -321,14 +321,13 @@ router.post("/", upload.single("file"), async (req, res) => {
     const key = profileUpload
         ? profilePhotoKey(req.user.id, fileName)
         : `${req.user.id}/${fileName}`;
-    // Profile pictures use the public R2 URL when one is configured. Post
-    // media stays behind the backend so pending posts remain private until
-    // a moderator approves them.
+    // Profile pictures and post media use the public R2 URL when one is
+    // configured; otherwise they fall back to the backend proxy routes.
     const publicUrl = await putObject(
         key,
         req.file.buffer,
         req.file.mimetype,
-        { publicUrl: profileUpload && hasPublicUrl() }
+        { publicUrl: hasPublicUrl() }
     );
     const url =
         publicUrl ??
