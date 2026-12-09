@@ -60,7 +60,15 @@ export default function AdminPanel() {
                     );
                 }
 
-                setReports(data);
+                // Keep completed reports out of the active list.
+                setReports(
+                    data.filter(
+                        (report) =>
+                            !["resolved", "dismissed"].includes(
+                                report.status
+                            )
+                    )
+                );
             })
             .catch((error) => {
                 if (!cancelled) {
@@ -117,14 +125,26 @@ export default function AdminPanel() {
                 }
             );
 
-            // Update the report displayed in the Admin Panel.
-            setReports((current) =>
-                current.map((report) =>
-                    report.id === reportId
+            // Remove resolved or dismissed tickets only after a successful update.
+            setReports((current) => {
+                if (
+                    ["resolved", "dismissed"].includes(
+                        updated.status
+                    )
+                ) {
+                    return current.filter(
+                        (report) =>
+                            String(report.id) !==
+                            String(reportId)
+                    );
+                }
+
+                return current.map((report) =>
+                    String(report.id) === String(reportId)
                         ? { ...report, ...updated }
                         : report
-                )
-            );
+                );
+            });
         } catch (error) {
             setReportsError(
                 error.message || "Unable to update report."
@@ -157,6 +177,10 @@ export default function AdminPanel() {
             {/* Reports submitted through Settings. */}
             <section className="admin-reports">
                 <h3>User Reports</h3>
+                <p>
+                    Resolved reports are removed from this list
+                    but remain saved for recordkeeping.
+                </p>
 
                 {reportsLoading && (
                     <p role="status">Loading reports...</p>
@@ -169,10 +193,7 @@ export default function AdminPanel() {
                 {!reportsLoading &&
                     !reportsError &&
                     reports.length === 0 && (
-                        <p>
-                            No problem reports have been
-                            submitted.
-                        </p>
+                        <p>No reports awaiting resolution.</p>
                     )}
 
                 {!reportsLoading &&

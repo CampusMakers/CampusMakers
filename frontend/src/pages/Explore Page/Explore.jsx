@@ -1224,15 +1224,27 @@ export function PostDetail({
                     )}
                     <div className="explore-tag-list">
                         {postTags(post).map((tag) => (
-                            <button
-                                type="button"
-                                className="explore-tag"
+                            <a
+                                className="explore-tag explore-tag-link"
+                                href={`#/tag/${encodeURIComponent(tag)}`}
                                 key={tag}
-                                onClick={() =>
-                                    onOpenTag?.(tag)
-                                }>
+                                aria-label={`View posts tagged ${tag}`}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    // Keep existing app navigation for normal clicks.
+                                    if (
+                                        onOpenTag &&
+                                        !event.metaKey &&
+                                        !event.ctrlKey &&
+                                        !event.shiftKey &&
+                                        !event.altKey
+                                    ) {
+                                        event.preventDefault();
+                                        onOpenTag(tag);
+                                    }
+                                }}>
                                 #{tag}
-                            </button>
+                            </a>
                         ))}
                     </div>
                     <div className="explore-engagement">
