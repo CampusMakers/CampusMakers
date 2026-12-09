@@ -302,7 +302,6 @@ export default function SellerListingForm({
                 description: description.trim(),
                 category,
                 categoryId: selectedCategory?.id ?? null,
-                condition: initialListing?.condition || "New",
                 color: color.trim(),
                 quantity: count,
                 maxPerOrder: orderLimit,

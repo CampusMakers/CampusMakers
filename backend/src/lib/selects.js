@@ -7,7 +7,7 @@ export const listingSelect = (params, viewerId) => `
         l.rejection_count as "rejectionCount", l.rejection_reason as "rejectionReason", l.rejection_description as "rejectionDescription",
         l.moderation_status as "moderationStatus",
         l.is_draft as "isDraft",
-        l.draft_details as "draftDetails",
+        l.draft_details - 'condition' as "draftDetails",
         l.color as "color",
         l.title,
         l.description,

@@ -12,17 +12,49 @@
     font-display: swap;
 }
 :root {
+    --theme-ivory: #fff8e3;
+    --theme-vanilla: #f5e8aa;
+    --theme-blush: #ffb1b0;
+    --theme-cherry: #aa1945;
+    --theme-coffee: #240a03;
+    --theme-page: var(--theme-ivory);
+    --theme-header: var(--theme-vanilla);
+    --theme-panel: color-mix(in srgb, var(--theme-vanilla) 58%, var(--theme-ivory));
+    --theme-card: var(--theme-ivory);
+    --theme-blush-surface: var(--theme-blush);
+    --theme-blush-text: var(--theme-coffee);
+    --theme-text: var(--theme-coffee);
+    --theme-muted: color-mix(in srgb, var(--theme-coffee) 70%, var(--theme-ivory));
+    --theme-border: color-mix(in srgb, var(--theme-cherry) 22%, var(--theme-ivory));
+    --theme-accent: var(--theme-cherry);
+    --theme-accent-text: var(--theme-ivory);
+    --theme-on-dark: var(--theme-ivory);
+    --theme-shadow: var(--theme-coffee);
     font-family: "Cantarell", sans-serif;
-    color: #29261e;
-    background: #f3f0e8;
+    color: var(--theme-text);
+    background: var(--theme-page);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    --paper: #fbf0d5;
-    --gold: #a77324;
-    --border: #dfceaa;
+    --paper: var(--theme-page);
+    --gold: var(--theme-accent);
+    --border: var(--theme-border);
+}
+:root[data-theme="dark"] {
+    --theme-page: var(--theme-coffee);
+    --theme-header: color-mix(in srgb, var(--theme-cherry) 18%, var(--theme-coffee));
+    --theme-panel: color-mix(in srgb, var(--theme-ivory) 15%, var(--theme-coffee));
+    --theme-card: color-mix(in srgb, var(--theme-ivory) 9%, var(--theme-coffee));
+    --theme-blush-surface: color-mix(in srgb, var(--theme-blush) 22%, var(--theme-coffee));
+    --theme-blush-text: var(--theme-ivory);
+    --theme-text: var(--theme-ivory);
+    --theme-muted: color-mix(in srgb, var(--theme-ivory) 72%, var(--theme-coffee));
+    --theme-border: color-mix(in srgb, var(--theme-ivory) 20%, var(--theme-coffee));
+    --theme-accent: var(--theme-blush);
+    --theme-accent-text: var(--theme-coffee);
+    --theme-on-dark: var(--theme-ivory);
 }
 * {
     box-sizing: border-box;
@@ -30,6 +62,7 @@
 body {
     margin: 0;
     min-width: 280px;
+    background: var(--theme-page);
 }
 
 /* Keep every page and dialog scrollable without a visible vertical track. */
@@ -52,13 +85,15 @@ button {
     font: inherit;
     color: inherit;
     cursor: pointer;
+    background: var(--theme-card);
+    border-color: var(--theme-border);
 }
 a {
     color: inherit;
 }
 button:focus-visible,
 a:focus-visible {
-    outline: 3px solid #765019;
+    outline: 3px solid var(--theme-border);
     outline-offset: 4px;
 }
 button:hover {
@@ -69,7 +104,12 @@ button:hover {
 input, select, textarea {
     max-width: 100%;
     min-width: 0;
+    background-color: var(--theme-card);
+    color: var(--theme-text);
+    border-color: var(--theme-border);
 }
+input::placeholder, textarea::placeholder { color: var(--theme-muted); }
+::selection { background: var(--theme-blush); color: var(--theme-coffee); }
 @media (pointer: coarse) {
     input, select, textarea { font-size: max(16px, 1em); }
 }

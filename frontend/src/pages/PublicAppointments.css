@@ -1,39 +1,39 @@
 .public-appointments {
-    --seller-border: #d4b98e;
-    --seller-surface: #fff8eb;
-    --seller-muted: #69533d;
+    --seller-border: var(--theme-border);
+    --seller-surface: var(--theme-card);
+    --seller-muted: var(--theme-text);
     display: grid;
     gap: 12px;
 }
 .public-appointments .appointment-slot { grid-template-columns: 75px minmax(0, 1fr) auto; }
 .public-appointments .appointment-slot-content { grid-template-columns: minmax(0, 1fr); }
-.public-appointment-schedule { padding: 16px; border: 1px solid #dfcbb0; border-radius: 14px; background: #fff8eb; }
+.public-appointment-schedule { padding: 16px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-card); }
 .public-appointment-schedule h3 { margin: 0 0 8px; }
 .public-appointment-days { display: flex; gap: 8px; overflow-x: auto; }
 .public-appointment-days button, .public-appointment-book, .public-appointment-dialog form button {
-    border: 1px solid #b88a55; border-radius: 12px; padding: 8px 14px; background: #f6dfaf; color: #50391f; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--theme-border); border-radius: 12px; padding: 8px 14px; background: var(--theme-panel); color: var(--theme-text); font-weight: 700; cursor: pointer;
 }
-.public-appointment-days button[aria-pressed="true"] { background: #80501a; color: white; }
+.public-appointment-days button[aria-pressed="true"] { background: var(--theme-accent); color: var(--theme-accent-text); }
 .public-appointment {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
     padding: 16px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 14px;
-    background: #fff8eb;
+    background: var(--theme-card);
     overflow-wrap: anywhere;
 }
 .public-appointment-book { flex: none; border-radius: 12px; }
-.public-appointment-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: #241a12aa; }
-.public-appointment-dialog { width: min(440px, 100%); max-height: 85vh; overflow: auto; padding: 20px; border-radius: 18px; background: #fff8eb; }
+.public-appointment-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--theme-coffee) 67%, transparent); }
+.public-appointment-dialog { width: min(440px, 100%); max-height: 85vh; overflow: auto; padding: 20px; border-radius: 18px; background: var(--theme-card); }
 .public-appointment-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .public-appointment-dialog-header h3 { margin: 0; }
 .public-appointment-dialog-header button { border: 0; background: none; font-size: 26px; cursor: pointer; }
 .public-appointment-dialog form { display: grid; gap: 12px; }
 .public-appointment-dialog label { display: grid; gap: 5px; }
-.public-appointment-dialog input, .public-appointment-dialog select { width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #dfcbb0; border-radius: 8px; }
+.public-appointment-dialog input, .public-appointment-dialog select { width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid var(--theme-border); border-radius: 8px; }
 .public-appointment h3 {
     margin: 0 0 8px;
 }

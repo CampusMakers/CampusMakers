@@ -1,15 +1,18 @@
 import { useRef, useState } from "react";
 import "./MediaCarousel.css";
 import { usePostMediaUrl } from "../services/usePostMediaUrl";
+import ImageLightbox from "./ImageLightbox";
 
 export default function MediaCarousel({
     items,
     caption = "Post media",
     onRemove,
     onDimensions,
-    showNavigation = true
+    showNavigation = true,
+    allowExpand = false
 }) {
     const [index, setIndex] = useState(0);
+    const [expanded, setExpanded] = useState(false);
     const [firstSize, setFirstSize] = useState(null);
     const touch = useRef(null);
     const currentIndex = showNavigation
@@ -45,7 +48,7 @@ export default function MediaCarousel({
     }
     return (
         <section
-            className="media-carousel"
+            className={`media-carousel${allowExpand ? " media-carousel-full-view" : ""}`}
             aria-label="Post media carousel">
             <div
                 className="media-carousel-frame"
@@ -78,6 +81,10 @@ export default function MediaCarousel({
                         onLoadedMetadata={loaded}
                         aria-label={`${caption}, video ${currentIndex + 1}`}
                     />
+                ) : allowExpand ? (
+                    <button type="button" className="media-carousel-expand" aria-label={`View full photo ${currentIndex + 1}`} onClick={() => setExpanded(true)}>
+                        <img key={item.url} src={mediaUrl} alt={`${caption}, photo ${currentIndex + 1}`} onLoad={loaded} />
+                    </button>
                 ) : (
                     <img
                         key={item.url}
@@ -132,6 +139,7 @@ export default function MediaCarousel({
                     ))}
                 </div>
             )}
+            {expanded && <ImageLightbox src={mediaUrl} alt={`${caption}, photo ${currentIndex + 1}`} onClose={() => setExpanded(false)} />}
         </section>
     );
 }

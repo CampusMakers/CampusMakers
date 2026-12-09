@@ -7,16 +7,30 @@
     width: 100%;
     overflow: hidden;
     border-radius: 14px;
-    background: #eee4d2;
+    background: var(--theme-panel);
 }
 .media-carousel .media-carousel-frame > img,
-.media-carousel .media-carousel-frame > video {
+.media-carousel .media-carousel-frame > video,
+.media-carousel-expand,
+.media-carousel-expand img {
     display: block;
     width: 100%;
     height: 100%;
     position: absolute;
     inset: 0;
     object-fit: contain;
+}
+.media-carousel-expand {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: zoom-in;
+}
+.media-carousel-expand img { position: static; }
+.media-carousel-full-view .media-carousel-frame > img,
+.media-carousel-full-view .media-carousel-expand img {
+    object-fit: cover;
 }
 .media-carousel-arrow,
 .media-carousel-remove {
@@ -27,12 +41,12 @@
     width: 36px;
     height: 36px;
     padding: 0;
-    border: 1px solid #d4b98e;
+    border: 1px solid var(--theme-border);
     border-radius: 50%;
-    background: #fff8ebed;
-    color: #50391f;
+    background: color-mix(in srgb, var(--theme-card) 93%, transparent);
+    color: var(--theme-text);
     font-size: 25px;
-    box-shadow: 0 2px 8px #0002;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--theme-shadow) 13%, transparent);
 }
 .media-carousel-arrow {
     top: 50%;
@@ -68,9 +82,9 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #d2b98d;
+    background: var(--theme-panel);
 }
 .media-carousel-dots button[aria-pressed="true"] span {
-    background: #80501a;
+    background: var(--theme-accent);
     transform: scale(1.2);
 }

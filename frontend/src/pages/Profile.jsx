@@ -78,6 +78,7 @@ function Profile({
     onPostUpdated,
     onPostDeleted,
     myListings = [],
+    onOpenListing,
     setMyListings,
     sellerVerified = false,
     initialConversation = null,
@@ -307,7 +308,6 @@ function Profile({
             imageUrls: listingData.images,
             isDraft,
             draftDetails: {
-                condition: listingData.condition,
                 color: listingData.color,
                 pickupLocation: listingData.pickupLocation,
                 maxPerOrder: listingData.maxPerOrder
@@ -1412,7 +1412,11 @@ function Profile({
                                     {myListings.map(
                                         (listing) => (
                                             <article
-                                                className="profile-listing-card"
+                                                className={`profile-listing-card${!listing.isDraft && onOpenListing ? " profile-listing-openable" : ""}`}
+                                                role={!listing.isDraft && onOpenListing ? "link" : undefined}
+                                                tabIndex={!listing.isDraft && onOpenListing ? 0 : undefined}
+                                                onClick={() => { if (!listing.isDraft) onOpenListing?.(listing.id); }}
+                                                onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (!listing.isDraft) onOpenListing?.(listing.id); } }}
                                                 key={
                                                     listing.id
                                                 }>
@@ -1450,7 +1454,7 @@ function Profile({
                                                     }
                                                 />
                                                 {!listing.isDraft && (
-                                                    <ReviewStatus
+                                                    <div onClick={(event) => event.stopPropagation()}><ReviewStatus
                                                         item={
                                                             listing
                                                         }
@@ -1476,10 +1480,10 @@ function Profile({
                                                                     )
                                                             )
                                                         }
-                                                    />
+                                                    /></div>
                                                 )}
                                                 <div className="profile-post-actions">
-                                                    <details className="profile-post-menu">
+                                                    <details className="profile-post-menu" onClick={(event) => event.stopPropagation()}>
                                                         <summary aria-label="Listing options">
                                                                             {"\u22EE"}
                                                                         </summary>

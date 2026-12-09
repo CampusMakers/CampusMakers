@@ -49,12 +49,10 @@ export const currentTagName = () => {
     }
 };
 
-export const currentPostSource = () =>
-    new URLSearchParams(window.location.hash.split("?")[1]).get(
-        "from"
-    ) === "home"
-        ? "home"
-        : "explore";
+export const currentPostSource = () => {
+    const source = new URLSearchParams(window.location.hash.split("?")[1]).get("from");
+    return source === "home" || source === "profile" ? source : "explore";
+};
 
 export const currentProfileFeedUsername = () => {
     const username = new URLSearchParams(

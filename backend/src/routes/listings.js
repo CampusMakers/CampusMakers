@@ -37,9 +37,6 @@ const listingTypes = [
 
 const draftDetailsSchema = z
     .object({
-        condition: z
-            .enum(["New", "Like New", "Good", "Fair"])
-            .optional(),
         color: z.string().trim().max(100).optional(),
         pickupLocation: z.string().trim().max(150).optional(),
         maxPerOrder: z
@@ -381,7 +378,7 @@ router.patch(
             const { rows: currentRows } = await client.query(
                 `select l.title, l.description, l.category_id, l.quantity,
                         l.price, l.sale_price, l.rejection_count, l.is_draft,
-                        l.draft_details,
+                        l.draft_details - 'condition' as draft_details,
                         l.moderation_status,
                         (select count(*)::int from listing_images i
                          where i.listing_id = l.id) as image_count

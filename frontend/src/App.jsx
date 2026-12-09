@@ -19,6 +19,13 @@ import exploreIcon from "./assets/nav-icons/Explore.svg";
 import homeIcon from "./assets/nav-icons/Home.svg";
 import mapIcon from "./assets/nav-icons/Map.svg";
 import profileIcon from "./assets/nav-icons/Profile.svg";
+import calendarIconDark from "./assets/nav-icons/Calendar-dark.svg";
+import exploreIconDark from "./assets/nav-icons/Explore-dark.svg";
+import homeIconDark from "./assets/nav-icons/Home-dark.svg";
+import mapIconDark from "./assets/nav-icons/Map-dark.svg";
+import profileIconDark from "./assets/nav-icons/Profile-dark.svg";
+import { getTheme } from "./services/theme";
+import { listingMedia } from "./services/listingApi";
 import MapPage from "./pages/Map";
 import CalendarPage from "./pages/Calendar";
 import ProductDetail from "./pages/ProductDetail";
@@ -119,8 +126,14 @@ const currentMessageRecipient = () => {
     }
 };
 
-function Icon({ name }) {
-    const icons = {
+function Icon({ name, theme }) {
+    const icons = theme === "dark" ? {
+        Home: homeIconDark,
+        Map: mapIconDark,
+        Calendar: calendarIconDark,
+        Explore: exploreIconDark,
+        Profile: profileIconDark
+    } : {
         Home: homeIcon,
         Map: mapIcon,
         Calendar: calendarIcon,
@@ -139,6 +152,12 @@ function Icon({ name }) {
 }
 
 function App() {
+    const [theme, setCurrentTheme] = useState(getTheme);
+    useEffect(() => {
+        const syncTheme = (event) => setCurrentTheme(event.detail || getTheme());
+        window.addEventListener("campus-makers-theme-change", syncTheme);
+        return () => window.removeEventListener("campus-makers-theme-change", syncTheme);
+    }, []);
     const { user, loading } = usePreviewUser();
     useEffect(() => {
         const guardLoginLink = (event) => {
@@ -524,23 +543,30 @@ function App() {
             Number(Boolean(a.pinned))
     );
 
-    const ownPendingListings = myListings
-        .filter((listing) => !listing.isDraft && listing.moderationStatus === "pending")
+    const ownListings = myListings
+        .filter((listing) => !listing.isDraft)
         .map((listing) => ({
             ...listing,
             id: `listing-${listing.id}`,
             image: listing.images?.[0] || "",
+            media: listingMedia(listing.images),
             creator: `@${user?.username || user?.email?.split("@")[0] || "maker"}`,
+            creator_profile: user ? {
+                id: user.id,
+                username: `@${user.username || user.email?.split("@")[0] || "maker"}`,
+                name: user.name,
+                image: user.image
+            } : null,
             type: "listing",
             caption: listing.name,
             layout: "portrait",
             tone: "peach"
         }));
     const allListings = [
-        ...ownPendingListings,
-        ...publicListings.filter((listing) => !ownPendingListings.some((own) => own.id === listing.id))
+        ...ownListings,
+        ...publicListings.filter((listing) => !ownListings.some((own) => own.id === listing.id))
     ];
-    const exploreContent = [...visiblePublishedPosts, ...allListings];
+    const exploreContent = [...visiblePublishedPosts, ...publicListings, ...ownListings.filter((listing) => listing.moderationStatus === "pending")];
     const orderedExplorePosts = [
         ...exploreContent.filter(isAdminPostPinned),
         ...exploreContent
@@ -611,7 +637,7 @@ function App() {
     ]);
 
     const openPost = (id, source = "explore") => {
-            window.location.hash = `explore/${id}${source === "home" ? "?from=home" : ""}`;
+            window.location.hash = `explore/${id}${source === "explore" ? "" : `?from=${source}`}`;
         },
         openSeller = (creator) => {
             const creatorUsername = creator
@@ -956,6 +982,7 @@ function App() {
                         user={user}
                         posts={publishedPosts}
                         myListings={myListings}
+                        onOpenListing={(id) => openPost(String(id).startsWith("listing-") ? id : `listing-${id}`, "profile")}
                         setMyListings={setMyListings}
                         postsError={postsError}
                         onPublished={(post) => {
@@ -1041,7 +1068,7 @@ function App() {
                         aria-current={
                             page === item ? "page" : undefined
                         }>
-                        <Icon name={item} />
+                        <Icon name={item} theme={theme} />
                     </a>
                 ))}
             </nav>

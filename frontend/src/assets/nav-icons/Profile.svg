@@ -3,16 +3,16 @@
   <defs>
     <style>
       .cls-1 {
-        fill: #87632d;
+        fill: #aa1945;
       }
 
       .cls-2 {
-        fill: #fff;
+        fill: #fff8e3;
       }
 
       .cls-3 {
         fill: none;
-        stroke: #704b18;
+        stroke: #240a03;
         stroke-miterlimit: 10;
         stroke-width: 2px;
       }
@@ -26,8 +26,8 @@
       </g>
       <circle class="cls-2" cx="56.1" cy="36.6" r="29.74"/>
       <circle class="cls-3" cx="56.1" cy="36.6" r="20.86"/>
-      <circle fill="#87632d" cx="67.37" cy="36.6" r="5.24"/>
-      <circle fill="#87632d" cx="44.57" cy="36.6" r="5.24"/>
+      <circle fill="#aa1945" cx="67.37" cy="36.6" r="5.24"/>
+      <circle fill="#aa1945" cx="44.57" cy="36.6" r="5.24"/>
     </g>
   </g>
 </svg>

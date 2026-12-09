@@ -2,7 +2,7 @@
     display: grid;
     gap: 24px;
     margin: 24px 0;
-    color: #3d2c1e;
+    color: var(--theme-text);
 }
 .admin-panel form,
 .admin-panel article {
@@ -11,7 +11,7 @@
     padding: 20px;
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: #fff8eb;
+    background: var(--theme-card);
     margin-bottom: 16px;
 }
 .admin-panel textarea {
@@ -34,8 +34,8 @@
 }
 .admin-panel button {
     padding: 10px 16px;
-    background: #704b18;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     border: 0;
     border-radius: 8px;
     cursor: pointer;
@@ -79,17 +79,17 @@
     height: 2rem;
     padding: 0 0.4rem;
     border-radius: 999px;
-    background: #a83232;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-weight: 700;
 }
 .admin-actions button[aria-pressed="true"] {
-    background: #513611;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
 }
 .review-status {
     padding: 1rem;
-    background: #fff3e6;
+    background: var(--theme-card);
     border-radius: 0.75rem;
     margin: 0.75rem 0;
 }
@@ -98,16 +98,16 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 2px solid #704b18;
-    background: #704b18;
-    color: #fff;
+    border: 2px solid var(--theme-border);
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-weight: 600;
 }
 .admin-panel .admin-rejection-reason[aria-pressed="true"] {
-    border-color: #513611;
-    background: #513611;
-    color: #fff;
-    box-shadow: 0 3px 6px rgb(81 54 17 / 25%);
+    border-color: var(--theme-border);
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
+    box-shadow: 0 3px 6px color-mix(in srgb, var(--theme-shadow) 25%, transparent);
     transform: translateY(-2px);
 }
 .admin-reason-indicator {
@@ -121,7 +121,7 @@
     line-height: 1;
 }
 .admin-panel .admin-rejection-reason:focus-visible {
-    outline: 3px solid #704b18;
+    outline: 3px solid var(--theme-border);
     outline-offset: 4px;
 }
 /* Match report status dropdown to Campus Makers styling. */
@@ -132,8 +132,8 @@
     padding: 12px 42px 12px 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background-color: #fffdf8;
-    color: #3d2c1e;
+    background-color: var(--theme-card);
+    color: var(--theme-text);
     font: inherit;
     appearance: none;
     cursor: pointer;
@@ -148,7 +148,7 @@
 }
 
 .admin-panel .admin-report-status:focus-visible {
-    outline: 2px solid #b77c22;
+    outline: 2px solid var(--theme-border);
     outline-offset: 2px;
 }
 

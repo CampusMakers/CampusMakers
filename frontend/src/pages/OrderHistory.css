@@ -4,10 +4,10 @@
     gap: 10px;
     margin-top: 12px;
     padding: 16px;
-    background: #fff8eb;
+    background: var(--theme-card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    color: #3d2c1e;
+    color: var(--theme-text);
 }
 
 .buyer-order-cancel-form h5 {
@@ -28,14 +28,14 @@
     padding: 11px 12px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fffdf8;
-    color: #3d2c1e;
+    background: var(--theme-card);
+    color: var(--theme-text);
     font: inherit;
 }
 
 .buyer-order-cancel-form select:focus-visible,
 .buyer-order-cancel-form textarea:focus-visible {
-    outline: 2px solid #b77c22;
+    outline: 2px solid var(--theme-border);
     outline-offset: 2px;
 }
 
@@ -47,17 +47,17 @@
 
 .buyer-order-cancel-actions button {
     padding: 10px 14px;
-    border: 1px solid #704b18;
+    border: 1px solid var(--theme-border);
     border-radius: 9px;
-    background: #fffdf8;
-    color: #704b18;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font: inherit;
     cursor: pointer;
 }
 
 .buyer-order-cancel-actions .buyer-order-cancel-confirm {
-    background: #704b18;
-    color: #fff8eb;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
 }
 
 .buyer-order-cancel-actions button:disabled {

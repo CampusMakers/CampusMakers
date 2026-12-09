@@ -1,0 +1,28 @@
+.image-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: grid;
+    place-items: center;
+    padding: 48px 12px 20px;
+    background: color-mix(in srgb, var(--theme-coffee) 92%, transparent);
+}
+.image-lightbox img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.image-lightbox-close {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--theme-border);
+    border-radius: 50%;
+    background: var(--theme-card);
+    color: var(--theme-text);
+    font-size: 25px;
+    line-height: 1;
+}

@@ -45,7 +45,7 @@ function ListingGallery({ images, productName }) {
                         type="button"
                         className="profile-gallery-arrow profile-gallery-prev"
                         aria-label="Previous photo"
-                        onClick={previousPhoto}
+                        onClick={(event) => { event.stopPropagation(); previousPhoto(); }}
                     >
                         &#10094;
                     </button>
@@ -54,7 +54,7 @@ function ListingGallery({ images, productName }) {
                         type="button"
                         className="profile-gallery-arrow profile-gallery-next"
                         aria-label="Next photo"
-                        onClick={nextPhoto}
+                        onClick={(event) => { event.stopPropagation(); nextPhoto(); }}
                     >
                         &#10095;
                     </button>

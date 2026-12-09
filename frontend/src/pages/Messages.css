@@ -7,7 +7,7 @@
     min-width: 0;
     box-sizing: border-box;
     padding: 24px 18px 40px;
-    color: #3d2c1e;
+    color: var(--theme-text);
 }
 
 /* HEADER */
@@ -27,17 +27,17 @@
     width: 42px;
     height: 42px;
     flex-shrink: 0;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 50%;
-    background: #fff8eb;
-    color: #704b18;
+    background: var(--theme-card);
+    color: var(--theme-accent);
     font-size: 23px;
     cursor: pointer;
 }
 
 .messages-back:hover,
 .messages-refresh:hover {
-    background: #ead6ad;
+    background: var(--theme-panel);
 }
 
 .messages-refresh:disabled {
@@ -52,14 +52,14 @@
 
 .messages-header-title h2 {
     margin: 0 0 5px;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 25px;
     font-weight: 800;
 }
 
 .messages-header-title p {
     margin: 0;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 12px;
 }
 
@@ -75,7 +75,7 @@
 
 .messages-summary h3 {
     margin: 0;
-    color: #704b18;
+    color: var(--theme-accent);
     font-size: 17px;
     font-weight: 800;
 }
@@ -83,8 +83,8 @@
 .messages-unread-total {
     padding: 6px 10px;
     border-radius: 20px;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 11px;
     font-weight: 700;
 }
@@ -97,13 +97,13 @@
     gap: 12px;
     padding: 0 14px;
     margin-bottom: 22px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #fff8eb;
+    background: var(--theme-card);
 }
 
 .messages-search > span {
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 24px;
 }
 
@@ -114,12 +114,12 @@
     border: none;
     outline: none;
     background: transparent;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
 }
 
 .messages-search:focus-within {
-    outline: 2px solid #cc8000;
+    outline: 2px solid var(--theme-border);
     outline-offset: 2px;
 }
 
@@ -138,7 +138,7 @@
     min-width: 0;
     padding: 15px 3px;
     border: none;
-    border-bottom: 1px solid #e7d8c1;
+    border-bottom: 1px solid var(--theme-border);
     background: transparent;
     color: inherit;
     text-align: left;
@@ -146,13 +146,13 @@
 }
 
 .messages-conversation:hover {
-    background: rgba(234, 214, 173, 0.2);
+    background: color-mix(in srgb, var(--theme-panel) 20%, transparent);
 }
 
 .messages-conversation:focus-visible,
 .messages-back:focus-visible,
 .messages-refresh:focus-visible {
-    outline: 2px solid #cc8000;
+    outline: 2px solid var(--theme-border);
     outline-offset: 2px;
 }
 
@@ -167,8 +167,8 @@
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #765019;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 20px;
     font-weight: 800;
 }
@@ -197,7 +197,7 @@
 
 .messages-conversation-top strong {
     overflow: hidden;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -206,14 +206,14 @@
 
 .messages-conversation-top time {
     flex-shrink: 0;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 10px;
 }
 
 .messages-username {
     display: block;
     overflow: hidden;
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -222,14 +222,14 @@
 .messages-preview {
     overflow: hidden;
     margin: 6px 0 0;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .messages-conversation-unread .messages-preview {
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-weight: 700;
 }
 
@@ -243,8 +243,8 @@
     height: 23px;
     padding: 0 5px;
     border-radius: 20px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-size: 10px;
     font-weight: 800;
 }
@@ -262,14 +262,14 @@
 
 .messages-feedback h3 {
     margin: 0;
-    color: #704b18;
+    color: var(--theme-accent);
     font-size: 16px;
 }
 
 .messages-feedback p {
     max-width: 280px;
     margin: 0;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 12px;
     line-height: 1.7;
     overflow-wrap: anywhere;
@@ -282,8 +282,8 @@
     width: 75px;
     height: 75px;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 32px;
 }
 
@@ -292,15 +292,15 @@
     padding: 11px 22px;
     border: none;
     border-radius: 10px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
 
 .messages-retry:hover {
-    background: #80501a;
+    background: var(--theme-accent);
 }
 
 /* SMALL SCREENS */
@@ -328,15 +328,15 @@
     padding: 13px;
     border: none;
     border-radius: 12px;
-    background: #a36500;
-    color: white;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
 }
 
 .messages-new-button:hover {
-    background: #80501a;
+    background: var(--theme-accent);
 }
 
 .messages-new-form {
@@ -345,13 +345,13 @@
     gap: 12px;
     margin-bottom: 22px;
     padding: 18px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 14px;
-    background: #fff8eb;
+    background: var(--theme-card);
 }
 
 .messages-new-form label {
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
     font-weight: 700;
 }
@@ -360,10 +360,10 @@
     width: 100%;
     box-sizing: border-box;
     padding: 12px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 10px;
-    background: white;
-    color: #3d2c1e;
+    background: var(--theme-card);
+    color: var(--theme-text);
     font-size: 13px;
 }
 
@@ -371,8 +371,8 @@
     padding: 12px;
     border: none;
     border-radius: 10px;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
@@ -380,7 +380,7 @@
 
 .messages-new-form p {
     margin: 0;
-    color: #a63c30;
+    color: var(--theme-accent);
     font-size: 12px;
 }
 
@@ -391,13 +391,13 @@
     align-items: center;
     gap: 10px;
     padding: 0 12px;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #fffdf7;
+    background: var(--theme-card);
 }
 
 .messages-user-search span {
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 23px;
 }
 
@@ -408,20 +408,20 @@
     border: none;
     outline: none;
     background: transparent;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
 }
 
 .messages-user-search:focus-within {
-    outline: 2px solid #cc8000;
+    outline: 2px solid var(--theme-border);
     outline-offset: 2px;
 }
 
 .messages-suggestions {
     overflow: hidden;
-    border: 1px solid #dfcbb0;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #fffdf7;
+    background: var(--theme-card);
 }
 
 .messages-suggestion-item {
@@ -431,7 +431,7 @@
     width: 100%;
     padding: 12px;
     border: none;
-    border-bottom: 1px solid #eadbc4;
+    border-bottom: 1px solid var(--theme-border);
     background: transparent;
     text-align: left;
     cursor: pointer;
@@ -443,7 +443,7 @@
 
 .messages-suggestion-item:hover,
 .messages-suggestion-item:focus-visible {
-    background: #faf2e3;
+    background: var(--theme-card);
 }
 
 .messages-suggestion-avatar {
@@ -455,8 +455,8 @@
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 16px;
     font-weight: 800;
 }
@@ -477,26 +477,26 @@
 
 .messages-suggestion-info strong {
     overflow: hidden;
-    color: #3d2c1e;
+    color: var(--theme-text);
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .messages-suggestion-info small {
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 11px;
 }
 
 .messages-suggestion-item > span:last-child {
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: 22px;
 }
 
 .messages-search-status {
     margin: 0;
     padding: 16px;
-    color: #85745e;
+    color: var(--theme-accent);
     font-size: 12px;
     line-height: 1.5;
     text-align: center;
@@ -507,8 +507,8 @@
     padding: 12px;
     border: none;
     border-radius: 10px;
-    background: #ead6ad;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;

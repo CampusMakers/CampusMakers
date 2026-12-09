@@ -1,4 +1,5 @@
 import MediaCarousel from "../../components/MediaCarousel";
+import ImageLightbox from "../../components/ImageLightbox";
 import PublicAppointments from "../PublicAppointments";
 import AdminPostPin from "../../components/AdminPostPin";
 import { useNavigationView } from "../../services/useNavigationView";
@@ -20,12 +21,13 @@ import { eventStatusAt } from "../../services/eventStatus";
 import { usePostMediaUrl } from "../../services/usePostMediaUrl";
 import { getPublicListings } from "../../services/listingApi";
 
-function PostMediaAsset({ url, video = false, label, controls = false }) {
+function PostMediaAsset({ url, video = false, label, controls = false, expandable = false }) {
     const src = usePostMediaUrl(url);
+    const [expanded, setExpanded] = useState(false);
     return video ? (
         <video className="seller-post-photo" src={src} aria-label={label} controls={controls} playsInline />
     ) : (
-        <img className="seller-post-photo" src={src} alt={label || "Post photo"} />
+        <>{expandable ? <button type="button" className="post-photo-expand" onClick={() => setExpanded(true)} aria-label={`View full photo: ${label || "Post photo"}`}><img className="seller-post-photo" src={src} alt={label || "Post photo"} /></button> : <img className="seller-post-photo" src={src} alt={label || "Post photo"} />}{expanded && <ImageLightbox src={src} alt={label || "Post photo"} onClose={() => setExpanded(false)} />}</>
     );
 }
 
@@ -1178,6 +1180,7 @@ export function PostDetail({
                     <MediaCarousel
                         items={post.media}
                         caption={post.caption}
+                        allowExpand
                     />
                 ) : post.type !== "text" ? (
                     <div
@@ -1186,7 +1189,7 @@ export function PostDetail({
                         {post.image && post.type === "video" ? (
                             <PostMediaAsset url={post.image} video label={post.caption} controls />
                         ) : post.image ? (
-                            <PostMediaAsset url={post.image} label={post.caption} />
+                            <PostMediaAsset url={post.image} label={post.caption} expandable />
                         ) : post.type === "video" ? (
                             <span
                                 className="explore-play"

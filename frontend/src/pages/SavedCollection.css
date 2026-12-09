@@ -11,12 +11,12 @@
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    background: #e9dfc9;
+    background: var(--theme-panel);
 }
 .saved-collection-placeholder {
     display: grid;
     place-items: center;
-    color: #a18a69;
+    color: var(--theme-accent);
 }
 .saved-collection-placeholder svg {
     width: 32px;

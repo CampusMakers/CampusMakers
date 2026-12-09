@@ -38,7 +38,6 @@ export function toSellerListing(listing) {
         rejectionReason: listing.rejectionReason,
         rejectionDescription: listing.rejectionDescription,
         // Preserve optional work-in-progress fields for private drafts.
-        condition: listing.draftDetails?.condition || "New",
         color:
             listing.color ?? listing.draftDetails?.color ?? "",
         pickupLocation:
@@ -194,6 +193,11 @@ export async function getListingCategories() {
 }
 
 /** Published listings for Home and Explore (drafts are filtered by API). */
+export const listingMedia = (images = []) => images.map((image) => {
+    const url = typeof image === "string" ? image : image.url;
+    return { url, type: /\.(mp4|webm)(\?|$)/i.test(url) ? "video" : "image" };
+});
+
 export async function getPublicListings(query = "") {
     const params = new URLSearchParams({ status: "active", limit: "100" });
     if (query.trim()) params.set("q", query.trim());
@@ -216,7 +220,11 @@ export async function getPublicListings(query = "") {
             ...item,
             id: `listing-${item.id}`,
             image: item.images[0] || "",
+            media: listingMedia(item.images),
             creator: `@${listing.store?.owner?.username || "maker"}`,
+            creator_profile: listing.store?.owner
+                ? { ...listing.store.owner, username: `@${listing.store.owner.username}` }
+                : null,
             type: "listing",
             caption: item.name,
             tags: Array.isArray(listing.tags)

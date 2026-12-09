@@ -12,7 +12,7 @@
     padding-bottom: calc(
         104px + env(safe-area-inset-bottom, 0px)
     );
-    box-shadow: 0 0 64px #644b1410;
+    box-shadow: 0 0 64px color-mix(in srgb, var(--theme-shadow) 6%, transparent);
 }
 .app-profile-scroll {
     display: flex;
@@ -45,8 +45,8 @@
 .brand {
     position: relative;
     padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 20px;
-    background: #faf2e3;
-    border-bottom: 1px solid #dfcbb0;
+    background: var(--theme-header);
+    border-bottom: 1px solid var(--theme-border);
 }
 .brand-home {
     display: block;
@@ -61,7 +61,7 @@
     gap: 0.28em;
     margin: 0;
     font-family: "Buttons & Patches", cursive;
-    color: #a36500;
+    color: var(--theme-accent);
     font-size: clamp(26px, 8.4vw, 43px);
     font-weight: 400;
     line-height: 1.2;
@@ -94,12 +94,12 @@ h2 {
     justify-content: space-around;
     gap: 8px;
     padding: 10px 16px;
-    background: #f8ecd1;
+    background: var(--theme-header);
     border: 1px solid var(--border);
     border-radius: 24px;
     box-shadow:
-        0 8px 28px #644b1426,
-        0 2px 6px #644b1414;
+        0 8px 28px color-mix(in srgb, var(--theme-shadow) 15%, transparent),
+        0 2px 6px color-mix(in srgb, var(--theme-shadow) 8%, transparent);
     z-index: 2050;
 }
 .bottom-nav a {
@@ -112,7 +112,7 @@ h2 {
     min-width: 0;
     flex: 1 1 0;
     min-height: 48px;
-    color: #87632d;
+    color: var(--theme-accent);
     border-radius: 14px;
     text-decoration: none;
     font-size: 11px;
@@ -121,11 +121,11 @@ h2 {
         color 120ms;
 }
 .bottom-nav a:hover {
-    background: #f0dfba;
+    background: var(--theme-panel);
 }
 .bottom-nav a[aria-current="page"] {
-    background: #eed7a9;
-    color: #704b18;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
 }
 .nav-icon {
     display: block;
@@ -150,8 +150,8 @@ h2 {
 .preview-notice {
     margin: 0;
     padding: 8px 16px;
-    background: #f6f1eb;
-    color: #68523d;
+    background: var(--theme-card);
+    color: var(--theme-text);
     font-size: 12px;
     text-align: center;
 }
