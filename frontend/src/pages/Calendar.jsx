@@ -172,6 +172,13 @@ function CalendarPage({ user }) {
         return byDay;
     }, [cells, today, result.events, loading, hiddenSlots, filter]);
 
+    const eventLegend = Array.from(
+        new Map(Object.values(eventsByDay).flat()
+            .filter(event => !event.appointment)
+            .map(event => [event.host || event.id, { tone: event.tone, label: event.host ? `Events by ${event.host}` : event.title }]))
+            .values()
+    );
+
     const selectedDate = cells.find((date) => date && dateKey(date) === selectedKey);
     const selectedEvents = selectedDate ? eventsByDay[selectedKey] || [] : [];
 
@@ -269,7 +276,6 @@ function CalendarPage({ user }) {
                 </button>
             </div>
 
-            {user?.sellerVerified && <div className="calendar-legend" aria-label="Appointment colors"><span className="seller-available">Your availability</span><span className="seller-booked">Booked by customers</span><span className="personal-booking">Appointments you booked</span></div>}
             <div className="calendar-toolbar">
                 <CalendarFilter seller={Boolean(user?.sellerVerified)} value={filter} onChange={value => { setFilter(value); setActionError(""); replaceNavigationRoute(`calendar?date=${selectedKey || dateKey(viewMonth)}&filter=${encodeURIComponent(value)}`); }} />
                 {user && hiddenSlots.length > 0 && <button type="button" className="calendar-event-view" onClick={() => saveHiddenSlots([])}>Restore hidden ({hiddenSlots.length})</button>}
@@ -326,9 +332,8 @@ function CalendarPage({ user }) {
                                         {events.slice(0, VISIBLE_PER_DAY).map((event) => (
                                             <span
                                                 className={`calendar-chip ${event.tone}`}
-                                                key={event.id}>
-                                                {event.title}
-                                            </span>
+                                                key={event.id}
+                                            />
                                         ))}
                                         {extra > 0 && (
                                             <span className="calendar-more">+{extra} more</span>
@@ -340,6 +345,21 @@ function CalendarPage({ user }) {
                     })}
                 </div>
             </div>
+
+            <details className="calendar-key" open>
+                <summary>Color key</summary>
+                <div className="calendar-legend" aria-label="Calendar colors">
+                    {user?.sellerVerified && <>
+                        <span className="seller-available">Your availability</span>
+                        <span className="seller-booked">Booked by customers</span>
+                    </>}
+                    <span className="personal-booking">Appointments you booked</span>
+                    <span className="followed-availability">Followed creators’ availability</span>
+                    {eventLegend.map(({ tone, label }) => (
+                        <span className={tone} key={label}>{label}</span>
+                    ))}
+                </div>
+            </details>
 
             {/* SELECTED DAY EVENTS */}
             <section className="calendar-day-panel" id="calendar-day-panel" aria-live="polite">
@@ -438,7 +458,7 @@ function CalendarPage({ user }) {
 
                                                     {event.appointment ? (
                                                         <>
-                                                            <a className="calendar-event-view" href={event.owned ? `#seller-appointment/${String(event.id).replace(/^owned-/, "")}?date=${dateKey(event.startsAt)}` : event.booked ? `#booking/${String(event.id).replace(/^booking-/, "")}` : `#seller/${encodeURIComponent(event.username)}`}>
+                                                            <a className="calendar-event-view" href={event.owned ? `#seller-appointment/${String(event.id).replace(/^owned-/, "")}?date=${dateKey(event.startsAt)}` : event.booked ? `#booking/${String(event.id).replace(/^booking-/, "")}` : `#seller-availability/${encodeURIComponent(event.username)}?appointment=${encodeURIComponent(String(event.id).replace(/^slot-/, ""))}&date=${dateKey(event.startsAt)}`}>
                                                                 {event.owned ? "Manage appointment" : event.booked ? "View appointment details" : "View availability & book"}
                                                             </a>
                                                             {!event.booked && !event.owned && <button type="button" className="calendar-event-view" onClick={() => saveHiddenSlots([...hiddenSlots, event.id])}>Hide from my calendar</button>}

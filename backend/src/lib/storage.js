@@ -10,6 +10,16 @@ import config from "../config.js";
 import { HttpError, notFound } from "./httpError.js";
 
 let client = null;
+let boundBucketPromise;
+const boundBucket = async () => {
+    if (!boundBucketPromise) {
+        boundBucketPromise = import("cloudflare:workers")
+            .then(({ env }) => env.MEDIA_BUCKET || null)
+            .catch(() => null);
+    }
+    return boundBucketPromise;
+};
+const useBinding = () => !config.r2.accessKeyId || !config.r2.secretAccessKey;
 
 const r2 = () => {
     const { endpoint, accessKeyId, secretAccessKey, bucket } =
@@ -56,6 +66,17 @@ export const publicUrlFor = (key) => {
 
 export const STORAGE_LIMIT_BYTES = 10_000_000_000;
 export async function bucketUsage() {
+    if (useBinding()) {
+        const bucket = await boundBucket();
+        if (!bucket) throw new HttpError(503, "File storage is not configured");
+        let used = 0, cursor;
+        do {
+            const page = await bucket.list({ cursor });
+            used += page.objects.reduce((sum, object) => sum + object.size, 0);
+            cursor = page.truncated ? page.cursor : undefined;
+        } while (cursor);
+        return used;
+    }
     let used = 0,
         token;
     do {
@@ -99,7 +120,11 @@ export const putObject = async (
                     "Community storage has reached its 10 GB limit. Remove unused photos before uploading more."
                 );
             }
-            await r2().send(
+            if (useBinding()) {
+                const bucket = await boundBucket();
+                if (!bucket) throw new HttpError(503, "File storage is not configured");
+                await bucket.put(key, body, { httpMetadata: { contentType }, customMetadata: {} });
+            } else await r2().send(
                 new PutObjectCommand({
                     Bucket: config.r2.bucket,
                     Key: key,
@@ -128,6 +153,13 @@ export const putObject = async (
 
 export const getObject = async (key) => {
     try {
+        if (useBinding()) {
+            const bucket = await boundBucket();
+            if (!bucket) throw new HttpError(503, "File storage is not configured");
+            const object = await bucket.get(key);
+            if (!object) throw notFound("Profile photo not found");
+            return new Uint8Array(await object.arrayBuffer());
+        }
         const object = await r2().send(
             new GetObjectCommand({
                 Bucket: config.r2.bucket,
@@ -157,6 +189,12 @@ export const getObject = async (key) => {
 
 export const deleteObject = async (key) => {
     try {
+        if (useBinding()) {
+            const bucket = await boundBucket();
+            if (!bucket) throw new HttpError(503, "File storage is not configured");
+            await bucket.delete(key);
+            return;
+        }
         await r2().send(
             new DeleteObjectCommand({
                 Bucket: config.r2.bucket,

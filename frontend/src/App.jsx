@@ -1,10 +1,15 @@
+import PublicAppointments from "./pages/PublicAppointments";
+import AdminPanel from "./pages/AdminPanel";
+import OrderHistory from "./pages/OrderHistory";
 import { composerEvents } from "./services/composerEvents";
 import SellerAppointmentManager from "./pages/SellerAppointmentManager";
 import BuyerAppointments from "./pages/BuyerAppointments";
 import Notifications from "./pages/Notifications";
 import { useNotifications } from "./services/useNotifications";
+import { usePullToRefresh } from "./services/usePullToRefresh";
 import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
+import LoginPrompt from "./components/LoginPrompt";
 import {
     useEffect,
     useLayoutEffect,
@@ -13,6 +18,7 @@ import {
 } from "react";
 import PasswordRecovery from "./pages/PasswordRecovery";
 import "./App.css";
+import "./pages/AccountDetails.css";
 import VerifySeller from "./pages/VerifySeller";
 import { previewStore } from "./services/previewStore";
 import Profile from "./pages/Profile";
@@ -105,7 +111,10 @@ const currentPage = () => {
         .toLowerCase()
         .split(/[/?]/)[0];
     if (!slug) return "Home";
+    if (slug === "seller-availability") return "SellerAvailability";
     if (slug === "seller-appointment") return "SellerAppointmentDetails";
+    if (slug === "seller-orders") return "SellerOrderDetails";
+    if (slug === "admin-approvals") return "AdminApprovals";
     if (slug === "booking") return "BookingDetails";
     if (slug === "notifications") return "Notifications";
     if (slug === "login") return "Login";
@@ -160,6 +169,7 @@ function Icon({ name, theme }) {
 }
 
 function App() {
+    const pullDistance = usePullToRefresh();
     const [theme, setCurrentTheme] = useState(getTheme);
     useEffect(() => {
         const syncTheme = (event) => setCurrentTheme(event.detail || getTheme());
@@ -707,11 +717,18 @@ function App() {
     const profileFeedPosts = profileFeedUser
         ? [...publishedPosts].filter(
               (post) =>
-                  (post.creator === profileFeedUser ||
+                  (post.id === selectedPost?.id ||
+                      post.creator?.toLowerCase() === profileFeedUser.toLowerCase() ||
                       post.collaborators?.includes(
                           profileFeedUser
                       )) &&
                   post.type !== "listing"
+          ).concat(
+              selectedPost?.type !== "listing" &&
+              selectedPost &&
+              !publishedPosts.some((post) => post.id === selectedPost.id)
+                  ? [selectedPost]
+                  : []
           )
         : null;
     const ownUsername = (
@@ -736,6 +753,12 @@ function App() {
     return (
         <div
             className={`app-shell${page === "Profile" ? " app-profile-scroll" : ""}`}>
+            <LoginPrompt />
+            {pullDistance > 0 && (
+                <div className="pull-refresh-indicator" style={{ transform: `translateY(${Math.min(pullDistance - 46, 68)}px)` }} role="status">
+                    {pullDistance >= 88 ? "Release to refresh" : "Pull to refresh"}
+                </div>
+            )}
             <header className="brand">
                 <a
                     className="brand-home"
@@ -790,8 +813,29 @@ function App() {
                         onBack={() => goBack("cart")}
                     />
                 )}
-                {page === "SellerAppointmentDetails" && <section className="seller-appointment-details"><button className="profile-section-button" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
-                {page === "BookingDetails" && <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} onBack={() => goBack("calendar")} />}
+                {page === "SellerAvailability" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>
+                    <h2 className="account-detail-title">Appointments</h2>
+                    <PublicAppointments
+                        key={window.location.hash}
+                        username={decodeURIComponent(window.location.hash.split("?")[0].split("/")[1] || "")}
+                        initialAppointmentId={new URLSearchParams(window.location.hash.split("?")[1]).get("appointment")}
+                        initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")}
+                    />
+                </section>}
+                {page === "SellerAppointmentDetails" && <section className="account-detail-page profile-saved-theme"><button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
+                {page === "BookingDetails" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("calendar")}>← Back</button>
+                    <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} />
+                </section>}
+                {page === "SellerOrderDetails" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("notifications")}>← Back</button>
+                    {loading ? <p role="status">Loading orders…</p> : user?.sellerVerified ? <OrderHistory key={`${window.location.hash}:${user.id}`} role="seller" targetOrderId={window.location.hash.split("/")[1]} /> : <p>Sign in to your seller account to confirm orders.</p>}
+                </section>}
+                {page === "AdminApprovals" && <section className="account-detail-page profile-saved-theme">
+                    <button type="button" className="profile-section-button account-detail-back" onClick={() => goBack("notifications")}>← Back</button>
+                    {loading ? <p role="status">Loading approvals…</p> : user?.role === "admin" ? <AdminPanel key={`${window.location.hash}:${user.id}`} initialTab="approvals" targetKind={window.location.hash.split("/")[1]} targetId={window.location.hash.split("/")[2]} /> : <p>Sign in to your administrator account to review approvals.</p>}
+                </section>}
                 {page === "Notifications" && <Notifications user={user} {...activity} />}
                 {page === "Home" && (
                     <Home
@@ -908,6 +952,7 @@ function App() {
                     ) : (
                         <ExplorePage
                             posts={orderedExplorePosts}
+                            user={user}
                             onOpenPost={openPost}
                             onOpenSeller={openSeller}
                         />
@@ -1039,14 +1084,9 @@ function App() {
                         }}
                     />
                 )}
-                {page === "Profile" && loading && (
-                    <p role="status">Checking your session…</p>
-                )}
                 {page === "Login" &&
                     (loading ? (
-                        <p role="status">
-                            Checking your session…
-                        </p>
+                        null
                     ) : (
                         <Login />
                     ))}
@@ -1077,6 +1117,7 @@ function App() {
                             page === item ? "page" : undefined
                         }>
                         <Icon name={item} theme={theme} />
+                        {item === "Home" && activity.hasUnseenNotifications && <span className="nav-unread-dot" role="status" aria-label="New notifications" />}
                         {item === "Profile" && activity.unreadMessages > 0 && <span className="nav-unread-dot" role="status" aria-label="Unread messages" />}
                     </a>
                 ))}

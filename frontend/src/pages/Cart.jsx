@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import { api } from "../services/api";
 import { requestLogin } from "../services/loginFlow";
 import { useState } from "react";
@@ -48,7 +49,7 @@ export function CartPage({
                     <span
                         aria-hidden="true"
                         className="cart-empty-icon">
-                        🛒
+                        <ActionIcon name="cart" size={48} />
                     </span>
                     <h3>Your cart is empty</h3>
                     <p>

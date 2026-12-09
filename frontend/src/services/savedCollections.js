@@ -11,10 +11,5 @@ export function matchesSavedFilter(item, filter) {
     if (filter === "posts") return true;
     if (filter === "events")
         return Boolean(item.metadata?.is_event);
-    return (
-        filter === "text" &&
-        item.type === "text" &&
-        !item.mediaUrl &&
-        !item.metadata?.media?.length
-    );
+    return false;
 }

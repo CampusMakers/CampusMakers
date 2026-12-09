@@ -7,7 +7,7 @@
     width: 100%;
     overflow: hidden;
     border-radius: 14px;
-    background: #eee4d2;
+    background: var(--theme-panel);
 }
 .media-carousel .media-carousel-frame > img,
 .media-carousel .media-carousel-frame > video {
@@ -27,10 +27,10 @@
     width: 36px;
     height: 36px;
     padding: 0;
-    border: 1px solid #d4b98e;
+    border: 1px solid var(--theme-border);
     border-radius: 50%;
-    background: #fff8ebed;
-    color: #50391f;
+    background: color-mix(in srgb, var(--theme-card) 93%, transparent);
+    color: var(--theme-text);
     font-size: 25px;
     box-shadow: 0 2px 8px #0002;
 }
@@ -68,10 +68,10 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #d2b98d;
+    background: var(--theme-border);
 }
 .media-carousel-dots button[aria-pressed="true"] span {
-    background: #80501a;
+    background: var(--theme-accent);
     transform: scale(1.2);
 }
 

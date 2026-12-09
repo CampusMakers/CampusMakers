@@ -5,6 +5,7 @@ import {
 } from "./notificationReadState";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { notifyNewItems } from "./deviceNotifications";
 export function useNotifications(userId) {
     const [seen, setSeen] = useState(() => ({
         owner: userId,
@@ -20,12 +21,18 @@ export function useNotifications(userId) {
     useEffect(() => {
         if (!userId) return;
         let live = true;
+        let previousKeys = null;
         const refresh = async () => {
             const results = await Promise.allSettled([
                 api("/notifications"),
                 api("/conversations/unread-count")
             ]);
             if (!live) return;
+            if (results[0].status === "fulfilled") {
+                const nextKeys = results[0].value.map(notificationKey);
+                if (previousKeys) notifyNewItems(results[0].value, previousKeys);
+                previousKeys = nextKeys;
+            }
             setState((previous) => ({
                 owner: userId,
                 items:
@@ -50,6 +57,7 @@ export function useNotifications(userId) {
         refresh();
         const timer = window.setInterval(refresh, 15000);
         window.addEventListener("focus", refresh);
+        window.addEventListener("hashchange", refresh);
         window.addEventListener(
             "campus-makers-messages",
             refresh
@@ -58,6 +66,7 @@ export function useNotifications(userId) {
             live = false;
             clearInterval(timer);
             window.removeEventListener("focus", refresh);
+            window.removeEventListener("hashchange", refresh);
             window.removeEventListener(
                 "campus-makers-messages",
                 refresh

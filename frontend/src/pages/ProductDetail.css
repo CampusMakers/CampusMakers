@@ -61,4 +61,3 @@
 .product-cart-notice button { flex: none; border: 1px solid var(--theme-border); background: transparent; color: var(--theme-accent); padding: 8px; border-radius: 8px; font-size: 12px; }
 
 .product-detail-card {position:relative;}
-.product-detail-card > .product-creator {padding-right:58px;}

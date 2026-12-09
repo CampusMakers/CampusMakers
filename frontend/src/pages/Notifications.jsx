@@ -1,9 +1,12 @@
+import { needsNotificationAction } from "../services/notificationReadState";
 import { useEffect, useState } from "react";
 import "./Notifications.css";
+import { getNotificationPermission, requestNotificationPermission } from "../services/deviceNotifications";
 const filters = [
     "All",
     "Orders",
     "Appointments",
+    "Approvals",
     "Comments",
     "Likes",
     "Messages",
@@ -11,6 +14,7 @@ const filters = [
 ];
 const symbols = {
     Orders: "✓",
+    Approvals: "✓",
     Appointments: "◷",
     Comments: "☏",
     Likes: "♡",
@@ -29,6 +33,19 @@ export default function Notifications({
     }, [markSeen]);
     const [now] = useState(() => Date.now());
     const [filter, setFilter] = useState("All");
+    const [permission, setPermission] = useState("checking");
+    useEffect(() => {
+        let active = true;
+        const refresh = () => getNotificationPermission().then((status) => {
+            if (active) setPermission(status);
+        });
+        refresh();
+        window.addEventListener("focus", refresh);
+        return () => {
+            active = false;
+            window.removeEventListener("focus", refresh);
+        };
+    }, []);
     if (!user)
         return (
             <section className="notifications-page">
@@ -67,6 +84,9 @@ export default function Notifications({
                 Your bookings, conversations, and campus
                 activity.
             </p>
+            {permission === "default" && <button type="button" className="notification-permission" onClick={async () => setPermission(await requestNotificationPermission())}>Enable device notifications</button>}
+            {permission === "granted" && <p>Device notification permission is enabled.</p>}
+            {permission === "denied" && <p>Notifications are blocked. You can enable them in your device or browser settings.</p>}
             <div
                 className="notification-filters"
                 aria-label="Notification filters">
@@ -76,6 +96,9 @@ export default function Notifications({
                         aria-pressed={filter === label}
                         onClick={() => setFilter(label)}>
                         {label}
+                        {items.some(item => needsNotificationAction(item) && (label === "All" || item.category === label)) && (
+                            <span className="notification-action-dot" role="img" aria-label="Action required" />
+                        )}
                     </button>
                 ))}
             </div>
@@ -102,6 +125,7 @@ export default function Notifications({
                             </span>
                             <span>
                                 <strong>{item.title}</strong>
+                                {needsNotificationAction(item) && <span className="notification-action-label"><span className="notification-action-dot" aria-hidden="true" />Action required</span>}
                                 <small>
                                     {new Date(
                                         item.createdAt

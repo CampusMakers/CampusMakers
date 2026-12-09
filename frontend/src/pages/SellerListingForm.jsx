@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import "./SellerListingForm.css";
 
 const MAX_PHOTOS = 8;
-const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 
 
 function initialPhotoList(listing) {
@@ -16,7 +16,7 @@ function initialPhotoList(listing) {
         .filter(
             (src) => typeof src === "string" && src.length > 0
         )
-        .map((src) => ({ id: crypto.randomUUID(), src, isVideo: /\.(mp4|webm)(\?|$)/i.test(src) }));
+        .map((src) => ({ id: crypto.randomUUID(), src, isVideo: /\.(mp4|mov|webm)(\?|$)/i.test(src) }));
 }
 
 export default function SellerListingForm({
@@ -48,6 +48,14 @@ export default function SellerListingForm({
     );
     const [tags, setTags] = useState(initialListing?.tags || []);
     const [tagInput, setTagInput] = useState("");
+    const addTag = () => {
+        const tag = tagInput.trim().replace(/^#/, "");
+        if (!tag) return;
+        if (tags.length < 5 && !tags.includes(tag)) {
+            setTags((current) => [...current, tag]);
+        }
+        setTagInput("");
+    };
     const [previewIndex, setPreviewIndex] = useState(0);
     const [price, setPrice] = useState(
         initialListing?.price != null &&
@@ -119,13 +127,13 @@ export default function SellerListingForm({
             return;
         }
 
-        if (files.some((file) => !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type))) {
-            setError("Choose JPG, PNG, WebP, MP4, or WebM files.");
+        if (files.some((file) => !["image/jpeg", "image/png", "image/webp", "image/heic", "video/mp4", "video/quicktime", "video/webm"].includes(file.type))) {
+            setError("Choose JPG, PNG, WebP, HEIC, MP4, MOV, or WebM files.");
             return;
         }
 
         if (files.some((file) => file.size > (file.type.startsWith("video/") ? 10 * 1024 * 1024 : MAX_PHOTO_SIZE))) {
-            setError("Photos must be 4 MB or smaller; videos must be 10 MB or smaller.");
+            setError("Photos and videos must be 10 MB or smaller.");
             return;
         }
 
@@ -356,13 +364,13 @@ export default function SellerListingForm({
                     ref={fileInputRef}
                     className="seller-listing-file-input"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,image/heic"
                     multiple
                     disabled={processingPhotos}
                     onChange={handlePhotos}
                     aria-label="Upload product photos"
                 />
-                <input ref={videoInputRef} className="seller-listing-file-input" type="file" accept="video/mp4,video/webm" multiple disabled={processingPhotos} onChange={handlePhotos} aria-label="Upload product videos" />
+                <input ref={videoInputRef} className="seller-listing-file-input" type="file" accept="video/mp4,video/quicktime,video/webm" multiple disabled={processingPhotos} onChange={handlePhotos} aria-label="Upload product videos" />
                 <div className="seller-listing-photo-grid">
                     {photos.map((photo, index) => (
                         <div
@@ -574,13 +582,14 @@ export default function SellerListingForm({
                     stock. Adjust it when lowering quantity.
                 </p>
                 <label htmlFor="seller-tags">Tags</label>
-                <input id="seller-tags" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => {
-                    if (event.key !== "Enter" && event.key !== ",") return;
-                    event.preventDefault();
-                    const tag = tagInput.trim().replace(/^#/, "");
-                    if (tag && tags.length < 5 && !tags.includes(tag)) setTags((current) => [...current, tag]);
-                    setTagInput("");
-                }} placeholder="Type a tag and press Enter" />
+                <div className="seller-listing-tag-entry">
+                    <input id="seller-tags" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => {
+                        if ((event.key !== "Enter" && event.key !== ",") || event.nativeEvent.isComposing) return;
+                        event.preventDefault();
+                        addTag();
+                    }} placeholder="Type a tag" />
+                    <button type="button" aria-label="Add tag" title="Add tag" onClick={addTag} disabled={!tagInput.trim() || tags.length >= 5}>+</button>
+                </div>
                 <div className="seller-listing-tag-chips">{tags.map((tag) => <span key={tag}>#{tag}<button type="button" aria-label={`Remove tag ${tag}`} onClick={() => setTags((current) => current.filter((item) => item !== tag))}>×</button></span>)}</div>
             </section>
 

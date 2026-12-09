@@ -20,11 +20,13 @@ router.get("/calendar", requireAuth, async (req, res) => {
         where a.seller_id<>$1 and exists (select 1 from follows f where f.follower_id=$1 and f.followee_id=a.seller_id)
         and s.verified_at is not null and s.inactive_since is null
         and a.data->>'status'='Available' and coalesce(a.data->>'buyer','')=''
+        and (a.data->>'starts_at')::timestamptz > now()
         union all
         select 'booking-' || b.id, b.data->>'title', b.data->>'starts_at',
             b.data->>'ends_at', b.data->>'location', u.username, true, false, false, null::text, b.status
         from appointment_bookings b join users u on u.id=b.seller_id
         where b.buyer_id=$1 and b.status in ('Scheduled','Confirmed','Reschedule Requested')
+        and (b.data->>'starts_at')::timestamptz > now()
         union all
         select 'owned-' || a.id, a.data->>'title', a.data->>'starts_at',
             a.data->>'ends_at', a.data->>'location', u.username, false, true,
@@ -32,6 +34,7 @@ router.get("/calendar", requireAuth, async (req, res) => {
             a.data->>'buyer', a.data->>'status'
         from seller_appointments a join users u on u.id=a.seller_id
         where a.seller_id=$1 and a.data->>'status' in ('Available','Scheduled','Confirmed','Reschedule Requested')
+        and (a.data->>'starts_at')::timestamptz > now()
     `, [req.user.id]);
     res.json({ data: rows });
 });
@@ -40,6 +43,12 @@ router.get("/bookings/mine", requireAuth, validate({ query: z.object({ seller: u
         from appointment_bookings b join users u on u.id=b.seller_id join stores s on s.owner_id=b.seller_id
         where b.buyer_id=$1 and ($2::text is null or u.username=$2)
         order by (b.status='Cancelled'), (b.data->>'starts_at')::timestamptz`, [req.user.id, req.data.query.seller ?? null]);
+    res.json({ data: rows.map(bookingRow) });
+});
+router.get("/bookings/seller/cancelled", requireSeller, async (req, res) => {
+    const rows = await many(`select * from appointment_bookings
+        where seller_id=$1 and status='Cancelled'
+        order by updated_at desc limit 100`, [req.user.id]);
     res.json({ data: rows.map(bookingRow) });
 });
 router.post("/:id/book", requireAuth, validate({ params: idParam, body: z.object({ answers }) }), async(req,res) => {

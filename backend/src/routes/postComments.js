@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { many, one } from "../db/pool.js";
-import { notFound } from "../lib/httpError.js";
+import { badRequest, forbidden, notFound } from "../lib/httpError.js";
 import { id, pagination } from "../lib/schemas.js";
 import { paginated } from "../lib/sql.js";
 import { requireAuth } from "../middleware/session.js";
@@ -60,21 +60,22 @@ router.post(
     }),
     async (req, res) => {
         const { postId } = req.data.params;
-        if (
-            !(await one("select id from posts where id = $1", [
-                postId
-            ]))
-        )
-            throw notFound("Post not found");
         const parentId = req.data.body.parentId;
-        if (
-            parentId &&
-            !(await one(
-                "select id from post_comments where id=$1 and post_id=$2",
+        if (parentId) {
+            const seller = await one(
+                `select p.author_id from posts p join stores s on s.owner_id=p.author_id
+                 where p.id=$1 and p.author_id=$2 and s.verified_at is not null and s.inactive_since is null`,
+                [postId, req.user.id]
+            );
+            if (!seller) throw forbidden("Only this post's seller can reply to comments");
+            const parent = await one(
+                "select id, author_id, parent_id from post_comments where id=$1 and post_id=$2",
                 [parentId, postId]
-            ))
-        )
-            throw notFound("Reply not found");
+            );
+            if (!parent) throw notFound("Reply not found");
+            if (parent.parent_id || parent.author_id === req.user.id)
+                throw badRequest("Reply to a buyer's original comment");
+        }
         const created = await one(
             "insert into post_comments (post_id, author_id, content, parent_id) values ($1, $2, $3, $4) returning id",
             [

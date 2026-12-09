@@ -1,5 +1,5 @@
 import AdminMembers from "./AdminMembers";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import "./AdminPanel.css";
 const reasons = [
@@ -9,13 +9,23 @@ const reasons = [
     "Misleading information",
     "Other"
 ];
-export default function AdminPanel() {
+export default function AdminPanel({ initialTab = "reports", targetKind, targetId }) {
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [queue, setQueue] = useState({
         posts: [],
         listings: [],
         events: [],
         pendingCount: 0
     });
+    const focusedApproval = useRef(null);
+    useEffect(() => {
+        if (focusedApproval.current === `${targetKind}-${targetId}`) return;
+        if (activeTab !== "approvals" || !targetKind || !targetId) return;
+        const item = document.getElementById(`approval-${targetKind}-${targetId}`);
+        item?.scrollIntoView({ block: "center" });
+        item?.focus({ preventScroll: true });
+        if (item) focusedApproval.current = `${targetKind}-${targetId}`;
+    }, [queue, activeTab, targetKind, targetId]);
     // Reports submitted through Settings.
     const [reports, setReports] = useState([]);
     const [reportsLoading, setReportsLoading] = useState(true);
@@ -31,7 +41,7 @@ export default function AdminPanel() {
     useEffect(() => {
         let live = true;
         const refresh = () =>
-            api("/admin/queue")
+            api(targetId ? `/admin/queue?targetId=${encodeURIComponent(targetId)}` : "/admin/queue")
                 .then((data) => {
                     if (live) setQueue(data);
                 })
@@ -44,7 +54,7 @@ export default function AdminPanel() {
             live = false;
             clearInterval(timer);
         };
-    }, []);
+    }, [targetId]);
 
     // Load user-submitted problem reports.
     useEffect(() => {
@@ -97,7 +107,7 @@ export default function AdminPanel() {
                 method,
                 body: JSON.stringify(body)
             });
-            setQueue(await api("/admin/queue"));
+            setQueue(await api(targetId ? `/admin/queue?targetId=${encodeURIComponent(targetId)}` : "/admin/queue"));
             window.dispatchEvent(
                 new Event("campus-makers-preview")
             );
@@ -155,18 +165,36 @@ export default function AdminPanel() {
     }
     return (
         <section className="admin-panel">
-            <div className="admin-heading">
-                <h2>Community administration</h2>
-                {queue.pendingCount > 0 && (
-                    <span
-                        className="admin-notification"
-                        role="status"
-                        aria-label={`${queue.pendingCount} items awaiting approval`}>
-                        {queue.pendingCount}
-                    </span>
-                )}
+            <h2>Community administration</h2>
+            <div className="admin-tabs" role="tablist" aria-label="Administration sections">
+                {[
+                    ["reports", "Reports"],
+                    ["approvals", "Approvals"],
+                    ["admins", "Admins"]
+                ].map(([id, label]) => (
+                    <button
+                        key={id}
+                        id={`admin-tab-${id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === id}
+                        aria-controls={`admin-panel-${id}`}
+                        onClick={() => setActiveTab(id)}>
+                        {label}
+                        {((id === "reports" && reports.length > 0) ||
+                            (id === "approvals" && queue.pendingCount > 0)) && (
+                            <span
+                                className="admin-tab-dot"
+                                role="status"
+                                aria-label={id === "reports"
+                                    ? `${reports.length} unresolved reports`
+                                    : `${queue.pendingCount} items awaiting approval`}
+                            />
+                        )}
+                    </button>
+                ))}
             </div>
-            <p>
+            {activeTab === "approvals" && <div><p>
                 New content needs one admin approval.
                 Reevaluation needs two distinct admin approvals
                 (a majority of three). Rejections require an
@@ -174,8 +202,9 @@ export default function AdminPanel() {
                 once; a second rejection is final.
             </p>
             {error && <p role="alert">{error}</p>}
+            </div>}
             {/* Reports submitted through Settings. */}
-            <section className="admin-reports">
+            {activeTab === "reports" && <section className="admin-reports" id="admin-panel-reports" role="tabpanel" aria-labelledby="admin-tab-reports">
                 <h3>User Reports</h3>
                 <p>
                     Resolved reports are removed from this list
@@ -256,9 +285,9 @@ export default function AdminPanel() {
                             )}
                         </article>
                     ))}
-            </section>
-            {["posts", "listings", "events"].map((kind) => (
-                <section key={kind}>
+            </section>}
+            {activeTab === "approvals" && <div id="admin-panel-approvals" role="tabpanel" aria-labelledby="admin-tab-approvals">{["posts", "listings", "events"].map((kind) => (
+                <section key={kind} className="admin-approval-group">
                     <h3>
                         {kind === "posts"
                             ? "Posts awaiting approval"
@@ -270,7 +299,7 @@ export default function AdminPanel() {
                         <p>No content waiting for review.</p>
                     )}
                     {queue[kind]?.map((item) => (
-                        <article key={item.id}>
+                        <article key={item.id} id={`approval-${kind}-${item.id}`} tabIndex={-1}>
                             <h4>
                                 {item.title ||
                                     `Post by @${item.username}`}
@@ -483,8 +512,8 @@ export default function AdminPanel() {
                         </article>
                     ))}
                 </section>
-            ))}
-            <AdminMembers />
+            ))}</div>}
+            {activeTab === "admins" && <section id="admin-panel-admins" role="tabpanel" aria-labelledby="admin-tab-admins"><AdminMembers /></section>}
         </section>
     );
 }

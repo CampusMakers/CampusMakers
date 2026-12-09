@@ -1,6 +1,10 @@
 import { api } from "./api.js";
+import { mediaUrl } from "./mediaUrl.js";
 export const fromPost = (p) => ({
     ...p.metadata,
+    media: Array.isArray(p.metadata?.media)
+        ? p.metadata.media.map((item) => ({ ...item, url: mediaUrl(item.url) }))
+        : p.metadata?.media,
     id: p.id,
     seller_id: p.author.id,
     creator: `@${p.author.username}`,
@@ -15,7 +19,7 @@ export const fromPost = (p) => ({
             ? p.collaboratorProfiles
             : p.metadata?.collaborator_profiles || [],
     caption: p.caption,
-    image: p.mediaUrl,
+    image: mediaUrl(p.mediaUrl),
     post_type: p.type,
     type: p.type,
     tags: p.tags,

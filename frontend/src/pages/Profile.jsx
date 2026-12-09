@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import DraftsDialog from "../components/DraftsDialog";
 import DismissItem, { DismissNotice } from "../components/DismissItem";
 import { useDismissedItems } from "../services/useDismissedItems";
@@ -268,6 +269,11 @@ function Profile({
             ? posts.filter((post) => post.seller_id === user.id)
             : []
     );
+    const openOwnPost = (post) => {
+        const username = user?.username || user?.email?.split("@")[0] || "";
+        const id = toExploreCardPost(post).id;
+        window.location.hash = `explore/${id}?profile=${encodeURIComponent(username)}`;
+    };
     const myPostColumns = [[], []];
     myPosts.forEach((post, index) =>
         myPostColumns[index % 2].push(post)
@@ -913,7 +919,7 @@ function Profile({
                             }
                             setShowMessages(true);
                         }}>
-                        ✉
+                        <ActionIcon name="message" />
                         {unreadMessages > 0 && (
                             <span
                                 className="profile-unread-badge"
@@ -967,7 +973,7 @@ function Profile({
                             }
                             setShowSettings(true);
                         }}>
-                        ⚙
+                        <ActionIcon name="settings" />
                     </button>
                 </div>
             </div>
@@ -1064,7 +1070,7 @@ function Profile({
             {/* EDIT PROFILE - ONLY MAIN PROFILE ACTION */}
             <button
                 type="button"
-                className="profile-edit-button"
+                className="profile-edit-button profile-edit-main"
                 onClick={() => {
                     setNotice("");
                     if (isGuest) {
@@ -1248,7 +1254,7 @@ function Profile({
                                                                         <details className="profile-post-menu">
                                                                             <summary aria-label="Post options">⋮</summary>
                                                                             <div className="profile-post-menu-options">
-                                                                                <button type="button" onClick={() => openEditPost(post)}>✎ Edit Post</button>
+                                                                                <button type="button" onClick={() => openEditPost(post)}><ActionIcon name="edit" /> Edit Post</button>
                                                                                 <button type="button" className="profile-post-menu-delete" disabled={deletingPostId === post.id} onClick={() => deletePost(post)}>{deletingPostId === post.id ? "Deleting..." : "Delete Post"}</button>
                                                                             </div>
                                                                         </details>
@@ -1301,7 +1307,7 @@ function Profile({
                                                                                         post
                                                                                     )
                                                                                 }>
-                                                                                ✎
+                                                                                <ActionIcon name="edit" />
                                                                                 Edit
                                                                                 Post
                                                                             </button>
@@ -1330,19 +1336,7 @@ function Profile({
                                                                     post={toExploreCardPost(
                                                                         post
                                                                     )}
-                                                                    onOpenPost={(
-                                                                        id
-                                                                    ) => {
-                                                                        const username =
-                                                                            user?.username ||
-                                                                            user?.email?.split("@")[0] ||
-                                                                            "";
-                                                                        const profile =
-                                                                            encodeURIComponent(
-                                                                                username
-                                                                            );
-                                                                        window.location.hash = `explore/${id}?profile=${profile}`;
-                                                                    }}
+                                                                    onOpenPost={() => openOwnPost(post)}
                                                                     onOpenSeller={() => {
                                                                         window.location.hash =
                                                                             "profile";

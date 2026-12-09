@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { one, many } from "../db/pool.js";
 import { requireAuth } from "../middleware/session.js";
-import { notFound } from "../lib/httpError.js";
+import { badRequest, forbidden, notFound } from "../lib/httpError.js";
 import { id } from "../lib/schemas.js";
 import validate from "../middleware/validate.js";
 const router = Router({ mergeParams: true });
@@ -95,14 +95,21 @@ router.post(
     }),
     async (req, res) => {
         const { content, parentId } = req.data.body;
-        if (
-            parentId &&
-            !(await one(
-                "select id from listing_comments where id=$1 and listing_id=$2",
+        if (parentId) {
+            const seller = await one(
+                `select l.id from listings l join stores s on s.id=l.store_id
+                 where l.id=$1 and s.owner_id=$2 and s.verified_at is not null and s.inactive_since is null`,
+                [req.params.listingId, req.user.id]
+            );
+            if (!seller) throw forbidden("Only this listing's seller can reply to comments");
+            const parent = await one(
+                "select id, author_id, parent_id from listing_comments where id=$1 and listing_id=$2",
                 [parentId, req.params.listingId]
-            ))
-        )
-            throw notFound("Reply not found");
+            );
+            if (!parent) throw notFound("Reply not found");
+            if (parent.parent_id || parent.author_id === req.user.id)
+                throw badRequest("Reply to a buyer's original comment");
+        }
         const row = await one(
             "insert into listing_comments (listing_id,author_id,content,parent_id) values ($1,$2,$3,$4) returning id",
             [

@@ -30,6 +30,7 @@ export const bookAppointment = (id, answers) =>
         body: JSON.stringify({ answers })
     });
 export const loadMyAppointmentBookings = () => api("/appointments/bookings/mine");
+export const loadSellerCancelledBookings = () => api("/appointments/bookings/seller/cancelled");
 export const rejectAppointmentBooking = (id, reason) =>
     api(`/appointments/bookings/${encodeURIComponent(id)}/reject`, {
         method: "POST",

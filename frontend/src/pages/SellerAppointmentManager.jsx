@@ -1,3 +1,5 @@
+import ActionIcon from "../components/ActionIcon";
+import AppointmentAnswers from "../components/AppointmentAnswers";
 import DismissItem, { DismissNotice } from "../components/DismissItem";
 import { useDismissedItems } from "../services/useDismissedItems";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +11,8 @@ import {
     createAppointments,
     updateAppointment,
     rejectAppointmentBooking,
-    cancelSellerAppointmentBooking
+    cancelSellerAppointmentBooking,
+    loadSellerCancelledBookings
 } from "../services/appointmentsApi";
 import {
     deviceTimeZone,
@@ -428,11 +431,12 @@ function DailySlotTimeline({
     );
 }
 
-function slotsForDay(day, items) {
+function slotsForDay(day, items, now = Date.now()) {
     return items
         .filter(
             (item) =>
                 item.starts_at &&
+                new Date(item.starts_at).getTime() > now &&
                 dateKey(new Date(item.starts_at)) === day &&
                 item.status !== "Cancelled" &&
                 item.status !== "Unavailable"
@@ -749,6 +753,8 @@ export default function SellerAppointmentManager({
         return saved;
     }
     const [items, setItems] = useState([]);
+    const [now, setNow] = useState(() => Date.now());
+    const [cancelledBookings, setCancelledBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -777,19 +783,19 @@ export default function SellerAppointmentManager({
 
     useEffect(() => {
         let active = true;
-        setLoading(true);
-        setError("");
-        setItems([]);
-        setPreferences(DEFAULT_PREFERENCES);
         async function load() {
             try {
-                const [appointments, settings] =
+                const [appointments, settings, cancelled] =
                     await Promise.all([
                         loadAppointments(),
-                        loadAppointmentPreferences()
+                        loadAppointmentPreferences(),
+                        loadSellerCancelledBookings()
                     ]);
                 if (active) {
                     setItems(appointments || []);
+                    const target = appointments?.find(item => String(item.id) === initialAppointmentId);
+                    if (target?.starts_at) setDay(dateKey(new Date(target.starts_at)));
+                    setCancelledBookings(cancelled || []);
                     setPreferences({
                         ...DEFAULT_PREFERENCES,
                         ...settings
@@ -806,19 +812,23 @@ export default function SellerAppointmentManager({
         }
         load();
         const timer = window.setInterval(() => {
+            setNow(Date.now());
             loadAppointments()
                 .then((appointments) => { if (active) setItems(appointments || []); })
+                .catch(() => {});
+            loadSellerCancelledBookings()
+                .then((rows) => { if (active) setCancelledBookings(rows || []); })
                 .catch(() => {});
         }, 30000);
         return () => {
             active = false;
             window.clearInterval(timer);
         };
-    }, [user.id]);
+    }, [user.id, initialAppointmentId]);
 
     const visibleSlots = useMemo(
-        () => slotsForDay(day, items),
-        [day, items]
+        () => slotsForDay(day, items, now),
+        [day, items, now]
     );
     const calendarDays = useMemo(() => {
         const selected = localDate(day);
@@ -841,7 +851,7 @@ export default function SellerAppointmentManager({
                     index + 1
                 );
                 const key = dateKey(date);
-                const slots = slotsForDay(key, items);
+                const slots = slotsForDay(key, items, now);
                 return {
                     key,
                     number: index + 1,
@@ -853,13 +863,23 @@ export default function SellerAppointmentManager({
                 };
             })
         };
-    }, [day, items]);
+    }, [day, items, now]);
 
     const dismissed = useDismissedItems(user?.id, "seller-appointments");
-    const booked = visibleSlots.filter((item) => item.buyer && !dismissed.isHidden(item));
+    const dismissedCancelled = useDismissedItems(user?.id, "seller-cancelled-appointments");
+    const visibleCancelledBookings = cancelledBookings.filter((booking) => !dismissedCancelled.isHidden(booking));
+    const booked = visibleSlots.filter((item) => item.buyer && (String(item.id) === initialAppointmentId || !dismissed.isHidden(item)));
     const available = visibleSlots.filter(
-        (item) => !item.buyer && !dismissed.isHidden(item)
+        (item) => !item.buyer && (String(item.id) === initialAppointmentId || !dismissed.isHidden(item))
     );
+    const focusedAppointment = useRef(null);
+    useEffect(() => {
+        if (!initialAppointmentId || focusedAppointment.current === initialAppointmentId) return;
+        const item = document.getElementById(`seller-appointment-${initialAppointmentId}`);
+        item?.scrollIntoView({ block: "center" });
+        item?.focus({ preventScroll: true });
+        if (item) focusedAppointment.current = initialAppointmentId;
+    }, [items, day, initialAppointmentId]);
     const savedForms = preferences.forms.filter(
         (form) => form.savedForLater !== false
     );
@@ -1260,15 +1280,6 @@ export default function SellerAppointmentManager({
         setBusy(true);
         setError("");
         try {
-            if (status === "Cancelled" && item.booking_id) {
-                await cancelSellerAppointmentBooking(item.booking_id, cancellationReason.trim());
-                setItems(await loadAppointments());
-                setNotice("Appointment cancelled. The buyer can see your reason.");
-                setDetails(null);
-                setCanceling(null);
-                setCancellationReason("");
-                return;
-            }
             const values = {
                 seller_id: user.id,
                 title: draft.title.trim(),
@@ -1334,6 +1345,16 @@ export default function SellerAppointmentManager({
         setBusy(true);
         setError("");
         try {
+            if (status === "Cancelled" && item.booking_id) {
+                await cancelSellerAppointmentBooking(item.booking_id, cancellationReason.trim());
+                setItems(await loadAppointments());
+                setCancelledBookings(await loadSellerCancelledBookings());
+                setNotice("Appointment cancelled. The buyer can see your reason.");
+                setDetails(null);
+                setCanceling(null);
+                setCancellationReason("");
+                return;
+            }
             const values = {
                 status,
                 ...(status === "Cancelled" ? { cancellation_reason: cancellationReason.trim() } : {})
@@ -1880,11 +1901,13 @@ export default function SellerAppointmentManager({
                                 Available
                             </h4>
                             {available.length ? (
-                                <div className="appointment-slot-list">
+                                <div className="appointment-slot-list appointment-slot-list-available">
                                     {available.map((item) => (
                                         <article
                                             className="appointment-slot"
-                                            key={item.id}>
+                                            key={item.id}
+                                            id={`seller-appointment-${item.id}`}
+                                            tabIndex={-1}>
                                             <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
@@ -1991,11 +2014,13 @@ export default function SellerAppointmentManager({
                                 Booked
                             </h4>
                             {booked.length ? (
-                                <div className="appointment-slot-list">
+                                <div className="appointment-slot-list appointment-slot-list-booked">
                                     {booked.map((item) => (
                                         <article
                                             className="appointment-slot"
-                                            key={item.id}>
+                                            key={item.id}
+                                            id={`seller-appointment-${item.id}`}
+                                            tabIndex={-1}>
                                             <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
@@ -2022,6 +2047,7 @@ export default function SellerAppointmentManager({
                                             <div className="appointment-slot-content">
                                                 <strong>{item.title}</strong>
                                                 <span>{item.status === "Confirmed" ? `Booked by ${item.buyer}` : "Awaiting approval"}</span>
+                                                {item.reschedule_reason && item.status === "Scheduled" && <span className="appointment-request-reason">Reschedule requested: {item.reschedule_reason}</span>}
                                                 <button
                                                     type="button"
                                                     className="appointment-details-button"
@@ -2035,7 +2061,7 @@ export default function SellerAppointmentManager({
                                                         onClick={() => { setRejecting(item); setRejectionReason(""); }}>Reject</button>}
                                                     {item.status === "Confirmed" && item.buyer?.startsWith("@") && <button type="button" className="appointment-booked-message"
                                                         aria-label={`Message ${item.buyer}`}
-                                                        onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`; }}>✉</button>}
+                                                        onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(item.buyer.slice(1))}`; }}><ActionIcon name="message" /></button>}
                                                     {item.status === "Confirmed" && <SlotActionMenu item={item} busy={busy} onEdit={openReschedule} onStatus={(slot, status) => {
                                                         if (status === "Cancelled") { setCanceling(slot); setCancellationReason(""); setError(""); }
                                                     }} />}
@@ -2092,15 +2118,8 @@ export default function SellerAppointmentManager({
                                                             }
                                                         </p>
                                                     )}
-                                                    {item.answers && (
-                                                        <pre>
-                                                            {JSON.stringify(
-                                                                item.answers,
-                                                                null,
-                                                                2
-                                                            )}
-                                                        </pre>
-                                                    )}
+                                                    {!item.proposed_starts_at && item.reschedule_reason && <p className="appointment-request-reason"><strong>Reason for rescheduling:</strong> {item.reschedule_reason}</p>}
+                                                    <AppointmentAnswers answers={item.answers} />
                                                 </div>
                                             )}
                                         </article>
@@ -2111,6 +2130,17 @@ export default function SellerAppointmentManager({
                                     No bookings for this day.
                                 </p>
                             )}
+                            <DismissNotice state={dismissedCancelled} />
+                            {visibleCancelledBookings.length > 0 && <section className="appointment-cancelled-history" aria-label="Cancelled appointments">
+                                <h4>Cancelled appointments</h4>
+                                {visibleCancelledBookings.map((booking) => <article key={booking.id}>
+                                    <DismissItem item={booking} onDismiss={dismissedCancelled.dismiss} label={`cancelled appointment ${booking.title}`} />
+                                    <strong>{booking.title}</strong>
+                                    <span>{formatScheduledTime(booking.starts_at, booking.time_zone)} · {booking.buyer}</span>
+                                    {booking.cancellation_reason && <p><strong>Reason for cancellation:</strong> {booking.cancellation_reason}</p>}
+                                    <AppointmentAnswers answers={booking.answers} />
+                                </article>)}
+                            </section>}
                         </>
                     )}
                 </>

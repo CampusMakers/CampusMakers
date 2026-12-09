@@ -240,6 +240,15 @@
     gap: 12px;
     margin-top: 20px;
 }
+:root:not([data-theme="dark"]) .profile-saved-theme .profile-order-panel.buyer-appointments-panel {
+    background: var(--theme-powder-pink);
+    color: var(--theme-coffee);
+    --theme-text: var(--theme-coffee);
+    --theme-muted: color-mix(in srgb, var(--theme-coffee) 70%, var(--theme-powder-pink));
+    --theme-accent: var(--theme-cherry);
+    --collection-text: var(--theme-coffee);
+    --collection-muted: var(--theme-coffee);
+}
 .profile-saved-theme
     .profile-order-panel
     .profile-section-description {

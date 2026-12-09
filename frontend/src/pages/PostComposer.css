@@ -174,7 +174,12 @@
     text-align: center;
 }
 .post-native-picker {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
 }
 .post-event-details,
 .post-event-heading-fields {
@@ -242,6 +247,27 @@
     gap: 8px;
     margin-top: 10px;
 }
+.post-hashtag-entry {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+}
+.post-folder-paper .post-hashtag-entry input {
+    flex: 1;
+    width: 0;
+}
+.post-hashtag-entry > button {
+    flex: 0 0 44px;
+    min-height: 44px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-panel);
+    color: var(--theme-text);
+    font-size: 24px;
+    cursor: pointer;
+}
+.post-hashtag-entry > button:disabled { opacity: .5; cursor: default; }
 .post-hashtag-chips > span {
     display: inline-flex;
     align-items: center;

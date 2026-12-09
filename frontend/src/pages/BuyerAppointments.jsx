@@ -1,3 +1,5 @@
+import ActionIcon from "../components/ActionIcon";
+import AppointmentAnswers from "../components/AppointmentAnswers";
 import DismissItem, { DismissNotice } from "../components/DismissItem";
 import { useDismissedItems } from "../services/useDismissedItems";
 import { usePreviewUser } from "../services/usePreviewUser";
@@ -19,6 +21,7 @@ export default function BuyerAppointments({ bookingId, onBack } = {}) {
     const [available, setAvailable] = useState([]);
     const [selectedSlot, setSelectedSlot] = useState("");
     const [answers, setAnswers] = useState({});
+    const [expandedBookingId, setExpandedBookingId] = useState(null);
     async function respond(booking, accept) {
         setBusy(true); setError("");
         try {
@@ -71,7 +74,7 @@ export default function BuyerAppointments({ bookingId, onBack } = {}) {
         return () => { active = false; window.clearInterval(timer); };
     }, []);
     const visibleBookings = bookings.filter(booking => bookingId ? String(booking.id) === String(bookingId) : !dismissed.isHidden(booking));
-    return <section className="buyer-purchases-page profile-order-panel" aria-label="My appointment bookings">
+    return <section className="buyer-purchases-page profile-order-panel buyer-appointments-panel" aria-label="My appointment bookings">
         {onBack && <button type="button" className="profile-section-button" onClick={onBack}>← Back</button>}
         <div className="profile-section-heading">
             <h3>{bookingId ? "Appointment details" : "My appointments"}</h3>
@@ -88,13 +91,15 @@ export default function BuyerAppointments({ bookingId, onBack } = {}) {
                 <p>{new Date(booking.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", hour12: true })}</p>
                 <p>{booking.seller?.name || booking.seller?.username}</p>
                 {booking.location && <p>{booking.location}</p>}
-                {bookingId && <div className="booking-details-extra">
+                {!bookingId && <button type="button" className="buyer-appointment-details-toggle" aria-expanded={expandedBookingId === booking.id} onClick={() => setExpandedBookingId((current) => current === booking.id ? null : booking.id)}>Appointment details {expandedBookingId === booking.id ? "⌃" : "⌄"}</button>}
+                {(bookingId || expandedBookingId === booking.id) && <div className="booking-details-extra">
                     {booking.ends_at && <p><strong>Until:</strong> {new Date(booking.ends_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>}
                     {booking.description && <p>{booking.description}</p>}
                     {booking.price != null && <p><strong>Price:</strong> ${Number(booking.price).toFixed(2)}</p>}
                     {booking.payment_method && <p><strong>Payment:</strong> {booking.payment_method.replaceAll("_", " ")}</p>}
-                    {Array.isArray(booking.answers) && booking.answers.map((answer, index) => <p key={answer.id || index}><strong>{answer.question}:</strong> {answer.answer}</p>)}
+                    <AppointmentAnswers answers={booking.answers} />
                 </div>}
+                {booking.reschedule_reason && booking.status !== "Reschedule Requested" && <p className="buyer-appointment-reason"><strong>Reason for rescheduling:</strong> {booking.reschedule_reason}</p>}
                 {booking.status === "Rejected" && <p className="buyer-appointment-reason"><strong>Reason for rejection:</strong> {booking.rejection_reason}</p>}
                 {booking.status === "Cancelled" && booking.cancellation_reason && <p><strong>Reason for cancellation:</strong> {booking.cancellation_reason}</p>}
                 {booking.status === "Reschedule Requested" && <div className="buyer-appointment-proposal">
@@ -105,7 +110,7 @@ export default function BuyerAppointments({ bookingId, onBack } = {}) {
                 </div>}
             </div>
             {booking.status === "Confirmed" && <div className="buyer-appointment-actions">
-                <button type="button" aria-label={`Message ${booking.seller?.name || booking.seller?.username}`} onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(booking.seller.username)}`; }}>✉</button>
+                <button type="button" aria-label={`Message ${booking.seller?.name || booking.seller?.username}`} onClick={() => { window.location.hash = `profile/messages/${encodeURIComponent(booking.seller.username)}`; }}><ActionIcon name="message" /></button>
                 <details><summary aria-label={`Options for ${booking.title}`}>•••</summary><div>
                     <button type="button" onClick={(event) => { event.currentTarget.closest("details").removeAttribute("open"); openEdit(booking, "reschedule"); }}>Reschedule</button>
                     <button type="button" onClick={(event) => { event.currentTarget.closest("details").removeAttribute("open"); openEdit(booking, "cancel"); }}>Cancel</button>

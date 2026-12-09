@@ -106,7 +106,7 @@ function CommentThread({
                     ))}
                 </div>
             )}
-            {replying && (
+            {canReply && replying && (
                 <form
                     className="explore-comment-form explore-reply-form"
                     onSubmit={async (event) => {
@@ -145,6 +145,8 @@ export default function PostComments({
     const real =
         /^\d+$/.test(id) &&
         (listing || Boolean(post.seller_id));
+    const sellerId = listing ? post.creator_profile?.id : post.seller_id;
+    const canReply = Boolean(user?.sellerVerified && sellerId && sellerId === user.id);
     const path = listing
         ? `/listings/${id}/activity/comments`
         : `/posts/${id}/comments`;
@@ -248,7 +250,7 @@ export default function PostComments({
                             (c) => c.parent_id === comment.id
                         )}
                         user={user}
-                        canReply={Boolean(user)}
+                        canReply={canReply}
                         onOpenSeller={onOpenSeller}
                         onMessageUser={onMessageUser}
                         onDelete={remove}

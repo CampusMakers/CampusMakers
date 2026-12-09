@@ -100,7 +100,7 @@ async function context(client, req) {
 }
 router.get("/", async (req, res) => {
     const rows = await many(
-        "select * from seller_appointments where seller_id=$1 order by data->>'starts_at', id",
+        "select * from seller_appointments where seller_id=$1 and (data->>'starts_at')::timestamptz > now() order by data->>'starts_at', id",
         [req.user.id]
     );
     res.json({ data: rows.map(slotRow) });

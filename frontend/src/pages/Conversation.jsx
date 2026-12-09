@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import { submitMessageOnEnter } from "../services/messageComposer";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -254,7 +255,7 @@ export default function Conversation({ username, onBack }) {
                     messages.length === 0 && (
                         <div className="conversation-feedback">
                             <div className="conversation-empty-icon">
-                                ✉
+                                <ActionIcon name="message" size={48} />
                             </div>
 
                             <h3>Start a conversation</h3>

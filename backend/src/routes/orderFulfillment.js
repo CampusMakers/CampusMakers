@@ -79,7 +79,7 @@ router.patch(
                 );
             } else if (body.status) {
                 sellerOnly(`mark an order ${body.status}`);
-                if (!pickupAt || !pickupLocationId) {
+                if (status === "ready" && (!pickupAt || !pickupLocationId)) {
                     throw badRequest("A pickup time and location are required first");
                 }
                 status = body.status;

@@ -1,3 +1,4 @@
+import ActionIcon from "../components/ActionIcon";
 import { useEffect, useState } from "react";
 import { getConversations } from "../services/messagesApi";
 import { searchUsers } from "../services/usersApi";
@@ -457,7 +458,7 @@ export default function Messages({
                         <div
                             className="messages-empty-icon"
                             aria-hidden="true">
-                            ✉
+                            <ActionIcon name="message" size={48} />
                         </div>
 
                         <h3>No messages yet</h3>

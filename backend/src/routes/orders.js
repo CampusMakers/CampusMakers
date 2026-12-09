@@ -254,21 +254,6 @@ router.post(
                 }
             }
 
-            const { rows: methods } = await client.query(
-                "select method from store_payment_methods where store_id = $1",
-                [storeId]
-            );
-            if (
-                methods.length &&
-                !methods.some(
-                    (row) => row.method === body.paymentMethod
-                )
-            ) {
-                throw badRequest(
-                    `This store accepts ${methods.map((row) => row.method).join(", ")}`
-                );
-            }
-
             if (body.pickupLocationId)
                 await assertPickupLocation(
                     client,
