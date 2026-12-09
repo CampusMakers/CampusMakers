@@ -240,7 +240,8 @@
 /* PROJECT TONES */
 
 .calendar-chip.green,
-.calendar-project-time.green {
+.calendar-project-time.green,
+.calendar-legend .green {
     --chip-bg: var(--theme-panel);
     background: var(--theme-panel);
     border-color: var(--theme-border);
@@ -248,7 +249,8 @@
 }
 
 .calendar-chip.yellow,
-.calendar-project-time.yellow {
+.calendar-project-time.yellow,
+.calendar-legend .yellow {
     --chip-bg: var(--theme-card);
     background: var(--theme-card);
     border-color: var(--theme-border);
@@ -256,7 +258,8 @@
 }
 
 .calendar-chip.peach,
-.calendar-project-time.peach {
+.calendar-project-time.peach,
+.calendar-legend .peach {
     --chip-bg: var(--theme-panel);
     background: var(--theme-panel);
     border-color: var(--theme-border);
@@ -264,7 +267,8 @@
 }
 
 .calendar-chip.lavender,
-.calendar-project-time.lavender {
+.calendar-project-time.lavender,
+.calendar-legend .lavender {
     --chip-bg: var(--theme-panel);
     background: var(--theme-panel);
     border-color: var(--theme-border);
@@ -272,7 +276,8 @@
 }
 
 .calendar-chip.blue,
-.calendar-project-time.blue {
+.calendar-project-time.blue,
+.calendar-legend .blue {
     --chip-bg: var(--theme-panel);
     background: var(--theme-panel);
     border-color: var(--theme-border);
@@ -280,7 +285,8 @@
 }
 
 .calendar-chip.mint,
-.calendar-project-time.mint {
+.calendar-project-time.mint,
+.calendar-legend .mint {
     --chip-bg: var(--theme-panel);
     background: var(--theme-panel);
     border-color: var(--theme-border);
@@ -639,10 +645,36 @@
 .calendar-appointment-title:hover {text-decoration:underline;}
 .calendar-appointment-title:focus-visible {outline:2px solid var(--theme-accent);outline-offset:3px;}
 
-.calendar-chip.seller-available,.calendar-project-time.seller-available,.calendar-legend .seller-available {background:#ede2f5;color:#654778;border-color:#d3bce3;}
-.calendar-chip.seller-booked,.calendar-project-time.seller-booked,.calendar-legend .seller-booked {background:#dceaf8;color:#305d81;border-color:#afcbe2;}
-.calendar-chip.personal-booking,.calendar-project-time.personal-booking,.calendar-legend .personal-booking {background:#e2eddb;color:#446334;border-color:#bfd2b1;}
-.calendar-chip.followed-availability,.calendar-project-time.followed-availability {background:#f7e7d5;color:var(--theme-accent);border-color:var(--theme-border);}
+.calendar-chip.seller-available,.calendar-project-time.seller-available,.calendar-legend .seller-available {--chip-bg:#ede2f5;background:var(--chip-bg);color:#654778;border-color:#d3bce3;}
+.calendar-chip.seller-booked,.calendar-project-time.seller-booked,.calendar-legend .seller-booked {--chip-bg:#dceaf8;background:var(--chip-bg);color:#305d81;border-color:#afcbe2;}
+.calendar-chip.personal-booking,.calendar-project-time.personal-booking,.calendar-legend .personal-booking {--chip-bg:#e2eddb;background:var(--chip-bg);color:#446334;border-color:#bfd2b1;}
+.calendar-chip.followed-availability,.calendar-project-time.followed-availability,.calendar-legend .followed-availability {--chip-bg:#f7e7d5;background:var(--chip-bg);color:var(--theme-accent);border-color:var(--theme-border);}
 .calendar-legend {display:flex;flex-wrap:wrap;gap:6px;}
 .calendar-legend span {border:1px solid;border-radius:14px;padding:5px 8px;font-size:10px;}
 .seller-appointment-details {padding:16px 12px;}
+
+/* Use the same swatch color for compact bars, titled chip lines, and the key. */
+.calendar-day-events .calendar-chip {border-left-color:currentColor;}
+.calendar-legend span {display:inline-flex;align-items:center;gap:6px;}
+.calendar-legend span::before {content:"";width:14px;height:4px;flex-shrink:0;border-radius:2px;background:currentColor;}
+
+.calendar-key {
+    padding: 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 14px;
+    background: var(--theme-panel);
+}
+.calendar-key summary {
+    min-height: 32px;
+    align-content: center;
+    color: var(--theme-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.calendar-key summary:focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+.calendar-key[open] .calendar-legend {margin-top: 8px;}

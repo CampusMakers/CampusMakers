@@ -1,5 +1,5 @@
 import AdminMembers from "./AdminMembers";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import "./AdminPanel.css";
 const reasons = [
@@ -9,14 +9,23 @@ const reasons = [
     "Misleading information",
     "Other"
 ];
-export default function AdminPanel() {
-    const [activeTab, setActiveTab] = useState("reports");
+export default function AdminPanel({ initialTab = "reports", targetKind, targetId }) {
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [queue, setQueue] = useState({
         posts: [],
         listings: [],
         events: [],
         pendingCount: 0
     });
+    const focusedApproval = useRef(null);
+    useEffect(() => {
+        if (focusedApproval.current === `${targetKind}-${targetId}`) return;
+        if (activeTab !== "approvals" || !targetKind || !targetId) return;
+        const item = document.getElementById(`approval-${targetKind}-${targetId}`);
+        item?.scrollIntoView({ block: "center" });
+        item?.focus({ preventScroll: true });
+        if (item) focusedApproval.current = `${targetKind}-${targetId}`;
+    }, [queue, activeTab, targetKind, targetId]);
     // Reports submitted through Settings.
     const [reports, setReports] = useState([]);
     const [reportsLoading, setReportsLoading] = useState(true);
@@ -32,7 +41,7 @@ export default function AdminPanel() {
     useEffect(() => {
         let live = true;
         const refresh = () =>
-            api("/admin/queue")
+            api(targetId ? `/admin/queue?targetId=${encodeURIComponent(targetId)}` : "/admin/queue")
                 .then((data) => {
                     if (live) setQueue(data);
                 })
@@ -45,7 +54,7 @@ export default function AdminPanel() {
             live = false;
             clearInterval(timer);
         };
-    }, []);
+    }, [targetId]);
 
     // Load user-submitted problem reports.
     useEffect(() => {
@@ -98,7 +107,7 @@ export default function AdminPanel() {
                 method,
                 body: JSON.stringify(body)
             });
-            setQueue(await api("/admin/queue"));
+            setQueue(await api(targetId ? `/admin/queue?targetId=${encodeURIComponent(targetId)}` : "/admin/queue"));
             window.dispatchEvent(
                 new Event("campus-makers-preview")
             );
@@ -290,7 +299,7 @@ export default function AdminPanel() {
                         <p>No content waiting for review.</p>
                     )}
                     {queue[kind]?.map((item) => (
-                        <article key={item.id}>
+                        <article key={item.id} id={`approval-${kind}-${item.id}`} tabIndex={-1}>
                             <h4>
                                 {item.title ||
                                     `Post by @${item.username}`}
