@@ -32,6 +32,7 @@ import {
 import { updateSellerStore } from "../services/sellerApi";
 import { AUTH_CHANGE_EVENT } from "../services/authApi";
 import { api } from "../services/api";
+import { loadDraftPosts } from "../services/postsApi";
 import { useFollows } from "../services/useFollows";
 import {
     createListing,
@@ -147,6 +148,19 @@ function Profile({
         "showComposer",
         false
     );
+    const [showPostDrafts, setShowPostDrafts] = useState(false);
+    const [postDrafts, setPostDrafts] = useState([]);
+    const [draftsError, setDraftsError] = useState("");
+    useEffect(() => {
+        if (!user?.id) return;
+        let active = true;
+        loadDraftPosts().then((items) => {
+            if (active) setPostDrafts(items);
+        }).catch(() => {
+            if (active) setDraftsError("Drafts could not be loaded.");
+        });
+        return () => { active = false; };
+    }, [user?.id]);
 
     const [editingPost, setEditingPost] = useNavigationView(
         "editingPost",
@@ -167,6 +181,7 @@ function Profile({
         }
 
         setEditingPost(post);
+        setShowPostDrafts(false);
         setNotice("");
         setShowComposer(true);
     };
@@ -227,6 +242,7 @@ function Profile({
             }
 
             onPostDeleted?.(postId);
+            setPostDrafts((current) => current.filter((item) => String(item.id) !== postId));
             setNotice("Your post was deleted.");
         } catch (error) {
             setNotice(
@@ -750,7 +766,7 @@ function Profile({
     }
 
     // Display seller registration.
-    if (showSellerSignup) {
+    if (showSellerSignup && !sellerVerified) {
         return (
             <div className="profile-page profile-saved-theme">
                 <BecomeSeller
@@ -791,12 +807,25 @@ function Profile({
                     }}
                     onUpdated={(post) => {
                         onPostUpdated?.(post);
+                        setPostDrafts((current) => current.filter((item) => String(item.id) !== String(post.id)));
                         setShowComposer(false);
                         setEditingPost(null);
                         setActiveTab("Posts");
                         setNotice(
                             "Your post was updated successfully."
                         );
+                    }}
+                    onDraftSaved={(post) => {
+                        setDraftsError("");
+                        setPostDrafts((current) => newestFirst([
+                            post,
+                            ...current.filter((item) => String(item.id) !== String(post.id))
+                        ]));
+                        if (editingPost && !editingPost.isDraft) onPostUpdated?.(post);
+                        setShowComposer(false);
+                        setEditingPost(null);
+                        setActiveTab("Posts");
+                        setNotice("Post saved as a private draft.");
                     }}
                 />
             </div>
@@ -1189,6 +1218,44 @@ function Profile({
                                     onClick={openCreatePost}>
                                     + Create post
                                 </button>
+                                <button
+                                    type="button"
+                                    className="profile-action-button profile-drafts-button seller-section-action"
+                                    onClick={() => setShowPostDrafts(true)}>
+                                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z" /></svg> Drafts
+                                </button>
+                                {showPostDrafts && (
+                                    <div className="profile-drafts-backdrop" onClick={() => setShowPostDrafts(false)}>
+                                        <section className="profile-drafts-dialog seller-panel" role="dialog" aria-modal="true" aria-label="Post drafts" onClick={(event) => event.stopPropagation()}>
+                                            <div className="profile-panel-heading">
+                                                <h3>Drafts</h3>
+                                                <button type="button" aria-label="Close drafts" onClick={() => setShowPostDrafts(false)}>×</button>
+                                            </div>
+                                            {draftsError ? <p role="alert">{draftsError}</p> : postDrafts.length ? (
+                                                <div className="profile-post-feed">
+                                                    {[0, 1].map((column) => (
+                                                        <div className="profile-post-column" key={column}>
+                                                            {postDrafts.filter((_, index) => index % 2 === column).map((post) => (
+                                                                <div className="profile-own-post" key={post.id}>
+                                                                    <div className="profile-post-actions">
+                                                                        <details className="profile-post-menu">
+                                                                            <summary aria-label="Post options">⋮</summary>
+                                                                            <div className="profile-post-menu-options">
+                                                                                <button type="button" onClick={() => openEditPost(post)}>✎ Edit Post</button>
+                                                                                <button type="button" className="profile-post-menu-delete" disabled={deletingPostId === post.id} onClick={() => deletePost(post)}>{deletingPostId === post.id ? "Deleting..." : "Delete Post"}</button>
+                                                                            </div>
+                                                                        </details>
+                                                                    </div>
+                                                                    <PostCard post={toExploreCardPost(post)} onOpenPost={() => openEditPost(post)} onOpenSeller={() => {}} />
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : <p className="seller-empty-state">No drafts yet.</p>}
+                                        </section>
+                                    </div>
+                                )}
                                 {postsError ? (
                                     <p role="alert">
                                         {postsError}

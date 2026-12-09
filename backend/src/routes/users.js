@@ -179,6 +179,22 @@ router.get(
     }
 );
 
+router.get("/me/access", requireAuth, async (req, res) => {
+    const access = await one(
+        `select u.role,
+            case when s.id is null then null else json_build_object(
+                'id', s.id,
+                'name', s.name,
+                'verified', s.verified_at is not null,
+                'active', s.inactive_since is null
+            ) end as store
+         from users u left join stores s on s.owner_id = u.id
+         where u.id = $1`,
+        [req.user.id]
+    );
+    res.json({ data: access });
+});
+
 router.get("/me", requireAuth, async (req, res) => {
     res.json({
         data: await one(profileSql("u.id", true), [req.user.id])

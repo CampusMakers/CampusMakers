@@ -115,7 +115,8 @@ const getPost = async (postId, viewerId) => {
     );
     if (
         !post ||
-        (post.moderationStatus !== "approved" &&
+        (post.isDraft && post.author.id !== viewerId) ||
+        (!post.isDraft && post.moderationStatus !== "approved" &&
             post.author.id !== viewerId)
     )
         throw notFound("Post not found");
@@ -133,6 +134,7 @@ router.get(
             tag: tagName.optional(),
             author: username.optional(),
             includeOwn: z.stringbool().default(false),
+            drafts: z.stringbool().default(false),
             following: z.stringbool().default(false),
             sort: z.enum(Object.keys(sorts)).default("recent"),
             ...pagination
@@ -140,15 +142,21 @@ router.get(
     }),
     async (req, res) => {
         const query = req.data.query;
+        if (query.drafts && !req.user) throw badRequest("Sign in to see drafts");
         const params = new Params();
         const select = postSelect(params, req.user?.id);
         const participantId =
-            query.includeOwn && req.user
+            query.drafts
+                ? "true"
+                : query.includeOwn && req.user
                 ? params.add(
                       JSON.stringify([{ id: req.user.id }])
                   )
                 : null;
         const conditions = [
+            query.drafts
+                ? `po.metadata->>'is_draft' = 'true' and po.author_id = ${params.add(req.user.id)}`
+                : "po.metadata->>'is_draft' is distinct from 'true'",
             query.includeOwn && req.user
                 ? `(po.moderation_status = 'approved'
                     or po.author_id = ${params.add(req.user.id)}
@@ -273,21 +281,22 @@ router.post(
                 metadata: z
                     .record(z.string(), z.unknown())
                     .default({}),
-                tags: z.array(tagName).max(10).default([])
+                tags: z.array(tagName).max(10).default([]),
+                isDraft: z.boolean().default(false)
             })
             .refine(
-                (body) => body.type === "text" || body.mediaUrl,
+                (body) => body.isDraft || body.type === "text" || body.mediaUrl,
                 "Image and video posts need a mediaUrl"
             )
             .refine(
-                (body) => body.type !== "text" || body.caption,
+                (body) => body.isDraft || body.type !== "text" || body.caption,
                 "Text posts need a caption"
             )
     }),
     async (req, res) => {
         const body = req.data.body;
-        const collaboratorProfiles =
-            await validateCollaborators(body.metadata);
+        const collaboratorProfiles = body.isDraft
+            ? undefined : await validateCollaborators(body.metadata);
         if (collaboratorProfiles !== undefined)
             body.metadata.collaborator_profiles =
                 collaboratorProfiles;
@@ -295,6 +304,7 @@ router.post(
             req.user.role === "admin" &&
             body.metadata.is_admin_post === true &&
             body.metadata.is_event !== true;
+        body.metadata.is_draft = body.isDraft;
         validatePostMedia(body.metadata, body.mediaUrl);
         const tags = [
             ...new Set(body.tags.map((tag) => tag.trim()))
@@ -311,12 +321,12 @@ router.post(
                     body.caption ?? null,
                     body.type === "text" ? null : body.mediaUrl,
                     JSON.stringify(body.metadata),
-                    req.user.role === "admin"
+                    body.isDraft ? "pending" : req.user.role === "admin"
                         ? "approved"
                         : "pending",
-                    req.user.role === "admin" &&
+                    !body.isDraft && req.user.role === "admin" &&
                         body.metadata.is_admin_post,
-                    req.user.role === "admin" &&
+                    !body.isDraft && req.user.role === "admin" &&
                         body.metadata.is_admin_post
                 ]
             );
@@ -348,7 +358,8 @@ router.patch(
         params: idParam,
         body: z.object({
             type: z.enum(postTypes),
-            caption: z.string().trim().min(1).max(2200),
+            caption: z.string().trim().max(2200),
+            isDraft: z.boolean().default(false),
             mediaUrl: z.url().nullable().optional(),
             tags: z.array(tagName).max(10).optional(),
             metadata: z
@@ -358,8 +369,10 @@ router.patch(
     }),
     async (req, res) => {
         const body = req.data.body;
-        const collaboratorProfiles =
-            await validateCollaborators(body.metadata);
+        if (!body.isDraft && !body.caption)
+            throw badRequest("A caption is required");
+        const collaboratorProfiles = body.isDraft
+            ? undefined : await validateCollaborators(body.metadata);
         if (collaboratorProfiles !== undefined)
             body.metadata.collaborator_profiles =
                 collaboratorProfiles;
@@ -367,13 +380,14 @@ router.patch(
             req.user.role === "admin" &&
             body.metadata.is_admin_post === true &&
             body.metadata.is_event !== true;
+        body.metadata.is_draft = body.isDraft;
         validatePostMedia(body.metadata, body.mediaUrl);
-        if (body.type !== "text" && !body.mediaUrl)
+        if (!body.isDraft && body.type !== "text" && !body.mediaUrl)
             throw badRequest("Media is required");
         const row = await transaction(async (client) => {
             const currentResult = await client.query(
                 `select author_id, metadata from posts
-                 where id = $1 and rejection_count < 2 for update`,
+                 where id = $1 and (rejection_count < 2 or metadata->>'is_draft' = 'true') for update`,
                 [req.data.params.id]
             );
             const currentPost = currentResult.rows[0];
@@ -392,6 +406,8 @@ router.patch(
                 );
             if (!isOwner && !isEventCollaborator)
                 throw notFound("Post not found");
+            if (currentMetadata.is_draft === true && !isOwner)
+                throw notFound("Post not found");
             if (!isOwner) {
                 body.metadata.collaborators =
                     currentMetadata.collaborators || [];
@@ -400,8 +416,8 @@ router.patch(
             }
             const result = await client.query(
                 `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status=case when $8 then 'approved' when $9 then moderation_status when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $8 or $9 or moderation_status='rejected' then 0 else 1 end, pinned=case when $9 then false else $7 end, announcement=case when $9 then false else $7 end
-        where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
+        moderation_status=case when $10 then 'pending' when $8 then 'approved' when $9 then moderation_status when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $10 or $8 or $9 or moderation_status='rejected' then 0 else 1 end, pinned=case when $10 or $9 then false else $7 end, announcement=case when $10 or $9 then false else $7 end
+        where id=$1 and author_id=$2 and (rejection_count < 2 or metadata->>'is_draft' = 'true') returning id`,
                 [
                     req.data.params.id,
                     currentPost.author_id,
@@ -412,7 +428,8 @@ router.patch(
                     req.user.role === "admin" &&
                         body.metadata.is_admin_post,
                     req.user.role === "admin",
-                    body.metadata.is_event === true
+                    body.metadata.is_event === true,
+                    body.isDraft
                 ]
             );
             const row = result.rows[0];

@@ -3,7 +3,7 @@
     max-width: 480px;
     min-height: 100svh;
     min-height: 100dvh;
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: 0;
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     margin: 0 auto;
@@ -33,14 +33,18 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     padding-bottom: calc(
         104px + env(safe-area-inset-bottom, 0px)
     );
 }
+.app-profile-scroll > main::-webkit-scrollbar {
+    display: none;
+}
 /* Full-width wordmark, kept shallow so the feed stays in view. */
 .brand {
     position: relative;
-    padding: 18px 20px 20px;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 20px;
     background: #faf2e3;
     border-bottom: 1px solid #dfcbb0;
 }
@@ -58,17 +62,10 @@
     margin: 0;
     font-family: "Buttons & Patches", cursive;
     color: #a36500;
-    font-size: clamp(29px, 8.8vw, 43px);
+    font-size: clamp(26px, 8.4vw, 43px);
     font-weight: 400;
     line-height: 1.2;
     white-space: nowrap;
-}
-.brand-home::after {
-    content: "";
-    display: block;
-    width: 100%;
-    margin-top: 9px;
-    border-bottom: 1px dashed #c7ad83;
 }
 @media (max-width: 360px) {
     .brand {

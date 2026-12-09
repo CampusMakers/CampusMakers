@@ -49,6 +49,7 @@ export const postSelect = (params, viewerId) => `
         po.id,
         po.rejection_count as "rejectionCount", po.rejection_reason as "rejectionReason", po.rejection_description as "rejectionDescription",
         po.moderation_status as "moderationStatus",
+        (po.metadata->>'is_draft' = 'true') as "isDraft",
         po.pinned, po.announcement, po.metadata,
         ${viewerId ? `exists (select 1 from saved_posts sp where sp.post_id=po.id and sp.user_id=${params.add(viewerId)})` : "false"} as "isSaved",
         po.type,

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { deleteEvent, loadPosts, savePost } from "./postsApi.js";
+import { deleteEvent, loadDraftPosts, loadPosts, savePost } from "./postsApi.js";
 import { eventStatusAt } from "./eventStatus.js";
 const KEY = "campusMakersCelestePreview";
 export function previewUser() {
@@ -119,7 +119,7 @@ class Query {
                 ) {
                     const existing =
                         this.action === "update"
-                            ? (await loadPosts()).find(
+                            ? ([...(await loadPosts()), ...(await loadDraftPosts())]).find(
                                   (row) =>
                                       String(row.id) ===
                                       String(this.equalities.id)
@@ -137,7 +137,7 @@ class Query {
                         )
                     ];
                 } else if (this.action === "delete") {
-                    const post = (await loadPosts()).find(
+                    const post = ([...(await loadPosts()), ...(await loadDraftPosts())]).find(
                         (row) =>
                             String(row.id) ===
                             String(this.equalities.id)
@@ -148,7 +148,7 @@ class Query {
                     });
                     rows = [{ id: this.equalities.id }];
                 } else {
-                    rows = (await loadPosts()).filter((row) =>
+                    rows = (this.equalities.isDraft ? await loadDraftPosts() : await loadPosts()).filter((row) =>
                         this.filters.every((filter) =>
                             filter(row)
                         )

@@ -175,6 +175,7 @@ export function PostComposer({
     user,
     onPublished,
     onUpdated,
+    onDraftSaved,
     onCancel,
     initialPost = null,
     listings = [],
@@ -518,10 +519,11 @@ export function PostComposer({
         setError("");
     }
 
-    async function publish(event) {
+    async function publish(event, asDraft = false) {
         event.preventDefault();
-        if (busy || !caption.trim()) return;
+        if (busy || (!asDraft && !caption.trim())) return;
         if (
+            !asDraft &&
             postKind === "event" &&
             eventAppointmentSlots.some(
                 (slot) =>
@@ -537,11 +539,12 @@ export function PostComposer({
             );
             return;
         }
-        if (postKind === "event" && scheduleError) {
+        if (!asDraft && postKind === "event" && scheduleError) {
             setError(scheduleError);
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             currentEventHours.length &&
             eventAppointmentSlots.some((slot) => {
@@ -589,6 +592,7 @@ export function PostComposer({
             ...caption.matchAll(/(?:^|\s)@([a-z0-9._-]+)/gi)
         ].map(([, username]) => `@${username}`.toLowerCase());
         if (
+            !asDraft &&
             postKind === "event" &&
             (!eventTitle.trim() ||
                 !eventLocation.trim() ||
@@ -600,6 +604,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventEndsAt &&
             new Date(eventEndsAt) <= new Date(eventStartsAt)
@@ -610,6 +615,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventStatusMode === "automatic" &&
             (!eventEndsAt ||
@@ -621,6 +627,7 @@ export function PostComposer({
             return;
         }
         if (
+            !asDraft &&
             postKind === "event" &&
             eventListingIds.some(
                 (id) => !eventListingAvailability[id]
@@ -637,13 +644,15 @@ export function PostComposer({
             const accounts = [
                 ...new Set([...mentions, ...collaborators])
             ];
-            await Promise.all(
-                accounts.map((name) =>
-                    api(
-                        `/users/${encodeURIComponent(name.slice(1))}`
+            if (!asDraft) {
+                await Promise.all(
+                    accounts.map((name) =>
+                        api(
+                            `/users/${encodeURIComponent(name.slice(1))}`
+                        )
                     )
-                )
-            );
+                );
+            }
             if (!previewStore)
                 throw new Error(
                     "Please log in to publish a post."
@@ -700,6 +709,7 @@ export function PostComposer({
                 }));
 
             const postData = {
+                isDraft: asDraft,
                 creator,
                 tags,
                 event_hours:
@@ -729,7 +739,7 @@ export function PostComposer({
                         ? eventLocation.trim()
                         : null,
                 event_starts_at:
-                    postKind === "event"
+                    postKind === "event" && eventStartsAt
                         ? new Date(eventStartsAt).toISOString()
                         : null,
                 event_ends_at:
@@ -797,7 +807,7 @@ export function PostComposer({
 
             if (result.error) throw result.error;
 
-            if (eventToLinkId && postKind !== "event") {
+            if (!asDraft && eventToLinkId && postKind !== "event") {
                 const eventId = String(eventToLinkId).replace(
                     /^post-/,
                     ""
@@ -831,14 +841,16 @@ export function PostComposer({
                 }
             }
 
-            if (isEditing) {
+            if (asDraft) {
+                onDraftSaved?.(result.data);
+            } else if (isEditing) {
                 onUpdated?.(result.data);
             } else {
                 onPublished?.(result.data);
             }
         } catch (failure) {
             setError(
-                `Could not ${isEditing ? "update" : "publish"} your post. ${failure.message}`
+                `Could not ${asDraft ? "save draft" : isEditing ? "update" : "publish"} your post. ${failure.message}`
             );
         } finally {
             setBusy(false);
@@ -860,6 +872,15 @@ export function PostComposer({
                         ? "Edit your post"
                         : "Create something new"}
                 </span>
+                {(!isEditing || initialPost.isDraft) && (
+                    <button
+                        type="button"
+                        className="post-folder-draft"
+                        disabled={busy}
+                        onClick={(event) => publish(event, true)}>
+                        Save as Draft
+                    </button>
+                )}
                 <button
                     type="submit"
                     form="post-composer-form"
@@ -887,7 +908,7 @@ export function PostComposer({
                 <form
                     id="post-composer-form"
                     className="seller-tool-form post-folder-paper"
-                    onSubmit={publish}>
+                    onSubmit={(event) => publish(event)}>
                     <label className="post-writing-area">
                         <span className="post-visually-hidden">
                             Caption

@@ -525,6 +525,36 @@
     gap: 12px;
     margin-top: 14px;
 }
+.profile-drafts-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.profile-drafts-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: #261a12a6;
+}
+.profile-drafts-dialog {
+    width: min(760px, 100%);
+    max-height: min(85vh, 900px);
+    overflow: auto;
+    padding: 18px;
+    border-radius: 18px;
+    background: #fff8eb;
+}
+.profile-drafts-dialog .profile-panel-heading button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 24px;
+    cursor: pointer;
+}
 
 .profile-post-column {
     min-width: 0;

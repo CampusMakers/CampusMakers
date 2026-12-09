@@ -34,6 +34,7 @@
     padding: 4px 8px;
 }
 .post-folder-publish,
+.post-folder-draft,
 .post-media-buttons button {
     border: 1px solid #bf965e;
     border-radius: 999px;
@@ -41,6 +42,9 @@
     background: #f6dfaf;
     color: #65431c;
     font-weight: 700;
+}
+.post-folder-draft {
+    background: #fff8eb;
 }
 .post-folder-tabs {
     display: flex;

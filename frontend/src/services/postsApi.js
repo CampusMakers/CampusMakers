@@ -21,6 +21,7 @@ export const fromPost = (p) => ({
     tags: p.tags,
     created_at: p.createdAt,
     moderationStatus: p.moderationStatus,
+    isDraft: p.isDraft,
     rejectionCount: p.rejectionCount,
     rejectionReason: p.rejectionReason,
     rejectionDescription: p.rejectionDescription,
@@ -34,6 +35,7 @@ export const postBody = (p) => ({
     type: p.post_type || p.type || "text",
     caption: p.caption,
     mediaUrl: p.image || null,
+    isDraft: Boolean(p.isDraft),
     tags: p.tags || [],
     metadata: Object.fromEntries(
         Object.entries(p).filter(
@@ -50,6 +52,9 @@ export async function loadPosts() {
     return (await api("/posts?includeOwn=true&limit=100")).map(
         fromPost
     );
+}
+export async function loadDraftPosts() {
+    return (await api("/posts?drafts=true&limit=100")).map(fromPost);
 }
 // Event posts are backed by a row in the events table (the one the Map and
 // Calendar read). The post keeps that row's id in metadata.event_id.
@@ -86,7 +91,7 @@ export async function deleteEvent(eventId) {
 }
 export async function savePost(p, id) {
     const existing = id
-        ? (await loadPosts()).find(
+        ? ([...(await loadPosts()), ...(await loadDraftPosts())]).find(
               (post) => String(post.id) === String(id)
           )
         : null;
@@ -98,8 +103,9 @@ export async function savePost(p, id) {
         existing.event_location !== p.event_location ||
         existing.event_starts_at !== p.event_starts_at ||
         existing.event_ends_at !== p.event_ends_at;
-    const synced =
-        p.is_event && existing?.is_event && !eventDetailsChanged
+    const synced = p.isDraft
+        ? { ...p, event_id: existing?.event_id || null }
+        : p.is_event && existing?.is_event && !eventDetailsChanged
             ? { ...p, event_id: p.event_id || existing.event_id }
             : await syncEvent(p);
     try {

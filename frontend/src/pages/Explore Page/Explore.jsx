@@ -552,7 +552,7 @@ export function PostCard({
                 }
             }}>
             <div className="explore-card-body">
-                {post.moderationStatus === "pending" && (
+                {post.moderationStatus === "pending" && !post.isDraft && (
                     <small className="explore-review-status">
                         Pending approval · visible to collaborators
                     </small>

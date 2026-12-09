@@ -973,13 +973,10 @@ function App() {
                             const updatedPost =
                                 asExplorePost(post);
 
-                            setPublishedPosts((current) =>
-                                current.map((item) =>
-                                    item.id === updatedPost.id
-                                        ? updatedPost
-                                        : item
-                                )
-                            );
+                            setPublishedPosts((current) => [
+                                updatedPost,
+                                ...current.filter((item) => item.id !== updatedPost.id)
+                            ]);
                         }}
                         onPostDeleted={(postId) => {
                             setPublishedPosts((current) =>
