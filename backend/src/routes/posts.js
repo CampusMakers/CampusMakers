@@ -324,7 +324,7 @@ router.post(
                     body.caption ?? null,
                     body.type === "text" ? null : body.mediaUrl,
                     JSON.stringify(body.metadata),
-                    body.isDraft ? "pending" : req.user.role === "admin"
+                    body.isDraft ? "pending" : body.metadata.is_admin_post
                         ? "approved"
                         : "pending",
                     !body.isDraft && req.user.role === "admin" &&
@@ -421,7 +421,7 @@ router.patch(
             }
             const result = await client.query(
                 `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status=case when $10 then 'pending' when $8 then 'approved' when $9 then moderation_status when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $10 or $8 or $9 or moderation_status='rejected' then 0 else 1 end, pinned=case when $10 or $9 then false else $7 end, announcement=case when $10 or $9 then false else $7 end
+        moderation_status=case when $9 then 'pending' when $8 then 'approved' when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $9 or $8 or moderation_status='rejected' then 0 else 1 end, pinned=case when $9 then false else $7 end, announcement=case when $9 then false else $7 end
         where id=$1 and author_id=$2 and (rejection_count < 2 or metadata->>'is_draft' = 'true') returning id`,
                 [
                     req.data.params.id,
@@ -432,8 +432,7 @@ router.patch(
                     JSON.stringify(body.metadata),
                     req.user.role === "admin" &&
                         body.metadata.is_admin_post,
-                    req.user.role === "admin",
-                    body.metadata.is_event === true,
+                    body.metadata.is_admin_post,
                     body.isDraft
                 ]
             );

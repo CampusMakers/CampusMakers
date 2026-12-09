@@ -760,6 +760,7 @@ export default function SellerAppointmentManager({
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [editor, setEditor] = useState(null);
+    const [scheduleFromChoice, setScheduleFromChoice] = useState(false);
     const [draft, setDraft] = useState(null);
     const [formReturn, setFormReturn] = useState(null);
     const [details, setDetails] = useState(initialAppointmentId || null);
@@ -929,7 +930,8 @@ export default function SellerAppointmentManager({
         }
     }
 
-    function openSchedule() {
+    function openSchedule(fromChoice = false) {
+        setScheduleFromChoice(fromChoice === true);
         setDraft({
             ...preferences,
             days: [...preferences.days]
@@ -963,12 +965,8 @@ export default function SellerAppointmentManager({
     }
 
     function openAddSlot() {
-        if (preferences.days.length) {
-            setEditor("slotChoice");
-            setError("");
-        } else {
-            openSlot();
-        }
+        setEditor("slotChoice");
+        setError("");
     }
 
     function closeEditor() {
@@ -978,9 +976,9 @@ export default function SellerAppointmentManager({
             setEditor(formReturn.editor);
             setFormReturn(null);
         } else if (
-            (editor === "scheduleSlots" ||
-                (editor === "slot" && !draft?.id)) &&
-            preferences.days.length
+            editor === "scheduleSlots" ||
+            (editor === "schedule" && scheduleFromChoice) ||
+            (editor === "slot" && !draft?.id)
         ) {
             setEditor("slotChoice");
         } else {
@@ -990,6 +988,10 @@ export default function SellerAppointmentManager({
     }
 
     function openScheduleSlots() {
+        if (!preferences.days.length) {
+            openSchedule(true);
+            return;
+        }
         const first = new Date();
         for (
             let offset = 0;
@@ -2227,9 +2229,16 @@ export default function SellerAppointmentManager({
                                             );
                                             return;
                                         }
+                                        if (scheduleFromChoice && !draft.days.length) {
+                                            setError("Choose at least one day for your regular schedule.");
+                                            return;
+                                        }
                                         savePreferences(
                                             draft,
-                                            "Regular schedule saved."
+                                            "Regular schedule saved.",
+                                            scheduleFromChoice
+                                                ? () => setEditor("slotChoice")
+                                                : undefined
                                         );
                                     }}>
                                     <fieldset>

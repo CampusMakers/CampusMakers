@@ -60,7 +60,7 @@ router.get("/", requireAuth, async (req, res) => {
                 'Event needs approval: ' || e.title, e.created_at, '#admin-approvals/events/' || e.id
             from events e
             where e.moderation_status='pending'
-                and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by)
+                and not exists (select 1 from posts p where p.metadata->>'event_id'=e.id::text and p.author_id=e.created_by and p.moderation_status='pending' and p.metadata->>'is_draft' is distinct from 'true')
                 and exists (select 1 from users where id=$1 and role='admin')
                 and not exists (select 1 from moderation_votes v where v.kind='events' and v.content_id=e.id and v.review_round=e.review_round and v.admin_id=$1)
             union all

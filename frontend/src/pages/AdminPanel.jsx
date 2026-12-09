@@ -302,7 +302,7 @@ export default function AdminPanel({ initialTab = "reports", targetKind, targetI
                         <article key={item.id} id={`approval-${kind}-${item.id}`} tabIndex={-1}>
                             <h4>
                                 {item.title ||
-                                    `Post by @${item.username}`}
+                                    `${item.metadata?.is_event ? "Event post" : "Post"} by @${item.username}`}
                             </h4>
                             <p>
                                 @{item.username} · {item.status}
@@ -315,6 +315,7 @@ export default function AdminPanel({ initialTab = "reports", targetKind, targetI
                                 {item.caption ||
                                     item.description}
                             </p>
+                            {item.metadata?.is_event && <p>Approving this event post also approves its linked event.</p>}
                             {item.appealExplanation && (
                                 <aside className="admin-appeal">
                                     <strong>

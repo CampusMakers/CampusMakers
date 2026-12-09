@@ -435,11 +435,10 @@
 .appointment-editor-page {
     position: fixed;
     inset: 0;
-    left: max(0px, calc((100% - 480px) / 2));
-    right: auto;
-    width: 100%;
+    width: min(100%, 480px);
+    margin-inline: auto;
     max-width: 480px;
-    z-index: 2000;
+    z-index: 2100;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--theme-card);
@@ -448,6 +447,7 @@
 .appointment-editor-content {
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
     min-height: 100%;
     margin: 0 auto;
     padding: calc(24px + env(safe-area-inset-top, 0px)) 18px
@@ -504,6 +504,8 @@
 .appointment-editor-content form,
 .appointment-editor-content form label {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 7px;
 }
 .appointment-editor-content form {
@@ -523,12 +525,26 @@
 .appointment-editor-content textarea {
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     min-height: 40px;
     padding: 8px 10px;
     border: 1px solid var(--theme-border);
     border-radius: 8px;
     background: var(--theme-card);
     font: inherit;
+    font-size: 16px;
+}
+/* Safari date/time controls otherwise contribute an oversized intrinsic width. */
+.appointment-editor-content input:is([type="date"], [type="time"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-inline-size: 0;
+}
+.appointment-editor-content input::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
 }
 .appointment-editor-content textarea {
     resize: vertical;
