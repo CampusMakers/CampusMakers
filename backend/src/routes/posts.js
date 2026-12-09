@@ -7,6 +7,7 @@ import {
     pagination,
     username
 } from "../lib/schemas.js";
+import { metadataWithR2Urls, toR2MediaUrl } from "../lib/postMedia.js";
 import { postSelect } from "../lib/selects.js";
 import {
     Params,
@@ -305,6 +306,8 @@ router.post(
             body.metadata.is_admin_post === true &&
             body.metadata.is_event !== true;
         body.metadata.is_draft = body.isDraft;
+        body.metadata = metadataWithR2Urls(body.metadata);
+        body.mediaUrl = toR2MediaUrl(body.mediaUrl);
         validatePostMedia(body.metadata, body.mediaUrl);
         const tags = [
             ...new Set(body.tags.map((tag) => tag.trim()))
@@ -381,6 +384,8 @@ router.patch(
             body.metadata.is_admin_post === true &&
             body.metadata.is_event !== true;
         body.metadata.is_draft = body.isDraft;
+        body.metadata = metadataWithR2Urls(body.metadata);
+        body.mediaUrl = toR2MediaUrl(body.mediaUrl);
         validatePostMedia(body.metadata, body.mediaUrl);
         if (!body.isDraft && body.type !== "text" && !body.mediaUrl)
             throw badRequest("Media is required");
