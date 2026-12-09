@@ -805,22 +805,24 @@
     --appt-day-text: var(--theme-coffee);
     --appt-calendar-button: var(--theme-cherry);
     --appt-calendar-text: var(--theme-ivory);
-    --appt-add-slot: var(--theme-powder-pink);
-    --appt-add-slot-text: var(--theme-coffee);
-    --appt-available: var(--theme-powder-pink);
+    --appt-add-slot: var(--theme-cherry);
+    --appt-add-slot-text: var(--theme-ivory);
+    --appt-available: var(--theme-blush);
     --appt-booked: var(--theme-vanilla);
+    --seller-muted: var(--theme-coffee);
 }
 :root[data-theme="dark"] .appointment-manager {
-    --appt-schedule: color-mix(in srgb, var(--theme-vanilla) 24%, var(--theme-coffee));
-    --appt-forms: color-mix(in srgb, var(--theme-blush) 24%, var(--theme-coffee));
-    --appt-day-button: color-mix(in srgb, var(--theme-vanilla) 34%, var(--theme-coffee));
+    --appt-schedule: #4c2b24;
+    --appt-forms: #532536;
+    --appt-day-button: #66432f;
     --appt-day-text: var(--theme-ivory);
     --appt-calendar-button: var(--theme-cherry);
     --appt-calendar-text: var(--theme-ivory);
-    --appt-add-slot: color-mix(in srgb, var(--theme-blush) 34%, var(--theme-coffee));
+    --appt-add-slot: var(--theme-cherry);
     --appt-add-slot-text: var(--theme-ivory);
-    --appt-available: color-mix(in srgb, var(--theme-blush) 27%, var(--theme-coffee));
-    --appt-booked: color-mix(in srgb, var(--theme-vanilla) 25%, var(--theme-coffee));
+    --appt-available: #693549;
+    --appt-booked: #65452c;
+    --seller-muted: var(--theme-ivory);
 }
 .appointment-manager .appointment-schedule-card { background: var(--appt-schedule); }
 .appointment-manager .appointment-forms-card { background: var(--appt-forms); }
@@ -846,25 +848,30 @@
 .appointment-manager .appointment-slot-list-booked > .appointment-slot {
     background: var(--appt-booked);
 }
+.appointment-manager .appointment-schedule-card,
+.appointment-manager .appointment-forms-card,
+.appointment-manager .appointment-slot {
+    border-color: var(--theme-accent);
+}
 :root[data-theme="dark"] .appointment-manager .appointment-forms-card .appointment-new-form-button,
 :root[data-theme="dark"] .appointment-manager .appointment-booked-actions > button,
 :root[data-theme="dark"] .appointment-manager .appointment-details-button {
-    background: color-mix(in srgb, var(--theme-cherry) 48%, var(--theme-coffee));
+    background: var(--theme-cherry);
     color: var(--theme-ivory);
 }
 :root[data-theme="dark"] .appointment-manager .appointment-month-view {
-    background: color-mix(in srgb, var(--theme-vanilla) 17%, var(--theme-coffee));
+    background: #4c2b24;
 }
 :root[data-theme="dark"] .appointment-manager .appointment-month-grid > button,
 :root[data-theme="dark"] .appointment-manager .appointment-form-menu summary {
-    background: color-mix(in srgb, var(--theme-vanilla) 30%, var(--theme-coffee));
+    background: #66432f;
     color: var(--theme-ivory);
 }
 :root[data-theme="dark"] .appointment-manager .appointment-month-grid > button.appointment-month-selected {
-    background: color-mix(in srgb, var(--theme-blush) 40%, var(--theme-coffee));
+    background: #693549;
 }
 :root[data-theme="dark"] .appointment-manager .appointment-form-bubble {
-    background: color-mix(in srgb, var(--theme-blush) 31%, var(--theme-coffee));
+    background: #693549;
 }
 :root[data-theme="dark"] .appointment-manager .appointment-slot-actions button,
 :root[data-theme="dark"] .appointment-manager .appointment-form-list button {
@@ -886,7 +893,7 @@
 .appointment-request-reason { overflow-wrap: anywhere; }
 .appointment-cancelled-history { display: grid; gap: 10px; margin-top: 12px; }
 .appointment-cancelled-history > h4 { margin: 0; }
-.appointment-cancelled-history > article { display: grid; gap: 5px; padding: 14px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-card); }
+.appointment-cancelled-history > article { position: relative; display: grid; gap: 5px; padding: 14px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-card); }
 .appointment-cancelled-history > article > span { font-size: 12px; color: var(--theme-muted); }
 .appointment-cancelled-history > article > p { margin: 0; overflow-wrap: anywhere; font-size: 12px; }
 .appointment-reject-dialog { box-sizing: border-box; border: 1px solid var(--theme-border); }
@@ -902,5 +909,5 @@
 .appointment-reject-dialog form > button:disabled { opacity: .55; cursor: wait; }
 .appointment-reject-dialog :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
 :root:not([data-theme="dark"]) .appointment-reject-dialog { background: var(--theme-powder-pink); color: var(--theme-coffee); }
-:root[data-theme="dark"] .appointment-reject-dialog { background: color-mix(in srgb, var(--theme-blush) 24%, var(--theme-coffee)); color: var(--theme-ivory); }
-:root[data-theme="dark"] .appointment-answers { background: color-mix(in srgb, var(--theme-vanilla) 18%, var(--theme-coffee)); }
+:root[data-theme="dark"] .appointment-reject-dialog { background: #532536; color: var(--theme-ivory); }
+:root[data-theme="dark"] .appointment-answers { background: #4c2b24; }

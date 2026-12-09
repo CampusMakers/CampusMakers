@@ -132,10 +132,10 @@ router.get(
         );
         const rows = await many(
             `select id, username, name, image from users
-        where id <> $1 and username is not null
-        and (username ilike $2 or name ilike $2)
-        order by username limit $3`,
-            [req.user.id, `%${term}%`, req.data.query.limit]
+        where username is not null
+        and (username ilike $1 or name ilike $1)
+        order by username limit $2`,
+            [`%${term}%`, req.data.query.limit]
         );
         res.json({ data: rows });
     }

@@ -1,5 +1,6 @@
 const KEY = "campus-makers-login-return";
 let pending = null;
+let pendingRequest = null;
 const safeRoute = (value) =>
     typeof value === "string" &&
     /^#[a-z]/i.test(value) &&
@@ -10,20 +11,24 @@ export function requestLogin(
     action = "continue",
     resume = false
 ) {
-    if (
-        !window.confirm(
-            `Please log in to ${action}. Go to login?`
-        )
-    )
-        return false;
-    pending = { from: safeRoute(window.location.hash), resume };
+    pendingRequest = { action, from: safeRoute(window.location.hash), resume };
+    window.dispatchEvent(new CustomEvent("campus-makers-login-request", { detail: { action } }));
+    return false;
+}
+export function cancelLoginRequest() {
+    pendingRequest = null;
+}
+export function confirmLoginRequest() {
+    if (!pendingRequest) return false;
+    pending = { from: pendingRequest.from, resume: pendingRequest.resume };
+    pendingRequest = null;
     try {
         sessionStorage.setItem(KEY, JSON.stringify(pending));
     } catch {
         /* In-memory fallback. */
     }
     window.location.hash = "login";
-    return false;
+    return true;
 }
 function read() {
     try {
