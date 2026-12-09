@@ -1,3 +1,5 @@
+import CalendarFilter from "../../components/CalendarFilter";
+import EventLinks from "../../components/EventLinks";
 import MediaCarousel from "../../components/MediaCarousel";
 import ImageLightbox from "../../components/ImageLightbox";
 import PublicAppointments from "../PublicAppointments";
@@ -527,7 +529,8 @@ function EventStatusBadge({ post }) {
 export function PostCard({
     post,
     onOpenPost,
-    onOpenSeller
+    onOpenSeller,
+    bookmark
 }) {
     const isListing = post.type === "listing";
     const isEvent = Boolean(post.is_event);
@@ -555,6 +558,7 @@ export function PostCard({
                 }
             }}>
             <div className="explore-card-body">
+                {bookmark}
                 {post.moderationStatus === "pending" && !post.isDraft && (
                     <small className="explore-review-status">
                         Pending approval · visible to collaborators
@@ -674,7 +678,6 @@ export function ExplorePage({
     const [searchFocused, setSearchFocused] = useState(false);
     const [searchTab, setSearchTab] = useState("creators");
     const [profiles, setProfiles] = useState([]);
-    const [filterOpen, setFilterOpen] = useState(false);
     const [activeFilter, setActiveFilter] =
         useState("All posts");
     useEffect(() => {
@@ -881,41 +884,7 @@ export function ExplorePage({
                         )
                     ) : (
                         <>
-                            <div className="explore-filter-row">
-                                <button
-                                    className="explore-filter-button"
-                                    aria-expanded={filterOpen}
-                                    onClick={() =>
-                                        setFilterOpen(
-                                            !filterOpen
-                                        )
-                                    }>
-                                    Filter
-                                </button>
-                            </div>
-                            {filterOpen && (
-                                <div className="explore-filter-panel">
-                                    {[
-                                        "All posts",
-                                        "Photos",
-                                        "Videos",
-                                        "Text",
-                                        "Events",
-                                        "Products"
-                                    ].map((filter) => (
-                                        <button
-                                            className={`explore-filter-option${activeFilter === filter ? " selected" : ""}`}
-                                            key={filter}
-                                            onClick={() =>
-                                                setActiveFilter(
-                                                    filter
-                                                )
-                                            }>
-                                            {filter}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                            <div className="explore-filter-row"><CalendarFilter label="Explore" value={activeFilter} onChange={setActiveFilter} options={["All posts", "Photos", "Videos", "Text", "Events", "Products"].map(label => [label, label])} /></div>
                             {renderPostResults(
                                 "No posts or products match your search."
                             )}
@@ -924,38 +893,8 @@ export function ExplorePage({
                 </section>
             ) : (
                 <>
-                    <div className="explore-filter-row">
-                        <button
-                            className="explore-filter-button"
-                            aria-expanded={filterOpen}
-                            onClick={() =>
-                                setFilterOpen(!filterOpen)
-                            }>
-                            Filter
-                        </button>
-                    </div>
-                    {filterOpen && (
-                        <div className="explore-filter-panel">
-                            {[
-                                "All posts",
-                                "Photos",
-                                "Videos",
-                                "Text",
-                                "Events",
-                                "Products"
-                            ].map((filter) => (
-                                <button
-                                    className={`explore-filter-option${activeFilter === filter ? " selected" : ""}`}
-                                    key={filter}
-                                    onClick={() =>
-                                        setActiveFilter(filter)
-                                    }>
-                                    {filter}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                    {renderPostResults(
+                    <div className="explore-filter-row"><CalendarFilter label="Explore" value={activeFilter} onChange={setActiveFilter} options={["All posts", "Photos", "Videos", "Text", "Events", "Products"].map(label => [label, label])} /></div>
+                            {renderPostResults(
                         "No posts match your search."
                     )}
                 </>
@@ -1144,7 +1083,7 @@ export function PostDetail({
                     )}
                 {post.is_event && (
                     <div className="event-details-heading event-details-banner">
-                        <h2>{post.event_title}</h2>
+                        <h2><span className="event-detail-indicator" role="img" aria-label="Event">!</span>{post.event_title}</h2>
                         <p>
                             {post.event_location} ·{" "}
                             {formatScheduledTime(
@@ -1166,7 +1105,8 @@ export function PostDetail({
                         />
                     </div>
                 )}
-                <PostAuthors
+                <EventLinks events={post.relatedEvents || (post.is_event ? [post] : [])} />
+                    <PostAuthors
                     post={post}
                     onOpenSeller={onOpenSeller}
                     expanded
@@ -1845,12 +1785,6 @@ export function SellerProfilePage({
                                             )}
                                             <SalePrice
                                                 item={listing}
-                                            />
-                                            <SaveButton
-                                                item={listing}
-                                                viewerId={
-                                                    viewerId
-                                                }
                                             />
                                             <h4>
                                                 {listing.name}

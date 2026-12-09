@@ -1,3 +1,5 @@
+import DismissItem, { DismissNotice } from "../components/DismissItem";
+import { useDismissedItems } from "../services/useDismissedItems";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -654,9 +656,11 @@ function AppointmentQuestionEditor({
 export default function SellerAppointmentManager({
     user,
     eventContext = null,
-    onSlotsCreated
+    onSlotsCreated,
+    initialDay,
+    initialAppointmentId
 }) {
-    const [day, setDay] = useState(() => dateKey(new Date()));
+    const [day, setDay] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(initialDay || "") ? initialDay : dateKey(new Date()));
     const [storedPreferences, setPreferences] = useState(
         DEFAULT_PREFERENCES
     );
@@ -752,7 +756,7 @@ export default function SellerAppointmentManager({
     const [editor, setEditor] = useState(null);
     const [draft, setDraft] = useState(null);
     const [formReturn, setFormReturn] = useState(null);
-    const [details, setDetails] = useState(null);
+    const [details, setDetails] = useState(initialAppointmentId || null);
     const [rejecting, setRejecting] = useState(null);
     const [rejectionReason, setRejectionReason] = useState("");
     const [canceling, setCanceling] = useState(null);
@@ -851,9 +855,10 @@ export default function SellerAppointmentManager({
         };
     }, [day, items]);
 
-    const booked = visibleSlots.filter((item) => item.buyer);
+    const dismissed = useDismissedItems(user?.id, "seller-appointments");
+    const booked = visibleSlots.filter((item) => item.buyer && !dismissed.isHidden(item));
     const available = visibleSlots.filter(
-        (item) => !item.buyer
+        (item) => !item.buyer && !dismissed.isHidden(item)
     );
     const savedForms = preferences.forms.filter(
         (form) => form.savedForLater !== false
@@ -1880,6 +1885,7 @@ export default function SellerAppointmentManager({
                                         <article
                                             className="appointment-slot"
                                             key={item.id}>
+                                            <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
                                                     {timeLabel(
@@ -1980,6 +1986,7 @@ export default function SellerAppointmentManager({
                                 </p>
                             )}
 
+                            <DismissNotice state={dismissed} />
                             <h4 className="appointment-group-title">
                                 Booked
                             </h4>
@@ -1989,6 +1996,7 @@ export default function SellerAppointmentManager({
                                         <article
                                             className="appointment-slot"
                                             key={item.id}>
+                                            <DismissItem item={item} onDismiss={dismissed.dismiss} label={`appointment ${item.title}`} />
                                             <div className="appointment-slot-time">
                                                 <strong>
                                                     {timeLabel(

@@ -59,3 +59,6 @@
 .product-cart-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px; border: 1px solid var(--theme-border); border-radius: 9px; background: var(--theme-card); }
 .product-cart-notice p { margin: 0; color: var(--theme-accent); font-size: 12px; }
 .product-cart-notice button { flex: none; border: 1px solid var(--theme-border); background: transparent; color: var(--theme-accent); padding: 8px; border-radius: 8px; font-size: 12px; }
+
+.product-detail-card {position:relative;}
+.product-detail-card > .product-creator {padding-right:58px;}

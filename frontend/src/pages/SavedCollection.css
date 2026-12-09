@@ -47,3 +47,209 @@
     font-weight: 700;
     color: var(--collection-accent);
 }
+
+.saved-text-post {
+    min-width: 0;
+}
+.saved-text-post > .explore-card {
+    display: block;
+    margin: 0;
+    height: 100%;
+}
+.saved-text-post
+    .explore-card-body
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 52px;
+}
+.saved-text-post .explore-card-body {
+    min-height: 70px;
+}
+
+/* Saved items always expose their unsave action, including on desktop. */
+.saved-collection .explore-card-body > .save-control {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.saved-workspace {
+    min-width: 0;
+}
+.saved-create-folder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 20px;
+    padding: 10px 16px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-card);
+    color: var(--theme-accent);
+    font: inherit;
+    font-size: 13px;
+}
+.saved-create-folder > span {
+    font-size: 20px;
+    line-height: 1;
+}
+.saved-folder-tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: 100%;
+    padding: 10px 3px 0;
+    overflow-x: auto;
+}
+.saved-folder-tabs > button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    max-width: 180px;
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 13px 12px 10px;
+    border: 1px solid var(--theme-border);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--theme-card);
+    color: var(--theme-muted);
+    font: inherit;
+    font-size: 12px;
+}
+.saved-folder-tabs > button::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: 10px;
+    width: 32px;
+    height: 8px;
+    border: 1px solid var(--theme-border);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+    background: inherit;
+}
+.saved-folder-tabs > button[aria-selected="true"] {
+    background: var(--theme-panel);
+    color: var(--theme-text);
+    font-weight: 600;
+}
+.saved-folder-tabs > button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.saved-folder-tabs > button svg {
+    flex-shrink: 0;
+}
+.saved-folder-tabs small {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--theme-card);
+    font-size: 10px;
+    color: var(--theme-accent);
+}
+.saved-workspace .saved-items-panel {
+    min-width: 0;
+    min-height: 260px;
+    border-radius: 0 16px 16px 16px;
+}
+.saved-panel-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+}
+.saved-delete-folder {
+    border: 0;
+    background: transparent;
+    color: var(--theme-accent);
+    font: inherit;
+    font-size: 11px;
+    padding: 8px 0;
+    text-decoration: underline;
+}
+.saved-workspace .saved-items-grid {
+    align-items: start;
+    gap: 12px;
+}
+.saved-item-entry {
+    min-width: 0;
+}
+.saved-post-preview > .explore-card,
+.saved-text-post > .explore-card {
+    display: block;
+    margin: 0;
+    height: auto;
+}
+.saved-folder-form {
+    display: grid;
+    gap: 12px;
+    color: var(--theme-text);
+    font-size: 13px;
+}
+.saved-folder-form input {
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-card);
+    font: inherit;
+}
+.saved-folder-form > button {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--theme-accent);
+    border-radius: 12px;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
+    font: inherit;
+}
+.saved-folder-form button:disabled,
+.saved-create-folder:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+.saved-listing-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+.saved-collection
+    .saved-post-preview
+    .explore-card-body
+    > :is(
+        .explore-creator-link,
+        .explore-authors,
+        .admin-card-bar,
+        .event-card-bar
+    ) {
+    padding-right: 52px;
+}
+
+.saved-show-all {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin-bottom: 6px;
+    padding: 8px 0;
+    background: transparent;
+    border: 0;
+    color: var(--theme-accent);
+    font: inherit;
+    font-size: 13px;
+}

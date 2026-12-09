@@ -21,7 +21,8 @@
 .home-panel {
     margin-top: 20px;
     padding: 16px;
-    background: var(--theme-panel);
+    background: var(--theme-blush-surface);
+    color: var(--theme-blush-text);
     border: 1px solid var(--theme-border);
     border-radius: 16px;
 }
@@ -216,3 +217,5 @@
 .home-followed-creators + .home-login-link {
     margin-top: 12px;
 }
+
+.home-product-card {position:relative;}

@@ -572,14 +572,23 @@ form.map-sheet .map-actions {
 }
 
 .map-calendar-link {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
     margin-top: 10px;
-    padding: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-card);
     color: var(--theme-accent);
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     text-align: center;
+    text-decoration: none;
 }
+.map-calendar-link:hover { background: #ebddc5; border-color: #a36500; }
+.map-calendar-link:focus-visible { outline: 2px solid #cc8000; outline-offset: 2px; }
 
 /* SMALL SCREENS */
 
@@ -606,3 +615,17 @@ form.map-sheet .map-actions {
         transition: none;
     }
 }
+
+.map-unplaced-list {margin-top:12px;padding:14px;background:#fff8eb;border:1px solid #dfcbb0;border-radius:14px;color:#704b18;font-size:12px;}
+.map-unplaced-list summary {cursor:pointer;padding:6px 0;}
+.map-unplaced-list button {display:block;width:100%;padding:12px 0;text-align:left;background:transparent;border:0;border-top:1px solid #dfcbb0;color:#704b18;}
+.map-unplaced-list button span {display:block;margin-top:4px;color:#69533d;}
+
+.map-toolbar {display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;}
+.map-location-search {flex:1;min-width:200px;}
+.map-search-label {display:block;margin-bottom:6px;font-size:12px;color:#704b18;}
+.map-location-search > .map-location-input-row {display:flex;gap:8px;}
+.map-location-search input {min-width:0;width:100%;min-height:44px;padding:10px 12px;border:1px solid #dfcbb0;border-radius:12px;background:#fff8eb;color:#3d2c1e;font:inherit;font-size:13px;}
+.map-location-search button,.map-search-status button {border:1px solid #d4b98e;border-radius:10px;background:#fff8eb;color:#80501a;padding:9px 13px;font:inherit;font-size:12px;}
+.map-location-search button:hover,.map-search-status button:hover {background:#ebddc5;}
+.map-search-status {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#69533d;}

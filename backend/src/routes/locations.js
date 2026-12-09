@@ -1,3 +1,4 @@
+import { geocode } from "../lib/geocode.js";
 import { Router } from "express";
 import { z } from "zod";
 import { many, one } from "../db/pool.js";
@@ -40,6 +41,11 @@ router.get(
         res.json({ data: await located(rows) });
     }
 );
+
+router.get("/search", validate({ query: z.object({ q: z.string().trim().min(2).max(200) }) }), async (req, res) => {
+    const location = await geocode({ q: req.data.query.q }, { deadline: Date.now() + 8000 });
+    res.json({ data: location });
+});
 
 router.get("/:id", validate({ params: idParam }), async (req, res) => {
     const location = await one(`select ${columns} from locations where id = $1`, [req.data.params.id]);

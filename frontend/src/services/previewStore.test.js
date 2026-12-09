@@ -247,3 +247,11 @@ test("server failures are reported rather than storing posts only in the browser
     );
     assert.equal(memory.size, 0);
 });
+
+test("event linking accepts string IDs from the composer", async () => {
+    const { data: post, error } = await previewStore.from("maker_posts").insert({ is_event: true, event_title: "Campus fair", event_status: "Upcoming", event_starts_at: "2999-01-01T12:00:00Z" }).select().single();
+    assert.equal(error, null);
+    const linked = await previewStore.rpc("update_maker_event", { p_id: String(post.id), p_changes: { event_posts: ["42"] } });
+    assert.equal(linked.error, null);
+    assert.deepEqual(linked.data.event_posts, ["42"]);
+});

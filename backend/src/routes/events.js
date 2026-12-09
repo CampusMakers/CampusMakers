@@ -213,7 +213,7 @@ router.get(
                 : "e.starts_at asc";
         const rows = await many(
             `${select} ${whereClause(conditions)}
-             order by ${order}
+             order by ${order}, e.id asc
              limit ${params.add(query.limit)} offset ${params.add(query.offset)}`,
             params.values
         );

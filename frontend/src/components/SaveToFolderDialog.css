@@ -1,0 +1,72 @@
+.save-destination-form {
+    display: grid;
+    gap: 12px;
+    color: var(--theme-text);
+    font-size: 13px;
+}
+.save-destination-form > p {
+    margin: 0;
+    color: var(--theme-muted);
+    line-height: 1.5;
+}
+.save-destination-form fieldset {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-height: 45dvh;
+    overflow-y: auto;
+}
+.save-destination-form legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--theme-muted);
+}
+.save-destination-form label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.save-destination-form label:has(input:checked) {
+    border-color: var(--theme-accent);
+}
+.save-destination-form input[type="radio"] {
+    accent-color: var(--theme-accent);
+    flex-shrink: 0;
+}
+.save-destination-form .save-folder-name {
+    display: grid;
+    background: transparent;
+    padding: 0;
+    border: 0;
+}
+.save-folder-name input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-card);
+    font: inherit;
+}
+.save-destination-form > button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--theme-accent);
+    color: var(--theme-accent-text);
+    font: inherit;
+}
+.save-destination-form button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}

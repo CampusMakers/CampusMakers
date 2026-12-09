@@ -1,3 +1,6 @@
+import DraftsDialog from "../components/DraftsDialog";
+import DismissItem, { DismissNotice } from "../components/DismissItem";
+import { useDismissedItems } from "../services/useDismissedItems";
 import { goBack } from "../services/navigation";
 import { useNavigationView } from "../services/useNavigationView";
 import SalePrice from "../components/SalePrice";
@@ -82,13 +85,15 @@ function Profile({
     setMyListings,
     sellerVerified = false,
     initialConversation = null,
-    joinedEvents = [],
+    joinedEvents: allJoinedEvents = [],
     hostedEvents = [],
     onLeaveEvent,
     onOpenEvent,
     cartCount = 0,
     onOpenCart
 }) {
+    const dismissedEvents = useDismissedItems(user?.id, "joined-events");
+    const joinedEvents = allJoinedEvents.filter(event => !dismissedEvents.isHidden(event));
     const isGuest = !user;
     const goToLogin = () => {
         requestLogin("access your account");
@@ -151,6 +156,9 @@ function Profile({
         false
     );
     const [showPostDrafts, setShowPostDrafts] = useState(false);
+    const [showListingDrafts, setShowListingDrafts] = useState(false);
+    const listingDrafts = myListings.filter(listing => listing.isDraft || listing.status === "Draft");
+    const publishedListings = myListings.filter(listing => !listing.isDraft && listing.status !== "Draft");
     const [postDrafts, setPostDrafts] = useState([]);
     const [draftsError, setDraftsError] = useState("");
     useEffect(() => {
@@ -278,6 +286,7 @@ function Profile({
     };
 
     const openEditListing = (listing) => {
+        setShowListingDrafts(false);
         setEditingListing(listing);
         setNotice("");
         setShowListingForm(true);
@@ -1228,12 +1237,7 @@ function Profile({
                                     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z" /></svg> Drafts
                                 </button>
                                 {showPostDrafts && (
-                                    <div className="profile-drafts-backdrop" onClick={() => setShowPostDrafts(false)}>
-                                        <section className="profile-drafts-dialog seller-panel" role="dialog" aria-modal="true" aria-label="Post drafts" onClick={(event) => event.stopPropagation()}>
-                                            <div className="profile-panel-heading">
-                                                <h3>Drafts</h3>
-                                                <button type="button" aria-label="Close drafts" onClick={() => setShowPostDrafts(false)}>×</button>
-                                            </div>
+                                    <DraftsDialog label="Post drafts" onClose={() => setShowPostDrafts(false)}>
                                             {draftsError ? <p role="alert">{draftsError}</p> : postDrafts.length ? (
                                                 <div className="profile-post-feed">
                                                     {[0, 1].map((column) => (
@@ -1256,8 +1260,7 @@ function Profile({
                                                     ))}
                                                 </div>
                                             ) : <p className="seller-empty-state">No drafts yet.</p>}
-                                        </section>
-                                    </div>
+                                    </DraftsDialog>
                                 )}
                                 {postsError ? (
                                     <p role="alert">
@@ -1392,7 +1395,7 @@ function Profile({
                                     <h3>Your Listings</h3>
 
                                     <span className="profile-count">
-                                        {myListings.length}{" "}
+                                        {publishedListings.length}{" "}
                                         items
                                     </span>
                                 </div>
@@ -1408,8 +1411,19 @@ function Profile({
                                     + Add Listing
                                 </button>
 
+                                <button type="button" className="profile-action-button profile-drafts-button seller-section-action" onClick={() => setShowListingDrafts(true)}>
+                                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z" /></svg> Drafts
+                                </button>
+                                {showListingDrafts && <DraftsDialog label="Listing drafts" onClose={() => setShowListingDrafts(false)}>
+                                    {listingDrafts.length ? <div className="profile-listings-grid">{listingDrafts.map(listing => <article key={listing.id} className="profile-listing-card profile-listing-openable" role="link" tabIndex={0} aria-label={`Edit draft ${listing.name || "Untitled listing"}`} onClick={() => openEditListing(listing)} onKeyDown={event => { if (event.target === event.currentTarget && ["Enter", " "].includes(event.key)) { event.preventDefault(); openEditListing(listing); } }}>
+                                        <div onClick={event => event.stopPropagation()}><ListingGallery images={listing.images} productName={listing.name} /></div>
+                                        <h4>{listing.name || "Untitled listing"}</h4><p>${Number(listing.price || 0).toFixed(2)}</p><span>Draft</span>
+                                        <div className="profile-listing-management" onClick={event => event.stopPropagation()}><button type="button" onClick={() => openEditListing(listing)}>Edit Listing</button><button type="button" className="profile-post-menu-delete" onClick={() => deleteListing(listing)}>Delete Listing</button></div>
+                                    </article>)}</div> : <p className="seller-empty-state">No drafts yet.</p>}
+                                </DraftsDialog>}
+
                                 <div className="profile-listings-grid">
-                                    {myListings.map(
+                                    {publishedListings.map(
                                         (listing) => (
                                             <article
                                                 className={`profile-listing-card${!listing.isDraft && onOpenListing ? " profile-listing-openable" : ""}`}
@@ -1513,7 +1527,7 @@ function Profile({
                                     )}
                                 </div>
 
-                                {myListings.length === 0 && (
+                                {publishedListings.length === 0 && (
                                     <p className="seller-empty-state">
                                         No listings yet. Click +
                                         Add Listing to get
@@ -1556,6 +1570,7 @@ function Profile({
                         activeTab === "Events" && (
                             <section className="profile-events-section">
                                 <h3>My Joined Events</h3>
+                                <DismissNotice state={dismissedEvents} />
 
                                 {joinedEvents.length === 0 ? (
                                     <p className="profile-events-empty">
@@ -1571,6 +1586,7 @@ function Profile({
                                                     key={
                                                         event.id
                                                     }>
+                                                    <DismissItem item={event} onDismiss={dismissedEvents.dismiss} label={`event ${event.event_title || "Campus Event"}`} />
                                                     <h4>
                                                         {event.event_title ||
                                                             "Campus Event"}
@@ -1632,7 +1648,7 @@ function Profile({
                     {/* BUYER: SAVED */}
                     {mode === "buyer" &&
                         activeTab === "Saved" && (
-                            <SavedCollection />
+                            <SavedCollection key={user?.id || "guest"} userId={user?.id} />
                         )}
                 </>
             )}

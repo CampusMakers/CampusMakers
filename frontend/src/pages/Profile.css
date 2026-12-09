@@ -558,7 +558,10 @@
 }
 .profile-drafts-backdrop {
     position: fixed;
-    inset: 0;
+    inset: 0 auto 0 50%;
+    width: min(100%, 480px);
+    transform: translateX(-50%);
+    box-sizing: border-box;
     z-index: 1000;
     display: grid;
     place-items: center;
@@ -566,8 +569,13 @@
     background: color-mix(in srgb, var(--theme-coffee) 65%, transparent);
 }
 .profile-drafts-dialog {
-    width: min(760px, 100%);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
     max-height: min(85vh, 900px);
+    max-height: min(85dvh, 900px);
     overflow: auto;
     padding: 18px;
     border-radius: 18px;

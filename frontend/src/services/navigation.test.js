@@ -20,8 +20,9 @@ function fakeBrowser(hash = "#home") {
             get state() {
                 return entries[index].state;
             },
-            replaceState(state) {
+            replaceState(state, title, hash) {
                 entries[index].state = state;
+                if (hash) entries[index].hash = hash;
             },
             pushState(state) {
                 entries.splice(index + 1);
@@ -105,4 +106,19 @@ test("profile subpages restore the previous view and selected tab", () => {
         browser.history.state.profileView.selectedTab,
         "Saved"
     );
+});
+
+test("returning from Explore restores the calendar date and filter without adding date-selection history", () => {
+    const browser = fakeBrowser("#home");
+    const nav = createNavigation(browser);
+    browser.visit("#calendar");
+    nav.replaceRoute("calendar?date=2027-03-14&filter=events");
+    browser.visit("#explore/post-42?from=calendar");
+    nav.back();
+    assert.equal(browser.location.hash, "#calendar?date=2027-03-14&filter=events");
+    browser.history.forward();
+    nav.back();
+    assert.equal(browser.location.hash, "#calendar?date=2027-03-14&filter=events");
+    nav.back();
+    assert.equal(browser.location.hash, "#home");
 });

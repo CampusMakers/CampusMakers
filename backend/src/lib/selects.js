@@ -143,6 +143,8 @@ export const eventSelect = (params, viewerId) => {
         e.rejection_count as "rejectionCount", e.rejection_reason as "rejectionReason", e.rejection_description as "rejectionDescription",
         e.moderation_status as "moderationStatus",
         e.title,
+        (select po.id from posts po where po.metadata->>'event_id'=e.id::text
+            and po.moderation_status='approved' order by po.id limit 1) as "postId",
         e.description,
         e.starts_at as "startsAt",
         e.ends_at as "endsAt",

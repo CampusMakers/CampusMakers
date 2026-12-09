@@ -475,7 +475,8 @@
     margin-top: 12px;
 }
 
-.calendar-event-actions button {
+.calendar-event-actions button,
+.calendar-event-actions a {
     flex: 1;
     min-width: 100px;
     padding: 10px 12px;
@@ -486,6 +487,7 @@
     cursor: pointer;
 }
 
+.calendar-event-actions a {display:inline-flex;align-items:center;justify-content:center;min-height:40px;text-decoration:none;text-align:center;}
 .calendar-event-view {
     border: 1px solid var(--theme-border);
     background: var(--theme-card);
@@ -563,3 +565,84 @@
 .calendar-event-join[aria-pressed="true"]:hover {
     background: var(--theme-card);
 }
+
+.calendar-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.calendar-filter {
+    position: relative;
+    max-width: 100%;
+    color: #704b18;
+    font-size: 13px;
+    z-index: 5;
+}
+.calendar-filter summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid #dfcbb0;
+    border-radius: 24px;
+    background: #fff8eb;
+    cursor: pointer;
+    list-style: none;
+}
+.calendar-filter summary::-webkit-details-marker { display: none; }
+.calendar-filter summary:hover, .calendar-filter[open] summary { background: #faf2e3; border-color: #a36500; }
+.calendar-filter summary:focus-visible { outline: 2px solid #cc8000; outline-offset: 3px; }
+.calendar-filter svg { width: 18px; height: 18px; flex-shrink: 0; }
+.calendar-filter-label { color: #8d7356; }
+.calendar-filter-value { color: #3d2c1e; overflow-wrap: anywhere; }
+.calendar-filter-chevron { margin-left: auto; transition: transform .15s ease; }
+.calendar-filter[open] .calendar-filter-chevron { transform: rotate(180deg); }
+.calendar-filter-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: max-content;
+    min-width: 100%;
+    max-width: min(320px, calc(100vw - 48px));
+    padding: 6px;
+    background: #fff8eb;
+    border: 1px solid #dfcbb0;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px #704b1826;
+}
+.calendar-filter-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #69533d;
+    text-align: left;
+    font: inherit;
+}
+.calendar-filter-menu button:hover { background: #faf2e3; color: #704b18; }
+.calendar-filter-menu button[aria-pressed="true"] { background: #ebddc5; color: #704b18; font-weight: 600; }
+.calendar-filter-menu button svg { visibility: hidden; color: #a36500; }
+.calendar-filter-menu button[aria-pressed="true"] svg { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .calendar-filter-chevron { transition: none; } }
+
+.calendar-filter-submenu {margin:2px 6px 6px 16px;padding-left:8px;border-left:1px solid #dfcbb0;}
+.calendar-filter-submenu[hidden] {display:none;}
+.calendar-filter-submenu button {font-size:12px;}
+.calendar-filter-menu .calendar-filter-parent .calendar-submenu-chevron {visibility:visible;transition:transform .15s ease;}
+.calendar-filter-parent[aria-expanded="true"] .calendar-submenu-chevron {transform:rotate(180deg);}
+.calendar-filter-menu .calendar-filter-parent[aria-expanded="true"] {color:#704b18;background:#faf2e3;}
+
+.calendar-appointment-title {color:inherit;text-decoration:none;}
+.calendar-appointment-title:hover {text-decoration:underline;}
+.calendar-appointment-title:focus-visible {outline:2px solid #cc8000;outline-offset:3px;}
+
+.calendar-chip.seller-available,.calendar-project-time.seller-available,.calendar-legend .seller-available {background:#ede2f5;color:#654778;border-color:#d3bce3;}
+.calendar-chip.seller-booked,.calendar-project-time.seller-booked,.calendar-legend .seller-booked {background:#dceaf8;color:#305d81;border-color:#afcbe2;}
+.calendar-chip.personal-booking,.calendar-project-time.personal-booking,.calendar-legend .personal-booking {background:#e2eddb;color:#446334;border-color:#bfd2b1;}
+.calendar-chip.followed-availability,.calendar-project-time.followed-availability {background:#f7e7d5;color:#80501a;border-color:#dfcbb0;}
+.calendar-legend {display:flex;flex-wrap:wrap;gap:6px;}
+.calendar-legend span {border:1px solid;border-radius:14px;padding:5px 8px;font-size:10px;}
+.seller-appointment-details {padding:16px 12px;}

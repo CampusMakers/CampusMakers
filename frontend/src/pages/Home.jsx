@@ -45,6 +45,7 @@ function ProductCard({ product, onOpen }) {
 }
 
 export default function Home({
+    hasUnseenNotifications = false,
     posts,
     listings = [],
     listingsLoading = false,
@@ -103,6 +104,7 @@ export default function Home({
             <section
                 className="home-intro"
                 aria-labelledby="home-title">
+                <a href="#notifications" className="notification-bell" aria-label={hasUnseenNotifications ? "Notifications, new updates" : "Notifications"}>{hasUnseenNotifications && <span className="notification-unread-dot" aria-hidden="true" />}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg></a>
                 <h2 id="home-title">
                     {user ? (
                         <>

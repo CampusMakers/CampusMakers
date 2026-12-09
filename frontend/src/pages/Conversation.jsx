@@ -1,3 +1,4 @@
+import { submitMessageOnEnter } from "../services/messageComposer";
 import { useEffect, useRef, useState } from "react";
 import {
     getConversation,
@@ -110,7 +111,7 @@ export default function Conversation({ username, onBack }) {
 
         const content = draft.trim();
 
-        if (!content || sending) return;
+        if (!content || sending || loading || error) return;
 
         if (content.length > 4000) {
             setActionError(
@@ -339,6 +340,7 @@ export default function Conversation({ username, onBack }) {
                 className="conversation-composer"
                 onSubmit={handleSend}>
                 <textarea
+                    onKeyDown={submitMessageOnEnter}
                     value={draft}
                     onChange={(event) =>
                         setDraft(event.target.value)

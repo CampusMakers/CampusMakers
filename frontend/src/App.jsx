@@ -1,3 +1,8 @@
+import { composerEvents } from "./services/composerEvents";
+import SellerAppointmentManager from "./pages/SellerAppointmentManager";
+import BuyerAppointments from "./pages/BuyerAppointments";
+import Notifications from "./pages/Notifications";
+import { useNotifications } from "./services/useNotifications";
 import { goBack } from "./services/navigation";
 import { requestLogin } from "./services/loginFlow";
 import {
@@ -100,6 +105,9 @@ const currentPage = () => {
         .toLowerCase()
         .split(/[/?]/)[0];
     if (!slug) return "Home";
+    if (slug === "seller-appointment") return "SellerAppointmentDetails";
+    if (slug === "booking") return "BookingDetails";
+    if (slug === "notifications") return "Notifications";
     if (slug === "login") return "Login";
     if (slug === "cart") return "Cart";
     if (slug === "checkout") return "Checkout";
@@ -159,6 +167,7 @@ function App() {
         return () => window.removeEventListener("campus-makers-theme-change", syncTheme);
     }, []);
     const { user, loading } = usePreviewUser();
+    const activity = useNotifications(user?.id);
     useEffect(() => {
         const guardLoginLink = (event) => {
             const link = event.target.closest?.(
@@ -454,16 +463,7 @@ function App() {
     const joinedEvents = realEvents.filter((event) =>
         joinedEventIds.includes(event.id)
     );
-    const hostedEvents = user?.id
-        ? realEvents.filter(
-              (event) =>
-                  event.seller_id === user.id ||
-                  (event.collaborator_profiles || []).some(
-                      (profile) =>
-                          String(profile.id) === String(user.id)
-                  )
-          )
-        : [];
+    const hostedEvents = composerEvents(publishedPosts, user);
 
     const joinEvent = (id) => {
         if (!user?.id) {
@@ -665,7 +665,11 @@ function App() {
             ...publishedPosts.filter(
                 (post) => user && post.seller_id === user.id
             )
-        ].find((post) => post.id === selectedPostId);
+        ].map(post => ({ ...post, relatedEvents: realEvents.filter(event =>
+            event.id === post.id || (post.type === "listing"
+                ? (event.event_listings || []).some(item => String(item.id).replace(/^listing-/, "") === String(post.id).replace(/^listing-/, ""))
+                : (event.event_posts || []).some(id => String(id).replace(/^post-/, "") === String(post.id).replace(/^post-/, "")))
+        ) })).find((post) => post.id === selectedPostId);
     // R04: Open the existing event details screen, preserving the source
     // so Back returns to Calendar or Profile.
     const openEvent = (id, from = "calendar") => {
@@ -786,8 +790,12 @@ function App() {
                         onBack={() => goBack("cart")}
                     />
                 )}
+                {page === "SellerAppointmentDetails" && <section className="seller-appointment-details"><button className="profile-section-button" onClick={() => goBack("calendar")}>← Back</button>{loading ? <p role="status">Loading appointments…</p> : user?.sellerVerified ? <SellerAppointmentManager key={window.location.hash} user={user} initialDay={new URLSearchParams(window.location.hash.split("?")[1]).get("date")} initialAppointmentId={window.location.hash.split("?")[0].split("/")[1]} /> : <p>Sign in to your seller account to view your appointments.</p>}</section>}
+                {page === "BookingDetails" && <BuyerAppointments key={`${window.location.hash}:${user?.id || "guest"}`} bookingId={window.location.hash.split("?")[0].split("/")[1]} onBack={() => goBack("calendar")} />}
+                {page === "Notifications" && <Notifications user={user} {...activity} />}
                 {page === "Home" && (
                     <Home
+                        hasUnseenNotifications={activity.hasUnseenNotifications}
                         posts={allPosts}
                         listings={allListings}
                         listingsLoading={publicListingsLoading}
@@ -974,7 +982,7 @@ function App() {
                 )}
                 {page === "Map" && <MapPage />}
                 {page === "Calendar" && (
-                    <CalendarPage user={user} />
+                    <CalendarPage key={user?.id || "guest"} user={user} />
                 )}
                 {page === "Profile" && !loading && (
                     <Profile
@@ -1069,6 +1077,7 @@ function App() {
                             page === item ? "page" : undefined
                         }>
                         <Icon name={item} theme={theme} />
+                        {item === "Profile" && activity.unreadMessages > 0 && <span className="nav-unread-dot" role="status" aria-label="Unread messages" />}
                     </a>
                 ))}
             </nav>

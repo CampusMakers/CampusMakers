@@ -1,3 +1,5 @@
+import savedFolders from "./savedFolders.js";
+import notifications from "./notifications.js";
 import appointments from "./appointments.js";
 import savedPosts from "./savedPosts.js";
 import listingActivity from "./listingActivity.js";
@@ -33,6 +35,7 @@ const router = Router();
 router.use("/admin", admin);
 router.use("/appointments", appointments);
 
+router.use("/notifications", notifications);
 router.use("/health", health);
 router.use("/users", users);
 router.use("/follows", follows);
@@ -46,6 +49,7 @@ router.use("/listings/:listingId/activity", listingActivity);
 router.use("/listings", listings);
 router.use("/saved-listings", savedListings);
 router.use("/saved-posts", savedPosts);
+router.use("/saved-folders", savedFolders);
 router.use("/uploads", uploads);
 router.use("/orders", orderFulfillment);
 router.use("/orders", orders);

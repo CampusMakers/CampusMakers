@@ -138,6 +138,9 @@ function PostTypeMenu({
                             role="menuitemradio"
                             aria-checked={value === option}
                             disabled={disabled}
+                            // Keep Safari from blurring the focused option and closing
+                            // the menu before the tapped option receives its click.
+                            onPointerDown={(event) => event.preventDefault()}
                             onClick={() => {
                                 onChange(option);
                                 setOpen(false);
@@ -828,7 +831,7 @@ export function PostComposer({
                     const linked = await previewStore.rpc(
                         "update_maker_event",
                         {
-                            p_id: Number(eventId),
+                            p_id: eventId,
                             p_changes: {
                                 event_posts: [
                                     ...currentLinks,
@@ -1904,6 +1907,7 @@ export function PostComposer({
                                 {activeHostedEvents.map((event) => (
                                         <option key={event.id} value={event.id}>
                                             {event.event_title || "Untitled event"}
+                                            {event.moderationStatus === "pending" ? " (Pending approval)" : ""}
                                             {event.event_location
                                                 ? ` · ${event.event_location}`
                                                 : ""}
@@ -1911,7 +1915,7 @@ export function PostComposer({
                                     ))}
                             </select>
                             {!activeHostedEvents.length && (
-                                <small>You are not hosting an event yet.</small>
+                                <small>No active events available. Create an event first, or ask its host to add you as a collaborator.</small>
                             )}
                         </label>
                     )}

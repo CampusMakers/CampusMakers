@@ -1,6 +1,6 @@
 import { before, after, afterEach, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
@@ -59,6 +59,8 @@ before(async () => {
         "document",
         "navigator",
         "HTMLElement",
+        "HTMLInputElement",
+        "HTMLTextAreaElement",
         "Element",
         "Node",
         "MutationObserver",
@@ -76,6 +78,7 @@ before(async () => {
         });
     }
     dom.window.scrollTo = () => {};
+    dom.window.HTMLElement.prototype.scrollTo = () => {};
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     ({ render, screen, within, cleanup } =
         await import("@testing-library/react"));
@@ -153,7 +156,7 @@ test("buyer opens the same published listing from Explore and sees its product d
         name: "Explore page"
     });
     await user.click(
-        within(explore).getByRole("button", { name: "Filter" })
+        within(explore).getByLabelText("Filter Explore: All posts")
     );
     await user.click(
         within(explore).getByRole("button", {
@@ -278,16 +281,17 @@ test("twice rejected content has no reevaluation form", async () => {
     assert.ok(screen.getByText(/cannot be submitted again/));
 });
 
-test("admins pin and unpin approved event cards without opening the post; buyers cannot see the control", async () => {
+test("save and pin controls appear only after opening a post, and pinning remains admin-only", async () => {
     const { act, waitFor } =
         await import("@testing-library/react");
-    const { PostCard } = await server.ssrLoadModule(
+    const { PostCard, PostDetail } = await server.ssrLoadModule(
         "/src/pages/Explore Page/Explore.jsx"
     );
     const { usePreviewUser } = await server.ssrLoadModule(
         "/src/services/usePreviewUser.js"
     );
     let role = "admin";
+    let saved = false;
     let opened = 0;
     const requests = [];
     globalThis.fetch = async (url, options = {}) => {
@@ -301,7 +305,10 @@ test("admins pin and unpin approved event cards without opening the post; buyers
             const body = JSON.parse(options.body);
             requests.push(body);
             payload = { data: { id: 42, pinned: body.pinned } };
+        } else if (path === "/api/posts/42") {
+            payload = { data: { isSaved: saved } };
         } else if (path === "/api/saved-posts/42") {
+            saved = options.method === "PUT";
             requests.push({ save: options.method });
             payload = { data: {} };
         } else payload = { data: [] };
@@ -316,10 +323,12 @@ test("admins pin and unpin approved event cards without opening the post; buyers
         creator: "@maker",
         is_event: true,
         moderationStatus: "approved",
-        pinned: false
+        pinned: false,
+        seller_id: "maker"
     };
     function View() {
         const { user } = usePreviewUser();
+        const [detail, setDetail] = useState(false);
         return createElement(
             "div",
             null,
@@ -328,9 +337,9 @@ test("admins pin and unpin approved event cards without opening the post; buyers
                 { "data-testid": "viewer-role" },
                 user?.role || "guest"
             ),
-            createElement(PostCard, {
+            detail ? createElement(PostDetail, { post, user, onOpenSeller() {}, onBack: () => setDetail(false) }) : createElement(PostCard, {
                 post,
-                onOpenPost: () => opened++,
+                onOpenPost: () => { opened++; setDetail(true); },
                 onOpenSeller: () => {}
             })
         );
@@ -342,12 +351,15 @@ test("admins pin and unpin approved event cards without opening the post; buyers
         );
     });
     const user = userEvent.setup();
+    assert.equal(screen.queryByRole("button", { name: "Pin post for everyone" }), null);
+    assert.equal(screen.queryByRole("button", { name: "Save to collection" }), null);
+    await user.click(screen.getByRole("link", { name: /Campus event/ }));
     await user.click(
         await screen.findByRole("button", {
             name: "Pin post for everyone"
         })
     );
-    assert.equal(opened, 0);
+    assert.equal(opened, 1);
     assert.equal(screen.queryByRole("alert"), null);
     assert.deepEqual(requests[0], { pinned: true });
     const unpin = await screen.findByRole("button", {
@@ -356,7 +368,7 @@ test("admins pin and unpin approved event cards without opening the post; buyers
     assert.equal(unpin.getAttribute("aria-pressed"), "true");
     await user.click(unpin);
     assert.deepEqual(requests[1], { pinned: false });
-    assert.equal(opened, 0);
+    assert.equal(opened, 1);
     role = "buyer";
     await act(async () => {
         window.dispatchEvent(
@@ -380,13 +392,14 @@ test("admins pin and unpin approved event cards without opening the post; buyers
             name: "Save to collection"
         })
     );
+    await user.click(screen.getByRole("button", { name: "Save", exact: true }));
     assert.deepEqual(requests.at(-1), { save: "PUT" });
     assert.ok(
         await screen.findByRole("button", {
             name: "Remove from saved"
         })
     );
-    assert.equal(opened, 0);
+    assert.equal(opened, 1);
 });
 
 test("seller appointments load backend data, persist removal, and remain removed after remount", async () => {

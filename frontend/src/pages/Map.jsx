@@ -1,3 +1,7 @@
+import LocationSearch from "../components/LocationSearch";
+import CalendarFilter from "../components/CalendarFilter";
+import { api } from "../services/api";
+import { mapFilters, filterMapEvents } from "../services/mapFilters";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 
@@ -161,6 +165,13 @@ const selectedFromHash = () => {
 };
 
 function MapPage() {
+    const [filter, setFilter] = useState("all");
+    const [locationQuery, setLocationQuery] = useState("");
+    const [searchCenter, setSearchCenter] = useState(null);
+    const [searching, setSearching] = useState(false);
+    const [searchError, setSearchError] = useState("");
+    const [now, setNow] = useState(() => new Date());
+    const searchVersion = useRef(0);
     const containerRef = useRef(null);
     const mapRef = useRef(null);
     const layerRef = useRef(null);
@@ -180,7 +191,7 @@ function MapPage() {
 
     useEffect(() => {
         const controller = new AbortController();
-        listEvents({ when: "upcoming", signal: controller.signal })
+        const refresh = () => { setNow(new Date()); return listEvents({ when: "upcoming", signal: controller.signal })
             .then((events) =>
                 setResult({ status: "ready", events, error: "" })
             )
@@ -191,8 +202,11 @@ function MapPage() {
                     events: [],
                     error: error.message || "Events could not be loaded."
                 });
-            });
-        return () => controller.abort();
+            }); };
+        refresh();
+        const timer = window.setInterval(refresh, 30000);
+        window.addEventListener("focus", refresh);
+        return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
     }, [reloadKey]);
 
     // Follow links such as #map?event=12 while the page is open.
@@ -208,7 +222,7 @@ function MapPage() {
         return () => window.removeEventListener("hashchange", onHashChange);
     }, []);
 
-    const events = useMemo(() => {
+    const allEvents = useMemo(() => {
         const list = [...result.events];
         if (linkedEvent && !list.some((event) => event.id === linkedEvent.id)) {
             list.push(linkedEvent);
@@ -218,7 +232,23 @@ function MapPage() {
         );
     }, [result.events, linkedEvent]);
 
-    const places = useMemo(() => groupByPlace(events), [events]);
+    const events = useMemo(() => filterMapEvents(allEvents, filter, searchCenter, now), [allEvents, filter, searchCenter, now]);
+    async function searchLocation(term) {
+        const version = ++searchVersion.current;
+        const query = term.trim();
+        setSelectedId(null); setSearchError("");
+        if (!query) { setSearchCenter(null); setSearching(false); return; }
+        setSearching(true);
+        try {
+            const known = allEvents.find(item => item.hasCoordinates && `${item.locationName} ${item.address}`.toLowerCase().includes(query.toLowerCase()));
+            const location = known ? { latitude: known.lat, longitude: known.lng, displayName: known.locationName } : await api(`/locations/search?q=${encodeURIComponent(query)}`);
+            if (version !== searchVersion.current) return;
+            if (!location) { setSearchError("Location not found. Try a building name, city, or full address."); return; }
+            setSearchCenter({ lat: location.latitude, lng: location.longitude, label: location.displayName || query });
+        } catch { if (version === searchVersion.current) setSearchError("Location search is unavailable. Please try again."); }
+        finally { if (version === searchVersion.current) setSearching(false); }
+    }
+        const places = useMemo(() => groupByPlace(events), [events]);
     const selected = events.find((event) => event.id === selectedId) || null;
     const selectedPlace = selected
         ? places.find((place) => place.events.includes(selected))
@@ -282,6 +312,18 @@ function MapPage() {
             layerRef.current = null;
         };
     }, []);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+        if (searchCenter) {
+            map.flyTo([searchCenter.lat, searchCenter.lng], 14);
+            const marker = L.circleMarker([searchCenter.lat, searchCenter.lng], { radius: 8, color: "#a36500", fillColor: "#fff8eb", fillOpacity: 1 }).addTo(map);
+            marker.bindTooltip(() => { const label = document.createElement("span"); label.textContent = searchCenter.label; return label; });
+            return () => marker.remove();
+        }
+        if (places.length) map.fitBounds(placeBounds(places), FIT_OPTIONS);
+    }, [searchCenter, filter, places]);
 
     // Draw one pin per location.
     useEffect(() => {
@@ -401,7 +443,7 @@ function MapPage() {
             <div className="map-hint" role="status">
                 {unplacedCount
                     ? `${unplacedCount} upcoming ${unplacedCount === 1 ? "event has" : "events have"} no map location yet.`
-                    : "No upcoming events yet. Check back soon."}
+                    : "No events match this location or filter."}
             </div>
         );
     } else if (!selected && unplacedCount) {
@@ -419,6 +461,12 @@ function MapPage() {
 
     return (
         <div className="map-page">
+            <div className="map-toolbar">
+                <LocationSearch value={locationQuery} onChange={setLocationQuery} onSearch={searchLocation} searching={searching} locations={allEvents.map(event => event.locationName)} />
+                <CalendarFilter label="Map" value={filter} onChange={value => { setFilter(value); setSelectedId(null); }} options={mapFilters} />
+            </div>
+            {searchError && <p role="alert" className="map-search-status">{searchError}</p>}
+            {searchCenter && <div className="map-search-status"><span>{events.length} events within 5 km of {searchCenter.label}</span><button type="button" onClick={() => { searchVersion.current++; setSearchCenter(null); setLocationQuery(""); setSearchError(""); setSearching(false); }}>Clear location</button></div>}
             {/* MAP */}
             <div className="map-frame">
                 <div
@@ -542,6 +590,7 @@ function MapPage() {
                                 </div>
                             )}
 
+                            {selected.postId && <a className="map-calendar-link" href={`#explore/post-${selected.postId}?from=map`}>View in Explore</a>}
                             {selected.startsAt && (
                                 <a
                                     className="map-calendar-link"
@@ -553,6 +602,9 @@ function MapPage() {
                     </section>
                 )}
             </div>
+            {unplacedCount > 0 && <details className="map-unplaced-list"><summary>Events awaiting map locations ({unplacedCount})</summary>
+                {events.filter(event => !event.hasCoordinates).map(event => <button type="button" key={event.id} onClick={() => { setSelectedId(event.id); containerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }}><strong>{event.title}</strong><span>{event.host} · {formatDate(event.startsAt)}</span></button>)}
+            </details>}
         </div>
     );
 }

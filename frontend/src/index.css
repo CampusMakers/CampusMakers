@@ -15,13 +15,14 @@
     --theme-ivory: #fff8e3;
     --theme-vanilla: #f5e8aa;
     --theme-blush: #ffb1b0;
+    --theme-powder-pink: #fce0df;
     --theme-cherry: #aa1945;
     --theme-coffee: #240a03;
     --theme-page: var(--theme-ivory);
     --theme-header: var(--theme-vanilla);
     --theme-panel: color-mix(in srgb, var(--theme-vanilla) 58%, var(--theme-ivory));
     --theme-card: var(--theme-ivory);
-    --theme-blush-surface: var(--theme-blush);
+    --theme-blush-surface: var(--theme-powder-pink);
     --theme-blush-text: var(--theme-coffee);
     --theme-text: var(--theme-coffee);
     --theme-muted: color-mix(in srgb, var(--theme-coffee) 70%, var(--theme-ivory));
@@ -47,7 +48,7 @@
     --theme-header: color-mix(in srgb, var(--theme-cherry) 18%, var(--theme-coffee));
     --theme-panel: color-mix(in srgb, var(--theme-ivory) 15%, var(--theme-coffee));
     --theme-card: color-mix(in srgb, var(--theme-ivory) 9%, var(--theme-coffee));
-    --theme-blush-surface: color-mix(in srgb, var(--theme-blush) 22%, var(--theme-coffee));
+    --theme-blush-surface: color-mix(in srgb, var(--theme-powder-pink) 22%, var(--theme-coffee));
     --theme-blush-text: var(--theme-ivory);
     --theme-text: var(--theme-ivory);
     --theme-muted: color-mix(in srgb, var(--theme-ivory) 72%, var(--theme-coffee));

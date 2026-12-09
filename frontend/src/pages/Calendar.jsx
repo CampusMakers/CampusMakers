@@ -1,3 +1,8 @@
+import { replaceNavigationRoute } from "../services/navigation";
+import { calendarEventDays } from "../services/calendarEventDays";
+import CalendarFilter from "../components/CalendarFilter";
+import { matchesCalendarFilter, appointmentTone } from "../services/calendarFilters";
+import { api } from "../services/api";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -22,6 +27,7 @@ function startOfDay(date) {
 
 // Same host, same colour, so a maker's events are easy to spot.
 function toneFor(event) {
+    if (event.appointment) return appointmentTone(event);
     const seed = String(event.host || event.id);
     let hash = 0;
     for (let index = 0; index < seed.length; index += 1) {
@@ -69,6 +75,14 @@ function linkedDay(today) {
 }
 
 function CalendarPage({ user }) {
+    const [filter, setFilter] = useState(() => (hashParam("filter") === "customers" ? "seller" : hashParam("filter")) || "all");
+    const [hiddenSlots, setHiddenSlots] = useState(() => {
+        try { const value = JSON.parse(localStorage.getItem(`calendar-hidden:${user?.id}`) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
+    });
+    const saveHiddenSlots = (value) => {
+        setHiddenSlots(value);
+        try { localStorage.setItem(`calendar-hidden:${user?.id}`, JSON.stringify(value)); } catch { /* Keep working when storage is unavailable. */ }
+    };
     const [today] = useState(() => startOfDay(new Date()));
     const [monthOffset, setMonthOffset] = useState(() => linkedDay(today)?.offset ?? 0);
     const [selectedKey, setSelectedKey] = useState(
@@ -85,10 +99,18 @@ function CalendarPage({ user }) {
             if (!linked) return;
             setMonthOffset(linked.offset);
             setSelectedKey(linked.key);
+            setFilter((hashParam("filter") === "customers" ? "seller" : hashParam("filter")) || "all");
         };
         window.addEventListener("hashchange", onHashChange);
         return () => window.removeEventListener("hashchange", onHashChange);
     }, [today]);
+
+    useEffect(() => {
+        const refresh = () => setReloadKey(key => key + 1);
+        const timer = window.setInterval(refresh, 30000);
+        window.addEventListener("focus", refresh);
+        return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
+    }, []);
 
     const viewMonth = useMemo(
         () => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1),
@@ -103,10 +125,21 @@ function CalendarPage({ user }) {
         const controller = new AbortController();
         const from = monthOffset === 0 ? today : viewMonth;
         const to = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1);
-        listEvents({ when: "all", from, to, signal: controller.signal })
-            .then((events) =>
-                setResult({ key: fetchKey, status: "ready", events, error: "" })
-            )
+        Promise.allSettled([
+            listEvents({ when: "all", from, to, signal: controller.signal }),
+            user?.id ? api("/appointments/calendar", { signal: controller.signal }) : Promise.resolve([])
+        ]).then(([eventResult, appointmentResult]) => {
+            if (controller.signal.aborted) return;
+            if (eventResult.status === "rejected") throw eventResult.reason;
+            const appointments = appointmentResult.status === "fulfilled" ? appointmentResult.value : [];
+            const events = [...eventResult.value, ...appointments.map(a => ({
+                id: a.id, title: a.title || "Appointment", startsAt: new Date(a.starts_at),
+                endsAt: a.ends_at ? new Date(a.ends_at) : null, host: `@${a.username}`,
+                locationName: a.location || "Location to be arranged", goingCount: 0,
+                appointment: true, booked: a.booked, username: a.username, owned: a.owned, customerBooked: a.customerBooked, buyer: a.buyer, status: a.status
+            }))];
+            setResult({ key: fetchKey, status: "ready", events, error: "", appointmentError: appointmentResult.status === "rejected" ? "Appointments could not be loaded. Events are still available." : "" });
+        })
             .catch((error) => {
                 if (controller.signal.aborted) return;
                 setResult({
@@ -117,7 +150,7 @@ function CalendarPage({ user }) {
                 });
             });
         return () => controller.abort();
-    }, [fetchKey, monthOffset, today, viewMonth]);
+    }, [fetchKey, monthOffset, today, viewMonth, user?.id]);
 
     const eventsByDay = useMemo(() => {
         const byDay = {};
@@ -126,16 +159,10 @@ function CalendarPage({ user }) {
         });
         if (loading) return byDay;
 
-        result.events.forEach((event) => {
-            if (!event.startsAt) return;
-            // Events that began earlier but are still running show on today.
-            const day = event.startsAt < today ? today : startOfDay(event.startsAt);
-            const key = dateKey(day);
-            if (!byDay[key]) return;
-            byDay[key].push({
-                ...event,
-                tone: toneFor(event),
-                time: formatClock(event.startsAt)
+        result.events.filter(event => matchesCalendarFilter(event, filter)).forEach((event) => {
+            if (!event.startsAt || (event.appointment && !event.booked && !event.owned && hiddenSlots.includes(event.id))) return;
+            calendarEventDays(event, cells.filter(Boolean), today).forEach(key => {
+                byDay[key].push({ ...event, tone: toneFor(event), time: formatClock(event.startsAt) });
             });
         });
 
@@ -143,7 +170,7 @@ function CalendarPage({ user }) {
             list.sort((a, b) => a.startsAt - b.startsAt)
         );
         return byDay;
-    }, [cells, today, result.events, loading]);
+    }, [cells, today, result.events, loading, hiddenSlots, filter]);
 
     const selectedDate = cells.find((date) => date && dateKey(date) === selectedKey);
     const selectedEvents = selectedDate ? eventsByDay[selectedKey] || [] : [];
@@ -151,12 +178,15 @@ function CalendarPage({ user }) {
     const changeMonth = (step) => {
         const next = Math.min(MAX_MONTHS_AHEAD, Math.max(0, monthOffset + step));
         setMonthOffset(next);
-        setSelectedKey(next === 0 ? dateKey(today) : null);
+        const key = dateKey(next === 0 ? today : new Date(today.getFullYear(), today.getMonth() + next, 1));
+        setSelectedKey(key);
+        replaceNavigationRoute(`calendar?date=${key}&filter=${encodeURIComponent(filter)}`);
         setActionError("");
     };
 
     const selectDay = (date) => {
         setSelectedKey(dateKey(date));
+        replaceNavigationRoute(`calendar?date=${dateKey(date)}&filter=${encodeURIComponent(filter)}`);
         setActionError("");
         requestAnimationFrame(() => {
             document.getElementById("calendar-day-panel")?.scrollIntoView({
@@ -239,6 +269,12 @@ function CalendarPage({ user }) {
                 </button>
             </div>
 
+            {user?.sellerVerified && <div className="calendar-legend" aria-label="Appointment colors"><span className="seller-available">Your availability</span><span className="seller-booked">Booked by customers</span><span className="personal-booking">Appointments you booked</span></div>}
+            <div className="calendar-toolbar">
+                <CalendarFilter seller={Boolean(user?.sellerVerified)} value={filter} onChange={value => { setFilter(value); setActionError(""); replaceNavigationRoute(`calendar?date=${selectedKey || dateKey(viewMonth)}&filter=${encodeURIComponent(value)}`); }} />
+                {user && hiddenSlots.length > 0 && <button type="button" className="calendar-event-view" onClick={() => saveHiddenSlots([])}>Restore hidden ({hiddenSlots.length})</button>}
+            </div>
+                        {!loading && result.appointmentError && <p role="alert">{result.appointmentError}</p>}
             {/* MONTH GRID */}
             <div className="calendar-grid-panel" aria-busy={loading}>
                 <div className="calendar-weekdays" aria-hidden="true">
@@ -280,7 +316,7 @@ function CalendarPage({ user }) {
                                 aria-label={
                                     isPast || loading
                                         ? fullLabel
-                                        : `${fullLabel}, ${events.length} ${events.length === 1 ? "event" : "events"}`
+                                        : `${fullLabel}, ${events.length} ${events.length === 1 ? "item" : "items"}`
                                 }
                                 onClick={() => selectDay(date)}>
                                 <span className="calendar-day-number">{date.getDate()}</span>
@@ -331,7 +367,7 @@ function CalendarPage({ user }) {
                             {!loading && (
                                 <span className="calendar-count">
                                     {selectedEvents.length}{" "}
-                                    {selectedEvents.length === 1 ? "event" : "events"}
+                                    {selectedEvents.length === 1 ? "item" : "items"}
                                 </span>
                             )}
                         </div>
@@ -343,13 +379,13 @@ function CalendarPage({ user }) {
                         )}
 
                         {loading ? (
-                            <p className="calendar-empty">Loading events…</p>
+                            <p className="calendar-empty">Loading calendar…</p>
                         ) : selectedEvents.length ? (
                             <div
                                 className="calendar-project-list"
                                 key={selectedKey}
                                 tabIndex="0"
-                                aria-label="Events on this day">
+                                aria-label="Activity on this day">
                                 {selectedEvents.map((event) => {
                                     const [clock, period] = event.time.split(" ");
                                     const hosting = isEventHost(event, user);
@@ -362,7 +398,7 @@ function CalendarPage({ user }) {
                                             </div>
 
                                             <div className="calendar-project-info">
-                                                <h4>{event.title}</h4>
+                                                <h4>{event.appointment && event.booked ? <a className="calendar-appointment-title" href={`#booking/${String(event.id).replace(/^booking-/, "")}`}>{event.title}</a> : event.title}</h4>
                                                 <p className="calendar-project-creator">{event.host}</p>
                                                 <p className="calendar-project-location">
                                                     <svg
@@ -381,13 +417,14 @@ function CalendarPage({ user }) {
                                                     {event.endsAt
                                                         ? `Until ${formatClock(event.endsAt)} · `
                                                         : ""}
-                                                    {event.goingCount} going
+                                                    {event.appointment ? (event.owned ? (event.customerBooked ? `Booked by ${event.buyer || "a customer"} · ${event.status}` : "Your available appointment") : event.booked ? "Booked by you" : "Available to book") : `${event.goingCount} going`}
                                                     {event.interestedCount
                                                         ? ` · ${event.interestedCount} interested`
                                                         : ""}
                                                 </p>
 
                                                 <div className="calendar-event-actions">
+                                                    {event.postId && <a className="calendar-event-view" href={`#explore/post-${event.postId}?from=calendar`}>View in Explore</a>}
                                                     {event.hasCoordinates && (
                                                         <button
                                                             type="button"
@@ -399,7 +436,14 @@ function CalendarPage({ user }) {
                                                         </button>
                                                     )}
 
-                                                    {hosting ? (
+                                                    {event.appointment ? (
+                                                        <>
+                                                            <a className="calendar-event-view" href={event.owned ? `#seller-appointment/${String(event.id).replace(/^owned-/, "")}?date=${dateKey(event.startsAt)}` : event.booked ? `#booking/${String(event.id).replace(/^booking-/, "")}` : `#seller/${encodeURIComponent(event.username)}`}>
+                                                                {event.owned ? "Manage appointment" : event.booked ? "View appointment details" : "View availability & book"}
+                                                            </a>
+                                                            {!event.booked && !event.owned && <button type="button" className="calendar-event-view" onClick={() => saveHiddenSlots([...hiddenSlots, event.id])}>Hide from my calendar</button>}
+                                                        </>
+                                                    ) : hosting ? (
                                                         <span className="calendar-event-host-label">
                                                             Hosted by you
                                                         </span>
@@ -420,11 +464,11 @@ function CalendarPage({ user }) {
                                 })}
                             </div>
                         ) : (
-                            <p className="calendar-empty">No events are scheduled for this day yet.</p>
+                            <p className="calendar-empty">No activity matches this filter on this day.</p>
                         )}
                     </>
                 ) : (
-                    <p className="calendar-empty">Tap a day to see the events on it.</p>
+                    <p className="calendar-empty">Tap a day to see its activity.</p>
                 )}
             </section>
         </div>

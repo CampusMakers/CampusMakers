@@ -1,3 +1,6 @@
+import DismissItem, { DismissNotice } from "../components/DismissItem";
+import { useDismissedItems } from "../services/useDismissedItems";
+import { usePreviewUser } from "../services/usePreviewUser";
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import "./BuyerPurchases.css";
@@ -15,6 +18,8 @@ export default function OrderHistory({
     active = false,
     role = "buyer"
 }) {
+    const { user } = usePreviewUser();
+    const dismissed = useDismissedItems(user?.id, `orders:${role}`);
     const [orders, setOrders] = useState([]);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
@@ -87,6 +92,7 @@ export default function OrderHistory({
         }
     }
 
+    const visibleOrders = orders.filter(order => !dismissed.isHidden(order));
     return (
         <section className="buyer-purchases-page profile-order-panel">
             <div className="profile-section-heading">
@@ -96,7 +102,7 @@ export default function OrderHistory({
                         : "Your orders"}
                 </h3>
                 <span className="profile-count">
-                    {loading ? "…" : orders.length} orders
+                    {loading ? "…" : visibleOrders.length} orders
                 </span>
             </div>
             <p className="profile-section-description">
@@ -104,15 +110,17 @@ export default function OrderHistory({
                     ? "Keep track of your upcoming pickups and connect with your maker."
                     : "Your campus finds, order details, and makers in one place."}
             </p>
+            <DismissNotice state={dismissed} />
             {loading && <p role="status">Loading orders…</p>}
             {error && <p role="alert">{error}</p>}
-            {!loading && !error && !orders.length && (
+            {!loading && !error && !visibleOrders.length && (
                 <p>No orders yet.</p>
             )}
-            {orders.map((order) => (
+            {[...visibleOrders].sort((a, b) => Number(a.status === "cancelled") - Number(b.status === "cancelled")).map((order) => (
                 <article
                     className="buyer-purchase-card"
                     key={order.id}>
+                    <DismissItem item={order} onDismiss={dismissed.dismiss} label={`order ${order.orderNumber || order.id}`} />
                     <h4>
                         {order.orderNumber}
                         <span className="profile-order-status">

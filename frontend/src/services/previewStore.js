@@ -311,7 +311,7 @@ export const previewStore = {
                         "Unsupported preview operation."
                     );
                 const post = (await loadPosts()).find(
-                    (row) => row.id === args.p_id
+                    (row) => String(row.id) === String(args.p_id)
                 );
                 if (!post)
                     throw new Error(

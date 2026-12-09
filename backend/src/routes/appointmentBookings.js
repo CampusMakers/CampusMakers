@@ -8,6 +8,33 @@ import { bookSlot, cancelBooking, cancelSellerBooking, rescheduleBooking, respon
 const router = Router();
 const answers = z.record(z.string().max(120), z.string().trim().max(4000)).default({});
 const reason = z.string().trim().min(1).max(2000);
+// Followed availability is public. Buyer and seller booking details are scoped to the session.
+router.get("/calendar", requireAuth, async (req, res) => {
+    const rows = await many(`
+        select 'slot-' || a.id as id, a.data->>'title' as title,
+            a.data->>'starts_at' as starts_at, a.data->>'ends_at' as ends_at,
+            a.data->>'location' as location, u.username, false as booked, false as owned, false as "customerBooked",
+            null::text as buyer, a.data->>'status' as status
+        from seller_appointments a join users u on u.id=a.seller_id
+        join stores s on s.owner_id=a.seller_id
+        where a.seller_id<>$1 and exists (select 1 from follows f where f.follower_id=$1 and f.followee_id=a.seller_id)
+        and s.verified_at is not null and s.inactive_since is null
+        and a.data->>'status'='Available' and coalesce(a.data->>'buyer','')=''
+        union all
+        select 'booking-' || b.id, b.data->>'title', b.data->>'starts_at',
+            b.data->>'ends_at', b.data->>'location', u.username, true, false, false, null::text, b.status
+        from appointment_bookings b join users u on u.id=b.seller_id
+        where b.buyer_id=$1 and b.status in ('Scheduled','Confirmed','Reschedule Requested')
+        union all
+        select 'owned-' || a.id, a.data->>'title', a.data->>'starts_at',
+            a.data->>'ends_at', a.data->>'location', u.username, false, true,
+            a.data->>'status' in ('Scheduled','Confirmed','Reschedule Requested'),
+            a.data->>'buyer', a.data->>'status'
+        from seller_appointments a join users u on u.id=a.seller_id
+        where a.seller_id=$1 and a.data->>'status' in ('Available','Scheduled','Confirmed','Reschedule Requested')
+    `, [req.user.id]);
+    res.json({ data: rows });
+});
 router.get("/bookings/mine", requireAuth, validate({ query: z.object({ seller: username.optional() }) }), async(req,res) => {
     const rows = await many(`select b.*, json_build_object('username',u.username,'name',s.name) as seller
         from appointment_bookings b join users u on u.id=b.seller_id join stores s on s.owner_id=b.seller_id

@@ -76,6 +76,7 @@ export async function markConversationRead(username) {
             method: "PUT"
         }
     );
+    window.dispatchEvent(new Event("campus-makers-messages"));
 }
 
 // Delete a message sent by the signed-in user.

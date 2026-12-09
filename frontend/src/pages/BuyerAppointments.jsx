@@ -1,9 +1,14 @@
+import DismissItem, { DismissNotice } from "../components/DismissItem";
+import { useDismissedItems } from "../services/useDismissedItems";
+import { usePreviewUser } from "../services/usePreviewUser";
 import { useEffect, useState } from "react";
 import { cancelAppointmentBooking, dismissRejectedBooking, loadMyAppointmentBookings, loadSellerAppointmentOverview, rescheduleAppointmentBooking, respondToAppointmentReschedule } from "../services/appointmentsApi";
 import "./BuyerPurchases.css";
 import "./SellerAppointmentManager.css";
 
-export default function BuyerAppointments() {
+export default function BuyerAppointments({ bookingId, onBack } = {}) {
+    const { user } = usePreviewUser();
+    const dismissed = useDismissedItems(user?.id, "buyer-appointments");
     const [bookings, setBookings] = useState([]);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
@@ -65,21 +70,31 @@ export default function BuyerAppointments() {
         const timer = window.setInterval(refresh, 30000);
         return () => { active = false; window.clearInterval(timer); };
     }, []);
+    const visibleBookings = bookings.filter(booking => bookingId ? String(booking.id) === String(bookingId) : !dismissed.isHidden(booking));
     return <section className="buyer-purchases-page profile-order-panel" aria-label="My appointment bookings">
+        {onBack && <button type="button" className="profile-section-button" onClick={onBack}>← Back</button>}
         <div className="profile-section-heading">
-            <h3>My appointments</h3>
-            <span className="profile-count">{loading ? "…" : bookings.length} appointments</span>
+            <h3>{bookingId ? "Appointment details" : "My appointments"}</h3>
+            <span className="profile-count">{loading ? "…" : visibleBookings.length} appointments</span>
         </div>
         <p className="profile-section-description">Track your appointment requests and confirmed bookings.</p>
+        <DismissNotice state={dismissed} />
         {loading && <p role="status">Loading appointments…</p>}
         {error && <p role="alert">Could not load appointments. {error}</p>}
-        {!loading && !error && !bookings.length && <p>No appointments booked yet.</p>}
-        {bookings.map((booking) => <article className="buyer-purchase-card buyer-appointment-card" key={booking.id}>
-            {booking.status === "Rejected" && <button type="button" className="buyer-appointment-dismiss" aria-label={`Remove rejected appointment ${booking.title}`} disabled={deleting === booking.id} onClick={() => removeRejected(booking.id)}>×</button>}
-            <div className="buyer-appointment-content"><h4>{booking.title}<span className="profile-order-status">{booking.status === "Scheduled" ? "Awaiting approval" : booking.status}</span></h4>
+        {!loading && !error && !visibleBookings.length && <p>{bookingId ? "This booking could not be found for your account." : "No appointments booked yet."}</p>}
+        {visibleBookings.map((booking) => <article className="buyer-purchase-card buyer-appointment-card" key={booking.id}>
+            <DismissItem item={booking} onDismiss={item => item.status === "Rejected" ? removeRejected(item.id) : dismissed.dismiss(item)} disabled={deleting === booking.id} label={`appointment ${booking.title}`} />
+            <div className="buyer-appointment-content"><h4>{bookingId ? booking.title : <a className="booking-title-link" href={`#booking/${booking.id}`}>{booking.title}</a>}<span className="profile-order-status">{booking.status === "Scheduled" ? "Awaiting approval" : booking.status}</span></h4>
                 <p>{new Date(booking.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", hour12: true })}</p>
                 <p>{booking.seller?.name || booking.seller?.username}</p>
                 {booking.location && <p>{booking.location}</p>}
+                {bookingId && <div className="booking-details-extra">
+                    {booking.ends_at && <p><strong>Until:</strong> {new Date(booking.ends_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>}
+                    {booking.description && <p>{booking.description}</p>}
+                    {booking.price != null && <p><strong>Price:</strong> ${Number(booking.price).toFixed(2)}</p>}
+                    {booking.payment_method && <p><strong>Payment:</strong> {booking.payment_method.replaceAll("_", " ")}</p>}
+                    {Array.isArray(booking.answers) && booking.answers.map((answer, index) => <p key={answer.id || index}><strong>{answer.question}:</strong> {answer.answer}</p>)}
+                </div>}
                 {booking.status === "Rejected" && <p className="buyer-appointment-reason"><strong>Reason for rejection:</strong> {booking.rejection_reason}</p>}
                 {booking.status === "Cancelled" && booking.cancellation_reason && <p><strong>Reason for cancellation:</strong> {booking.cancellation_reason}</p>}
                 {booking.status === "Reschedule Requested" && <div className="buyer-appointment-proposal">

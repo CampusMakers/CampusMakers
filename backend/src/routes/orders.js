@@ -60,7 +60,7 @@ router.get(
                 : "o.created_at desc";
         const rows = await many(
             `${select} ${whereClause(conditions)}
-             order by ${order}
+             order by (o.status = 'cancelled') asc, ${order}
              limit ${params.add(limit)} offset ${params.add(offset)}`,
             params.values
         );
