@@ -15,6 +15,18 @@
     flex: 1;
     font-size: 13px;
 }
+.post-admin-marker {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 50%;
+    background: #b83228;
+    color: #fff8eb;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1;
+}
 .post-folder-back {
     border: 0;
     background: none;
@@ -401,6 +413,77 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+}
+.event-link-post-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+}
+.event-link-post-column {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-width: 0;
+}
+.event-link-post-option {
+    min-width: 0;
+}
+.event-link-post-option > label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 10px 10px 0 0;
+    background: #f0e5d0;
+    font-size: 12px;
+}
+.event-link-post-option .explore-card {
+    width: 100%;
+    margin: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    cursor: default;
+}
+.event-link-listing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+}
+.event-link-dialog .event-listing-option {
+    min-width: 0;
+    padding: 8px;
+}
+.event-listing-preview {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.event-listing-preview img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f2e5cd;
+}
+.event-listing-preview span {
+    display: grid;
+    gap: 2px;
+}
+.event-listing-preview small {
+    color: #756b5c;
+}
+.post-event-link-field {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #e3d2b3;
+    border-radius: 12px;
+    background: #fff7e7;
+}
+.post-event-link-field small {
+    color: #756b5c;
 }
 .event-link-dialog > label,
 .event-link-dialog .event-listing-option {

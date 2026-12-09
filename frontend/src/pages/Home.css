@@ -201,3 +201,18 @@
 .home-login-link:hover {
     background: #ead6ad;
 }
+.home-followed-creators {
+    overflow: hidden;
+    border: 1px solid #dfcbb0;
+    border-radius: 14px;
+    background: #fff;
+}
+.home-followed-creators .explore-creator-result {
+    background: #fff8eb;
+}
+.home-followed-creators .explore-creator-result:hover {
+    background: #f8eedc;
+}
+.home-followed-creators + .home-login-link {
+    margin-top: 12px;
+}

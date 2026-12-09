@@ -416,7 +416,8 @@ export default function EventScheduleFields({
                                                                 date
                                                             )
                                                         }>
-                                                        + Add day
+                                                        + Add
+                                                        day
                                                     </button>
                                                 )}
                                         </div>

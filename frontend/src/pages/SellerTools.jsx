@@ -7,6 +7,8 @@ import MediaCarousel from "../components/MediaCarousel";
 import EventScheduleFields from "./EventScheduleFields";
 import { eventHours, eventHoursError } from "./eventSchedule";
 import SellerAppointmentManager from "./SellerAppointmentManager";
+import { PostCard } from "./Explore Page/Explore";
+import { eventStatusAt } from "../services/eventStatus";
 
 function PostTypeMenu({
     value,
@@ -176,10 +178,12 @@ export function PostComposer({
     onCancel,
     initialPost = null,
     listings = [],
-    promotablePosts = []
+    promotablePosts = [],
+    hostedEvents = []
 }) {
     const isEditing = Boolean(initialPost);
     const [linkPicker, setLinkPicker] = useState(null);
+    const [eventToLinkId, setEventToLinkId] = useState("");
     useEffect(() => {
         if (!linkPicker) return;
         const previousFocus = document.activeElement;
@@ -227,6 +231,9 @@ export function PostComposer({
     );
     const publishedPosts = promotablePosts.filter(
         (post) => post.moderationStatus === "approved"
+    );
+    const activeHostedEvents = hostedEvents.filter(
+        (event) => eventStatusAt(event) !== "Event Ended"
     );
     const isAdmin = user.role === "admin";
     const [hashtags, setHashtags] = useState(
@@ -327,7 +334,12 @@ export function PostComposer({
         setError("");
     }
     const [postKind, setPostKind] = useState(
-        initialPost?.is_event ? "event" : "post"
+        initialPost?.is_event
+            ? "event"
+            : initialPost?.is_admin_post ||
+                initialPost?.announcement
+              ? "admin"
+              : "post"
     );
     const [eventTitle, setEventTitle] = useState(
         initialPost?.event_title || ""
@@ -350,9 +362,7 @@ export function PostComposer({
         eventStartsAt,
         eventEndsAt,
         dailyHours
-    ).filter(
-        (item) => !excludedEventDates.includes(item.date)
-    );
+    ).filter((item) => !excludedEventDates.includes(item.date));
     const scheduleError = eventHoursError(
         eventStartsAt,
         eventEndsAt,
@@ -366,13 +376,15 @@ export function PostComposer({
     const [eventDetailTab, setEventDetailTab] =
         useState("posts");
     const [includeListings, setIncludeListings] = useState(
-        existingListings.length > 0
+        initialPost?.event_include_listings ??
+            existingListings.length > 0
     );
     const [includeAppointments, setIncludeAppointments] =
         useState(
-            Boolean(
-                initialPost?.event_appointment_slots?.length
-            )
+            initialPost?.event_include_appointments ??
+                Boolean(
+                    initialPost?.event_appointment_slots?.length
+                )
         );
     const [eventListingIds, setEventListingIds] = useState(
         existingListings.map((item) => String(item.id))
@@ -623,10 +635,7 @@ export function PostComposer({
         setError("");
         try {
             const accounts = [
-                ...new Set([
-                    ...mentions,
-                    ...collaborators
-                ])
+                ...new Set([...mentions, ...collaborators])
             ];
             await Promise.all(
                 accounts.map((name) =>
@@ -635,10 +644,6 @@ export function PostComposer({
                     )
                 )
             );
-            if (postKind === "admin" && !isAdmin)
-                throw new Error(
-                    "Only admins can publish pinned posts."
-                );
             if (!previewStore)
                 throw new Error(
                     "Please log in to publish a post."
@@ -713,6 +718,8 @@ export function PostComposer({
                     ? [creator, ...collaborators]
                     : [],
                 is_event: postKind === "event",
+                is_admin_post:
+                    isAdmin && postKind === "admin",
                 event_title:
                     postKind === "event"
                         ? eventTitle.trim()
@@ -738,6 +745,10 @@ export function PostComposer({
                     postKind === "event"
                         ? eventStatusMode
                         : "manual",
+                event_include_listings:
+                    postKind === "event" && includeListings,
+                event_include_appointments:
+                    postKind === "event" && includeAppointments,
                 event_listings:
                     postKind === "event"
                         ? selectedListings
@@ -785,6 +796,40 @@ export function PostComposer({
             }
 
             if (result.error) throw result.error;
+
+            if (eventToLinkId && postKind !== "event") {
+                const eventId = String(eventToLinkId).replace(
+                    /^post-/,
+                    ""
+                );
+                const event = hostedEvents.find(
+                    (item) =>
+                        String(item.id).replace(/^post-/, "") ===
+                        eventId
+                );
+                const linkedPostId = String(result.data.id).replace(
+                    /^post-/,
+                    ""
+                );
+                const currentLinks = (event?.event_posts || []).map(
+                    (id) => String(id).replace(/^post-/, "")
+                );
+                if (event && !currentLinks.includes(linkedPostId)) {
+                    const linked = await previewStore.rpc(
+                        "update_maker_event",
+                        {
+                            p_id: Number(eventId),
+                            p_changes: {
+                                event_posts: [
+                                    ...currentLinks,
+                                    linkedPostId
+                                ]
+                            }
+                        }
+                    );
+                    if (linked.error) throw linked.error;
+                }
+            }
 
             if (isEditing) {
                 onUpdated?.(result.data);
@@ -834,7 +879,7 @@ export function PostComposer({
                         setPostKind(kind);
                         setError("");
                     }}
-                    allowAdmin={isAdmin && !isEditing}
+                    allowAdmin={isAdmin}
                     disabled={busy}
                 />
             </div>
@@ -962,11 +1007,14 @@ export function PostComposer({
                             />
                         </>
                     )}
-                    {postKind === "admin" && (
-                        <p className="post-pin-option">
-                            Admin posts are published immediately and
-                            automatically pinned to the top of Explore.
-                        </p>
+                    {isAdmin && postKind === "admin" && (
+                        <span
+                            className="post-admin-marker"
+                            role="img"
+                            aria-label="This post will be pinned to the top of Explore"
+                            title="Pinned to Explore">
+                            !
+                        </span>
                     )}
                     {postKind === "event" && (
                         <div className="post-event-heading-fields">
@@ -1029,7 +1077,8 @@ export function PostComposer({
                                     setDailyHours((current) =>
                                         current.filter(
                                             (item) =>
-                                                item.date !== date
+                                                item.date !==
+                                                date
                                         )
                                     );
                                 }}
@@ -1038,7 +1087,8 @@ export function PostComposer({
                                         (current) =>
                                             current.filter(
                                                 (item) =>
-                                                    item !== date
+                                                    item !==
+                                                    date
                                             )
                                     )
                                 }
@@ -1280,60 +1330,41 @@ export function PostComposer({
                                                     link yet.
                                                 </p>
                                             )}
-                                            {publishedPosts.map(
-                                                (item) => (
-                                                    <label
-                                                        key={
-                                                            item.id
-                                                        }>
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={eventPostIds.includes(
-                                                                String(
-                                                                    item.id
-                                                                )
-                                                            )}
-                                                            onChange={() =>
-                                                                setEventPostIds(
-                                                                    (
-                                                                        current
-                                                                    ) =>
-                                                                        current.includes(
-                                                                            String(
-                                                                                item.id
-                                                                            )
-                                                                        )
-                                                                            ? current.filter(
-                                                                                  (
-                                                                                      id
-                                                                                  ) =>
-                                                                                      id !==
-                                                                                      String(
-                                                                                          item.id
-                                                                                      )
-                                                                              )
-                                                                            : [
-                                                                                  ...current,
-                                                                                  String(
-                                                                                      item.id
-                                                                                  )
-                                                                              ]
-                                                                )
-                                                            }
-                                                        />{" "}
-                                                        {item.caption.slice(
-                                                            0,
-                                                            80
-                                                        )}
-                                                        {item
-                                                            .caption
-                                                            .length >
-                                                        80
-                                                            ? "..."
-                                                            : ""}
-                                                    </label>
-                                                )
-                                            )}
+                                            <div className="event-link-post-grid">
+                                                {[0, 1].map((column) => (
+                                                    <div className="event-link-post-column" key={column}>
+                                                        {publishedPosts
+                                                            .filter((_, index) => index % 2 === column)
+                                                            .map((item) => {
+                                                                const id = String(item.id);
+                                                                const selected = eventPostIds.includes(id);
+                                                                return (
+                                                                    <div className="event-link-post-option" key={id}>
+                                                                        <label>
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={selected}
+                                                                                onChange={() =>
+                                                                                    setEventPostIds((current) =>
+                                                                                        selected
+                                                                                            ? current.filter((value) => value !== id)
+                                                                                            : [...current, id]
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <span>{selected ? "Linked" : "Link post"}</span>
+                                                                        </label>
+                                                                        <PostCard
+                                                                            post={item}
+                                                                            onOpenPost={() => {}}
+                                                                            onOpenSeller={() => {}}
+                                                                        />
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
                                     )}
                                     {linkPicker ===
@@ -1380,6 +1411,7 @@ export function PostComposer({
                                                     to link yet.
                                                 </p>
                                             )}
+                                            <div className="event-link-listing-grid">
                                             {publishedListings.map(
                                                 (item) => {
                                                     const id =
@@ -1396,6 +1428,18 @@ export function PostComposer({
                                                             key={
                                                                 id
                                                             }>
+                                                            <div className="event-listing-preview">
+                                                                {(item.images?.[0] || item.image) && (
+                                                                    <img
+                                                                        src={item.images?.[0] || item.image}
+                                                                        alt=""
+                                                                    />
+                                                                )}
+                                                                <span>
+                                                                    <strong>{item.name}</strong>
+                                                                    <small>${Number(item.price || 0).toFixed(2)}</small>
+                                                                </span>
+                                                            </div>
                                                             <label>
                                                                 <input
                                                                     type="checkbox"
@@ -1486,6 +1530,7 @@ export function PostComposer({
                                                     );
                                                 }
                                             )}
+                                            </div>
                                         </div>
                                     )}
                                     {eventDetailTab ===
@@ -1823,6 +1868,30 @@ export function PostComposer({
                                 </div>
                             </div>
                         </>
+                    )}
+                    {!isEditing && postKind !== "event" && (
+                        <label className="post-event-link-field">
+                            Link this post to an event (optional)
+                            <select
+                                value={eventToLinkId}
+                                disabled={busy}
+                                onChange={(event) =>
+                                    setEventToLinkId(event.target.value)
+                                }>
+                                <option value="">No event</option>
+                                {activeHostedEvents.map((event) => (
+                                        <option key={event.id} value={event.id}>
+                                            {event.event_title || "Untitled event"}
+                                            {event.event_location
+                                                ? ` · ${event.event_location}`
+                                                : ""}
+                                        </option>
+                                    ))}
+                            </select>
+                            {!activeHostedEvents.length && (
+                                <small>You are not hosting an event yet.</small>
+                            )}
+                        </label>
                     )}
                     {error && <p role="alert">{error}</p>}
                 </form>

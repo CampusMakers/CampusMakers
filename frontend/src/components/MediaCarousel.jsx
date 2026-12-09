@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import "./MediaCarousel.css";
+import { usePostMediaUrl } from "../services/usePostMediaUrl";
 
 export default function MediaCarousel({
     items,
@@ -15,6 +16,7 @@ export default function MediaCarousel({
         ? Math.min(index, Math.max(0, items.length - 1))
         : 0;
     const item = items[currentIndex];
+    const mediaUrl = usePostMediaUrl(item?.url);
     if (!item) return null;
     const first = items[0];
     const measured =
@@ -69,7 +71,7 @@ export default function MediaCarousel({
                 {item.type === "video" ? (
                     <video
                         key={item.url}
-                        src={item.url}
+                        src={mediaUrl}
                         controls
                         playsInline
                         preload="metadata"
@@ -79,7 +81,7 @@ export default function MediaCarousel({
                 ) : (
                     <img
                         key={item.url}
-                        src={item.url}
+                        src={mediaUrl}
                         alt={`${caption}, photo ${currentIndex + 1}`}
                         onLoad={loaded}
                     />

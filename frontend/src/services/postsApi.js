@@ -40,6 +40,7 @@ export const postBody = (p) => ({
             ([key]) =>
                 key.startsWith("event_") ||
                 key === "is_event" ||
+                key === "is_admin_post" ||
                 key === "collaborators" ||
                 key === "media"
         )
@@ -84,7 +85,23 @@ export async function deleteEvent(eventId) {
     }
 }
 export async function savePost(p, id) {
-    const synced = await syncEvent(p);
+    const existing = id
+        ? (await loadPosts()).find(
+              (post) => String(post.id) === String(id)
+          )
+        : null;
+    const eventDetailsChanged =
+        !existing ||
+        existing.is_event !== p.is_event ||
+        existing.event_title !== p.event_title ||
+        existing.caption !== p.caption ||
+        existing.event_location !== p.event_location ||
+        existing.event_starts_at !== p.event_starts_at ||
+        existing.event_ends_at !== p.event_ends_at;
+    const synced =
+        p.is_event && existing?.is_event && !eventDetailsChanged
+            ? { ...p, event_id: p.event_id || existing.event_id }
+            : await syncEvent(p);
     try {
         return fromPost(
             await api(`/posts${id ? `/${id}` : ""}`, {

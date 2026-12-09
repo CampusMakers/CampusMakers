@@ -142,9 +142,17 @@ router.get(
         const query = req.data.query;
         const params = new Params();
         const select = postSelect(params, req.user?.id);
+        const participantId =
+            query.includeOwn && req.user
+                ? params.add(
+                      JSON.stringify([{ id: req.user.id }])
+                  )
+                : null;
         const conditions = [
             query.includeOwn && req.user
-                ? `(po.moderation_status = 'approved' or po.author_id = ${params.add(req.user.id)})`
+                ? `(po.moderation_status = 'approved'
+                    or po.author_id = ${params.add(req.user.id)}
+                    or po.metadata->'collaborator_profiles' @> ${participantId}::jsonb)`
                 : "po.moderation_status = 'approved'"
         ];
 
@@ -283,6 +291,10 @@ router.post(
         if (collaboratorProfiles !== undefined)
             body.metadata.collaborator_profiles =
                 collaboratorProfiles;
+        body.metadata.is_admin_post =
+            req.user.role === "admin" &&
+            body.metadata.is_admin_post === true &&
+            body.metadata.is_event !== true;
         validatePostMedia(body.metadata, body.mediaUrl);
         const tags = [
             ...new Set(body.tags.map((tag) => tag.trim()))
@@ -302,8 +314,10 @@ router.post(
                     req.user.role === "admin"
                         ? "approved"
                         : "pending",
-                    req.user.role === "admin",
-                    req.user.role === "admin"
+                    req.user.role === "admin" &&
+                        body.metadata.is_admin_post,
+                    req.user.role === "admin" &&
+                        body.metadata.is_admin_post
                 ]
             );
             const newId = created.rows[0].id;
@@ -349,22 +363,56 @@ router.patch(
         if (collaboratorProfiles !== undefined)
             body.metadata.collaborator_profiles =
                 collaboratorProfiles;
+        body.metadata.is_admin_post =
+            req.user.role === "admin" &&
+            body.metadata.is_admin_post === true &&
+            body.metadata.is_event !== true;
         validatePostMedia(body.metadata, body.mediaUrl);
         if (body.type !== "text" && !body.mediaUrl)
             throw badRequest("Media is required");
-<<<<<<< HEAD
         const row = await transaction(async (client) => {
+            const currentResult = await client.query(
+                `select author_id, metadata from posts
+                 where id = $1 and rejection_count < 2 for update`,
+                [req.data.params.id]
+            );
+            const currentPost = currentResult.rows[0];
+            if (!currentPost) throw notFound("Post not found");
+            const currentMetadata = currentPost.metadata || {};
+            const isOwner = currentPost.author_id === req.user.id;
+            const isEventCollaborator =
+                currentMetadata.is_event === true &&
+                Array.isArray(
+                    currentMetadata.collaborator_profiles
+                ) &&
+                currentMetadata.collaborator_profiles.some(
+                    (profile) =>
+                        String(profile.id) ===
+                        String(req.user.id)
+                );
+            if (!isOwner && !isEventCollaborator)
+                throw notFound("Post not found");
+            if (!isOwner) {
+                body.metadata.collaborators =
+                    currentMetadata.collaborators || [];
+                body.metadata.collaborator_profiles =
+                    currentMetadata.collaborator_profiles || [];
+            }
             const result = await client.query(
                 `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end, pinned=false, announcement=false
+        moderation_status=case when $8 then 'approved' when $9 then moderation_status when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when $8 or $9 or moderation_status='rejected' then 0 else 1 end, pinned=case when $9 then false else $7 end, announcement=case when $9 then false else $7 end
         where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
                 [
                     req.data.params.id,
-                    req.user.id,
+                    currentPost.author_id,
                     body.type,
                     body.caption,
                     body.mediaUrl ?? null,
-                    JSON.stringify(body.metadata)
+                    JSON.stringify(body.metadata),
+                    req.user.role === "admin" &&
+                        body.metadata.is_admin_post,
+                    req.user.role === "admin",
+                    body.metadata.is_event === true
                 ]
             );
             const row = result.rows[0];
@@ -388,22 +436,6 @@ router.patch(
             }
             return row;
         });
-=======
-        const row = await one(
-            `update posts set type=$3, caption=$4, media_url=$5, metadata=$6,
-        moderation_status=case when moderation_status='rejected' then 'rejected' else 'pending' end, review_round=review_round+case when moderation_status='rejected' then 0 else 1 end, pinned=false, announcement=false
-        where id=$1 and author_id=$2 and rejection_count < 2 returning id`,
-            [
-                req.data.params.id,
-                req.user.id,
-                body.type,
-                body.caption,
-                body.mediaUrl ?? null,
-                JSON.stringify(body.metadata)
-            ]
-        );
-        if (!row) throw notFound("Post not found");
->>>>>>> b03276084ec186078a76bb34e705a5a08f33af85
         res.json({ data: await getPost(row.id, req.user.id) });
     }
 );

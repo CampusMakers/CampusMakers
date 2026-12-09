@@ -162,14 +162,21 @@ export async function uploadListingPhoto(file) {
     const url = payload?.data?.url;
     if (
         typeof url !== "string" ||
-        !/^https?:\/\//.test(url) ||
-        !new URL(url).pathname.startsWith(
-            "/api/uploads/listing-photos/"
-        )
+        !/^https?:\/\//.test(url)
     ) {
         throw new Error("Invalid listing photo URL returned.");
     }
     return url;
+}
+
+export async function uploadListingVideo(file) {
+    if (!["video/mp4", "video/webm"].includes(file.type)) throw new Error("Choose an MP4 or WebM video.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Videos must be 10 MB or smaller.");
+    const form = new FormData();
+    form.append("file", file);
+    const response = await authFetch(`${API_ORIGIN}/api/uploads`, { method: "POST", body: form });
+    const payload = await readResponse(response, "Unable to upload listing video.");
+    return payload.data.url;
 }
 
 export async function getListingCategories() {
@@ -187,9 +194,11 @@ export async function getListingCategories() {
 }
 
 /** Published listings for Home and Explore (drafts are filtered by API). */
-export async function getPublicListings() {
+export async function getPublicListings(query = "") {
+    const params = new URLSearchParams({ status: "active", limit: "100" });
+    if (query.trim()) params.set("q", query.trim());
     const response = await fetch(
-        `${API_ORIGIN}/api/listings?status=active&limit=100`,
+        `${API_ORIGIN}/api/listings?${params}`,
         { cache: "no-store" }
     );
 

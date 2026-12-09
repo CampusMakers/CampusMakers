@@ -124,7 +124,7 @@ router.get(
         if (query.q) {
             const like = params.add(`%${escapeLike(query.q)}%`);
             conditions.push(
-                `(l.title ilike ${like} or l.description ilike ${like} or s.name ilike ${like})`
+                `(l.title ilike ${like} or l.description ilike ${like} or l.color ilike ${like} or c.name ilike ${like} or s.name ilike ${like})`
             );
         }
         if (query.categoryId)
@@ -283,11 +283,7 @@ router.post(
                     body.price,
                     body.salePrice ?? null,
                     body.isDraft,
-                    JSON.stringify(
-                        body.isDraft
-                            ? (body.draftDetails ?? {})
-                            : {}
-                    ),
+                    JSON.stringify(body.draftDetails ?? {}),
                     body.color || null
                 ]
             );
@@ -481,7 +477,7 @@ router.patch(
                          when $10 then null
                          else coalesce(inactive_since, now()) end,
                      is_draft = $13::boolean,
-                     draft_details = case when $13::boolean then $15::jsonb else '{}'::jsonb end,
+                     draft_details = $15::jsonb,
                      color = case when $16::boolean then $17::text else color end,
                      updated_at = now()
                  where id = $1 and store_id = $14 returning id`,

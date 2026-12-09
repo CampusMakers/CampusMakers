@@ -185,6 +185,19 @@ router.get(
         const visible =
             req.user?.id === ownerId ||
             req.user?.role === "admin" ||
+            (req.user?.id &&
+                (await one(
+                    `select 1 from posts
+                     where author_id=$1
+                       and metadata->'collaborator_profiles' @> $2::jsonb
+                       and (media_url=$3 or exists (
+                           select 1 from jsonb_array_elements(
+                               case when jsonb_typeof(metadata->'media')='array'
+                                   then metadata->'media' else '[]'::jsonb end
+                           ) item where item->>'url'=$3
+                       ))`,
+                    [ownerId, JSON.stringify([{ id: req.user.id }]), url]
+                ))) ||
             (await one(
                 `select 1 from posts
                  where author_id=$1 and moderation_status='approved'

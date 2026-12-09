@@ -1,6 +1,7 @@
 import SalePrice from "../components/SalePrice";
 import { usePreviewUser } from "../services/usePreviewUser";
-import { useState } from "react";
+import { api } from "../services/api";
+import { useEffect, useState } from "react";
 import { PostCard } from "./Explore Page/Explore";
 import "./Home.css";
 
@@ -34,9 +35,6 @@ function ProductCard({ product, onOpen }) {
                 />
             )}
             <div className="home-product-info">
-                {product.demo && (
-                    <small>Demo listing · preview only</small>
-                )}
                 <p>{product.creator}</p>
                 <h3>{product.name}</h3>
                 <span>${product.price.toFixed(2)}</span>
@@ -55,6 +53,9 @@ export default function Home({
     onOpenSeller
 }) {
     const { user } = usePreviewUser();
+    const [followedCreators, setFollowedCreators] = useState([]);
+    const [followedLoading, setFollowedLoading] = useState(false);
+    const [followedError, setFollowedError] = useState("");
     const [showAllProducts, setShowAllProducts] =
         useState(false);
     const [showAllPosts, setShowAllPosts] = useState(false);
@@ -64,6 +65,39 @@ export default function Home({
     const visiblePosts = showAllPosts
         ? posts
         : posts.slice(0, 4);
+    useEffect(() => {
+        if (!user?.id) {
+            setFollowedCreators([]);
+            setFollowedError("");
+            setFollowedLoading(false);
+            return undefined;
+        }
+        let active = true;
+        setFollowedCreators([]);
+        setFollowedLoading(true);
+        setFollowedError("");
+        api("/follows?direction=following&limit=100")
+            .then((result) => {
+                if (!active) return;
+                setFollowedCreators(
+                    Array.isArray(result)
+                        ? result
+                        : result?.data || []
+                );
+            })
+            .catch(() => {
+                if (!active) return;
+                setFollowedError(
+                    "Followed creators could not be loaded."
+                );
+            })
+            .finally(() => {
+                if (active) setFollowedLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [user?.id]);
     return (
         <div className="home-page">
             <section
@@ -83,43 +117,11 @@ export default function Home({
                         "Welcome"
                     )}
                 </h2>
-                <p role="status">
-                    Marketplace listings are loaded from Campus
-                    Makers. Sample creator posts are labeled as
-                    previews.
-                </p>
                 <p>
                     Find your next favorite creation and the
                     makers behind it.
                 </p>
             </section>
-            {posts.some((post) => post.pinned) && (
-                <section
-                    className="home-panel"
-                    aria-label="Pinned community announcements">
-                    <h2>Community announcements</h2>
-                    {posts
-                        .filter((post) => post.pinned)
-                        .map((post) => (
-                            <article key={post.id}>
-                                <h3>
-                                    📌{" "}
-                                    {post.announcement
-                                        ? "Community announcement"
-                                        : "Pinned post"}
-                                </h3>
-                                <p>{post.caption}</p>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        onOpenPost(post.id)
-                                    }>
-                                    View post
-                                </button>
-                            </article>
-                        ))}
-                </section>
-            )}
             <section
                 className="home-panel"
                 aria-labelledby="home-products-heading">
@@ -233,17 +235,54 @@ export default function Home({
                         Followed creators
                     </h2>
                 </div>
-                <p>
-                    {user
-                        ? "Follow a creator to see their updates here."
-                        : "Log in or create an account to follow your favorite creators and see their updates here."}
-                </p>
-                <a
-                    className="home-login-link"
-                    href={user ? "#explore" : "#login"}>
-                    {user
-                        ? "Explore creators"
-                        : "Log in / Create an account"}{" "}
+                {followedLoading && (
+                    <p role="status">Loading followed creators...</p>
+                )}
+                {followedError && <p role="alert">{followedError}</p>}
+                {!followedLoading && !followedError && user &&
+                    followedCreators.length === 0 && (
+                        <p>Follow a creator to see them here.</p>
+                    )}
+                {!user && (
+                    <>
+                        <p>
+                            Log in or create an account to see the creators you follow.
+                        </p>
+                        <a className="home-login-link" href="#login">
+                            Log in / Create an account{" "}
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    </>
+                )}
+                {followedCreators.length > 0 && (
+                    <div className="home-followed-creators">
+                        {followedCreators.map((creator) => (
+                            <button
+                                className="explore-creator-result"
+                                key={creator.id}
+                                type="button"
+                                onClick={() =>
+                                    onOpenSeller(`@${creator.username}`)
+                                }>
+                                <span
+                                    className="explore-creator-result-avatar"
+                                    aria-hidden="true">
+                                    {creator.image ? (
+                                        <img src={creator.image} alt="" />
+                                    ) : (
+                                        creator.username.slice(0, 2).toUpperCase()
+                                    )}
+                                </span>
+                                <span>
+                                    <strong>@{creator.username}</strong>
+                                    {creator.name && <small>{creator.name}</small>}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+                <a className="home-login-link" href="#explore">
+                    Explore More Creators{" "}
                     <span aria-hidden="true">→</span>
                 </a>
             </section>

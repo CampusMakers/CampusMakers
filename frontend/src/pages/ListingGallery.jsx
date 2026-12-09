@@ -28,7 +28,7 @@ function ListingGallery({ images, productName }) {
     return (
         <div className="profile-listing-gallery">
             {images[photoIndex] ? (
-                <img
+                /\.(mp4|webm)(\?|$)/i.test(images[photoIndex]) ? <video className="profile-listing-image" src={images[photoIndex]} controls playsInline /> : <img
                     className="profile-listing-image"
                     src={images[photoIndex]}
                     alt={`${productName} - Photo ${photoIndex + 1}`}

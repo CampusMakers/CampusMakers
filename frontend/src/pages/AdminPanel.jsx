@@ -23,9 +23,7 @@ export default function AdminPanel() {
     // Track which report is being updated.
     const [updatingReportId, setUpdatingReportId] =
         useState(null);
-    const [caption, setCaption] = useState(""),
-        [pinned, setPinned] = useState(true),
-        [busy, setBusy] = useState(false),
+    const [busy, setBusy] = useState(false),
         [error, setError] = useState("");
     const [rejection, setRejection] = useState(null),
         [reason, setReason] = useState([]),
@@ -465,45 +463,6 @@ export default function AdminPanel() {
                     ))}
                 </section>
             ))}
-            <form
-                onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (
-                        await act(
-                            "/admin/announcements",
-                            "POST",
-                            { caption, pinned }
-                        )
-                    )
-                        setCaption("");
-                }}>
-                <h3>Create an admin post</h3>
-                <label>
-                    Message
-                    <textarea
-                        value={caption}
-                        onChange={(e) =>
-                            setCaption(e.target.value)
-                        }
-                        required
-                        maxLength={2200}
-                        rows={4}
-                    />
-                </label>
-                <label>
-                    <input
-                        type="checkbox"
-                        checked={pinned}
-                        onChange={(e) =>
-                            setPinned(e.target.checked)
-                        }
-                    />{" "}
-                    Pin at the top of Explore
-                </label>
-                <button disabled={busy}>
-                    Publish announcement
-                </button>
-            </form>
             <AdminMembers />
         </section>
     );

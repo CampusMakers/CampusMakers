@@ -1,6 +1,7 @@
 import {
     getListingCategories,
-    uploadListingPhoto
+    uploadListingPhoto,
+    uploadListingVideo
 } from "../services/listingApi";
 import { validateStockAndOrderLimit } from "../services/sellerListingValidation";
 import { useEffect, useRef, useState } from "react";
@@ -9,14 +10,13 @@ import "./SellerListingForm.css";
 const MAX_PHOTOS = 8;
 const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
 
-const CONDITIONS = ["New", "Like New", "Good", "Fair"];
 
 function initialPhotoList(listing) {
     return (listing?.images || [])
         .filter(
             (src) => typeof src === "string" && src.length > 0
         )
-        .map((src) => ({ id: crypto.randomUUID(), src }));
+        .map((src) => ({ id: crypto.randomUUID(), src, isVideo: /\.(mp4|webm)(\?|$)/i.test(src) }));
 }
 
 export default function SellerListingForm({
@@ -26,6 +26,7 @@ export default function SellerListingForm({
 }) {
     const isEditing = Boolean(initialListing);
     const fileInputRef = useRef(null);
+    const videoInputRef = useRef(null);
 
     const [name, setName] = useState(
         initialListing?.name || ""
@@ -36,9 +37,6 @@ export default function SellerListingForm({
     const [category, setCategory] = useState(
         initialListing?.category || ""
     );
-    const [condition, setCondition] = useState(
-        initialListing?.condition || "New"
-    );
     const [color, setColor] = useState(
         initialListing?.color || ""
     );
@@ -48,16 +46,9 @@ export default function SellerListingForm({
     const [maxPerOrder, setMaxPerOrder] = useState(
         String(initialListing?.maxPerOrder ?? 1)
     );
-    const [tags, setTags] = useState(
-        Array.isArray(initialListing?.tags)
-            ? initialListing.tags.join(", ")
-            : ""
-    );
-    const [salePrice, setSalePrice] = useState(
-        initialListing?.salePrice == null
-            ? ""
-            : String(initialListing.salePrice)
-    );
+    const [tags, setTags] = useState(initialListing?.tags || []);
+    const [tagInput, setTagInput] = useState("");
+    const [previewIndex, setPreviewIndex] = useState(0);
     const [price, setPrice] = useState(
         initialListing?.price != null &&
             initialListing.price !== 0
@@ -128,42 +119,41 @@ export default function SellerListingForm({
             return;
         }
 
-        if (
-            files.some(
-                (file) =>
-                    ![
-                        "image/jpeg",
-                        "image/png",
-                        "image/webp"
-                    ].includes(file.type)
-            )
-        ) {
-            setError(
-                "Only JPG, PNG, and WebP photos are supported."
-            );
+        if (files.some((file) => !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type))) {
+            setError("Choose JPG, PNG, WebP, MP4, or WebM files.");
             return;
         }
 
-        if (files.some((file) => file.size > MAX_PHOTO_SIZE)) {
-            setError("Each photo must be 4 MB or smaller.");
+        if (files.some((file) => file.size > (file.type.startsWith("video/") ? 10 * 1024 * 1024 : MAX_PHOTO_SIZE))) {
+            setError("Photos must be 4 MB or smaller; videos must be 10 MB or smaller.");
             return;
         }
 
         setError("");
+        const previews = files.map((file) => ({
+            id: crypto.randomUUID(),
+            src: URL.createObjectURL(file),
+            isVideo: file.type.startsWith("video/")
+        }));
+        setPhotos((current) => [...current, ...previews]);
         setProcessingPhotos(true);
         try {
             const added = await Promise.all(
-                files.map(async (file) => ({
-                    id: crypto.randomUUID(),
-                    src: await uploadListingPhoto(file)
+                files.map(async (file, index) => ({
+                    id: previews[index].id,
+                    isVideo: previews[index].isVideo,
+                    src: await (file.type.startsWith("video/") ? uploadListingVideo(file) : uploadListingPhoto(file))
                 }))
             );
-            setPhotos((current) => [...current, ...added]);
+            setPhotos((current) => current.map((photo) => added.find((item) => item.id === photo.id) || photo));
+            previews.forEach((photo) => URL.revokeObjectURL(photo.src));
             setCoverId(
                 (current) => current ?? added[0]?.id ?? null
             );
         } catch (error) {
             setError(error.message);
+            setPhotos((current) => current.filter((photo) => !previews.some((preview) => preview.id === photo.id)));
+            previews.forEach((photo) => URL.revokeObjectURL(photo.src));
         } finally {
             setProcessingPhotos(false);
         }
@@ -201,26 +191,9 @@ export default function SellerListingForm({
         setError("");
         const title = name.trim();
         const enteredPrice = price.trim();
-        if (
-            salePrice !== "" &&
-            (!/^\d+(\.\d{1,2})?$/.test(salePrice) ||
-                Number(salePrice) >= Number(price))
-        ) {
-            setError(
-                "Sale price must be nonnegative, lower than the regular price, and have at most two decimal places."
-            );
-            return;
-        }
         const amount = Number(enteredPrice);
         const orderLimit = Number(maxPerOrder);
-        const parsedTags = [
-            ...new Set(
-                tags
-                    .split(",")
-                    .map((tag) => tag.trim().replace(/^#/, ""))
-                    .filter(Boolean)
-            )
-        ];
+        const parsedTags = [...new Set([...tags, tagInput].map((tag) => tag.trim().replace(/^#/, "")).filter(Boolean))];
 
         if (
             status === "Active" &&
@@ -329,14 +302,13 @@ export default function SellerListingForm({
                 description: description.trim(),
                 category,
                 categoryId: selectedCategory?.id ?? null,
-                condition,
+                condition: initialListing?.condition || "New",
                 color: color.trim(),
                 quantity: count,
                 maxPerOrder: orderLimit,
                 tags: parsedTags,
                 price: enteredPrice ? amount : 0,
-                salePrice:
-                    salePrice === "" ? null : Number(salePrice),
+                salePrice: null,
                 pickupLocation: pickupLocation.trim(),
                 status,
                 images: orderedPhotos.map((photo) => photo.src)
@@ -359,31 +331,27 @@ export default function SellerListingForm({
                     onClick={onCancel}>
                     ← Back to Listings
                 </button>
-                <div className="seller-listing-title">
-                    <span>SELLER STUDIO</span>
-                    <h2>
-                        {isEditing
-                            ? "Edit Listing"
-                            : "List an Item"}
-                    </h2>
-                    <p>
-                        {isEditing
-                            ? "Update the details of your Campus Makers listing."
-                            : "Share something you've made with your campus community."}
-                    </p>
-                </div>
             </header>
+
+            <div className="seller-listing-folder-heading">
+                <div className="seller-listing-folder-tab">Listing</div>
+                <div className="seller-listing-top-actions">
+                    <button type="button" className="seller-listing-draft-button" disabled={processingPhotos || saving} onClick={() => handleSubmit("Draft")}>Save as Draft</button>
+                    <button type="button" className="seller-listing-publish-button" disabled={processingPhotos || saving} onClick={() => handleSubmit("Active")}>Publish</button>
+                </div>
+            </div>
+            <div className="seller-listing-folder">
+            <div className="seller-listing-card">
 
             <section className="seller-listing-section">
                 <div className="seller-listing-section-header">
-                    <h3>Photos</h3>
+                    <h3>Photos and Videos</h3>
                     <span>
                         {photos.length}/{MAX_PHOTOS}
                     </span>
                 </div>
                 <p className="seller-listing-helper">
-                    Add up to 8 photos. Choose the one buyers
-                    will see first.
+                    Add up to 8 photos or short videos. The first item is your cover.
                 </p>
                 <input
                     ref={fileInputRef}
@@ -395,15 +363,17 @@ export default function SellerListingForm({
                     onChange={handlePhotos}
                     aria-label="Upload product photos"
                 />
+                <input ref={videoInputRef} className="seller-listing-file-input" type="file" accept="video/mp4,video/webm" multiple disabled={processingPhotos} onChange={handlePhotos} aria-label="Upload product videos" />
                 <div className="seller-listing-photo-grid">
                     {photos.map((photo, index) => (
                         <div
                             className="seller-listing-photo-card"
+                            style={{ display: index === Math.min(previewIndex, photos.length - 1) ? undefined : "none" }}
                             key={photo.id}>
-                            <img
+                            {(photo.isVideo ? <video src={photo.src} controls playsInline /> : <img
                                 src={photo.src}
                                 alt={`Listing photo ${index + 1}`}
-                            />
+                            />)}
 
                             {coverId === photo.id ? (
                                 <span className="seller-listing-cover-label">
@@ -482,28 +452,18 @@ export default function SellerListingForm({
                             </span>
                         </button>
                     )}
-                    {Array.from({
-                        length:
-                            MAX_PHOTOS -
-                            photos.length -
-                            (photos.length < MAX_PHOTOS ? 1 : 0)
-                    }).map((_, index) => (
-                        <div
-                            className="seller-listing-empty-photo"
-                            key={`empty-${index}`}>
-                            Photo
-                        </div>
-                    ))}
                 </div>
+                {photos.length > 1 && <div className="seller-listing-carousel-controls"><button type="button" aria-label="Previous media" onClick={() => setPreviewIndex((index) => (index - 1 + photos.length) % photos.length)}>←</button><div>{photos.map((photo, index) => <button type="button" key={photo.id} className={index === previewIndex ? "active" : ""} aria-label={`Show media ${index + 1}`} onClick={() => setPreviewIndex(index)} />)}</div><button type="button" aria-label="Next media" onClick={() => setPreviewIndex((index) => (index + 1) % photos.length)}>→</button></div>}
+                <div className="seller-listing-media-buttons"><button type="button" onClick={() => fileInputRef.current?.click()}>+ Photo</button><button type="button" onClick={() => videoInputRef.current?.click()}>+ Video</button></div>
                 <p className="seller-listing-helper">
-                    JPG, PNG, or WebP. Up to 4 MB each.
+                    JPG, PNG, or WebP up to 4 MB; MP4 or WebM up to 10 MB.
                 </p>
             </section>
 
-            <section className="seller-listing-section">
+            <section className="seller-listing-fields seller-listing-description">
                 <h3>Description</h3>
                 <label htmlFor="seller-product-name">
-                    Product Name
+                    Item Name
                 </label>
                 <input
                     id="seller-product-name"
@@ -515,7 +475,7 @@ export default function SellerListingForm({
                     maxLength={100}
                 />
                 <label htmlFor="seller-product-description">
-                    Describe your item
+                    Item Description
                 </label>
                 <textarea
                     id="seller-product-description"
@@ -532,7 +492,7 @@ export default function SellerListingForm({
                 </div>
             </section>
 
-            <section className="seller-listing-section">
+            <section className="seller-listing-fields seller-listing-information">
                 <h3>Item Information</h3>
                 <div className="seller-listing-field-grid">
                     <div>
@@ -553,23 +513,6 @@ export default function SellerListingForm({
                                     key={item.id}
                                     value={item.name}>
                                     {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label htmlFor="seller-condition">
-                            Condition
-                        </label>
-                        <select
-                            id="seller-condition"
-                            value={condition}
-                            onChange={(event) =>
-                                setCondition(event.target.value)
-                            }>
-                            {CONDITIONS.map((item) => (
-                                <option key={item} value={item}>
-                                    {item}
                                 </option>
                             ))}
                         </select>
@@ -632,37 +575,19 @@ export default function SellerListingForm({
                     stock. Adjust it when lowering quantity.
                 </p>
                 <label htmlFor="seller-tags">Tags</label>
-                <input
-                    id="seller-tags"
-                    value={tags}
-                    onChange={(event) =>
-                        setTags(event.target.value)
-                    }
-                    placeholder="ceramics, handmade, pottery"
-                />
-                <p className="seller-listing-helper">
-                    Up to five comma-separated tags.
-                </p>
+                <input id="seller-tags" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== ",") return;
+                    event.preventDefault();
+                    const tag = tagInput.trim().replace(/^#/, "");
+                    if (tag && tags.length < 5 && !tags.includes(tag)) setTags((current) => [...current, tag]);
+                    setTagInput("");
+                }} placeholder="Type a tag and press Enter" />
+                <div className="seller-listing-tag-chips">{tags.map((tag) => <span key={tag}>#{tag}<button type="button" aria-label={`Remove tag ${tag}`} onClick={() => setTags((current) => current.filter((item) => item !== tag))}>×</button></span>)}</div>
             </section>
 
-            <section className="seller-listing-section">
-                <h3>Pricing</h3>
-                <label htmlFor="seller-sale-price">
-                    Sale price (optional)
-                </label>
-                <input
-                    id="seller-sale-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={salePrice}
-                    onChange={(e) =>
-                        setSalePrice(e.target.value)
-                    }
-                    placeholder="Leave blank for no sale"
-                />
+            <section className="seller-listing-fields seller-listing-pricing">
                 <label htmlFor="seller-price">
-                    Regular price
+                    Price
                 </label>
                 <div className="seller-listing-price-input">
                     <input
@@ -682,7 +607,7 @@ export default function SellerListingForm({
             <section className="seller-listing-section">
                 <h3>Campus Pickup</h3>
                 <label htmlFor="seller-pickup">
-                    Preferred Meetup Location
+                    Pick-up Location
                 </label>
                 <input
                     id="seller-pickup"
@@ -707,28 +632,8 @@ export default function SellerListingForm({
                 </p>
             )}
 
-            <div className="seller-listing-bottom-actions">
-                <button
-                    type="button"
-                    className="seller-listing-draft-button"
-                    disabled={processingPhotos || saving}
-                    onClick={() => handleSubmit("Draft")}>
-                    Save as Draft
-                </button>
-                <button
-                    type="button"
-                    className="seller-listing-publish-button"
-                    disabled={processingPhotos || saving}
-                    onClick={() => handleSubmit("Active")}>
-                    {isEditing
-                        ? "Save & Publish"
-                        : "Post Listing"}
-                </button>
             </div>
-            <p className="seller-listing-demo-note">
-                Drafts are private. Published listings are sent
-                for admin approval.
-            </p>
+            </div>
         </div>
     );
 }

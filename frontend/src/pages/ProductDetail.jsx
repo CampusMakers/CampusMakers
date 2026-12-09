@@ -137,7 +137,7 @@ export default function ProductDetail({
                 <div
                     className={`explore-visual ${product.tone || "peach"}`}>
                     {image ? (
-                        <img
+                        /\.(mp4|webm)(\?|$)/i.test(image) ? <video className="seller-post-photo" src={image} controls playsInline /> : <img
                             className="seller-post-photo"
                             src={image}
                             alt={product.name}
@@ -149,12 +149,6 @@ export default function ProductDetail({
                     )}
                 </div>
                 <div className="explore-detail-body">
-                    {product.demo && (
-                        <p className="product-rating-notice">
-                            Demo listing — preview only. This
-                            item cannot be purchased.
-                        </p>
-                    )}
                     <h2 className="product-detail-name">
                         {product.name}
                     </h2>
@@ -482,12 +476,6 @@ export default function ProductDetail({
                                 type="button"
                                 disabled={quantityLimit === 0}
                                 onClick={() => {
-                                    if (product.demo) {
-                                        setCartNotice(
-                                            "This is a demo listing and cannot be purchased."
-                                        );
-                                        return;
-                                    }
                                     const added =
                                         (user
                                             ? onAddToCart?.(

@@ -1,7 +1,5 @@
 import { api } from "./api.js";
 import { deleteEvent, loadPosts, savePost } from "./postsApi.js";
-// Browser-only storage for the pre-authentication demo. Never contacts a server.
-import { explorePosts } from "../pages/Explore Page/exploreData.js";
 import { eventStatusAt } from "./eventStatus.js";
 const KEY = "campusMakersCelestePreview";
 export function previewUser() {
@@ -35,28 +33,8 @@ function write(db) {
     window.dispatchEvent(new Event("campus-makers-preview"));
 }
 function profiles() {
-    const names = [
-        ...new Set(
-            explorePosts
-                .flatMap((post) => [
-                    post.creator,
-                    ...(post.collaborators || [])
-                ])
-                .filter(Boolean)
-        )
-    ];
-    const user = previewUser();
-    return [
-        { ...user, seller_verified: user.sellerVerified },
-        ...names
-            .filter((name) => name !== `@${user.username}`)
-            .map((name) => ({
-                id: `preview:${name}`,
-                username: name.slice(1),
-                name: name.slice(1),
-                seller_verified: true
-            }))
-    ];
+    // Public and searchable accounts come from the users API.
+    return [];
 }
 class Query {
     constructor(table) {
