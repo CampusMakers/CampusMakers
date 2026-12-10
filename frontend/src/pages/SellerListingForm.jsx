@@ -6,6 +6,7 @@ import {
 import { validateStockAndOrderLimit } from "../services/sellerListingValidation";
 import { useEffect, useRef, useState } from "react";
 import "./SellerListingForm.css";
+import { convertHeicFiles } from "../services/heicToJpeg";
 
 const MAX_PHOTOS = 8;
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -116,9 +117,15 @@ export default function SellerListingForm({
     const count = Number(quantity);
 
     const handlePhotos = async (event) => {
-        const files = Array.from(event.target.files || []);
+        let files = Array.from(event.target.files || []);
         event.target.value = "";
         if (!files.length || processingPhotos) return;
+        try {
+            files = await convertHeicFiles(files);
+        } catch {
+            setError("Could not convert that HEIC photo. Try a JPG or PNG.");
+            return;
+        }
 
         if (photos.length + files.length > MAX_PHOTOS) {
             setError(
@@ -364,7 +371,7 @@ export default function SellerListingForm({
                     ref={fileInputRef}
                     className="seller-listing-file-input"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                     multiple
                     disabled={processingPhotos}
                     onChange={handlePhotos}

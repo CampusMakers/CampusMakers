@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import "./EditProfile.css";
 import ProfilePhotoCropper from "../components/ProfilePhotoCropper";
+import { toJpegIfHeic } from "../services/heicToJpeg";
 
 export default function EditProfile({
     profile,
@@ -27,11 +28,17 @@ export default function EditProfile({
         setError("");
     };
 
-    const handlePhotoChange = (event) => {
-        const file = event.target.files?.[0];
+    const handlePhotoChange = async (event) => {
+        let file = event.target.files?.[0];
         event.target.value = "";
 
         if (!file) return;
+        try {
+            file = await toJpegIfHeic(file);
+        } catch {
+            setError("Could not convert that HEIC photo. Try a JPG or PNG.");
+            return;
+        }
 
         if (!file.type.startsWith("image/")) {
             setError("Please select an image.");
