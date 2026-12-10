@@ -44,6 +44,7 @@ import {
     updateListing,
     deleteListing as deleteListingRequest
 } from "../services/listingApi";
+import { toJpegIfHeic } from "../services/heicToJpeg";
 const newestFirst = (items) =>
     [...items].sort((a, b) => {
         const timeDifference =
@@ -470,11 +471,17 @@ function Profile({
     };
 
     // Open the cropper instead of uploading the original picture.
-    const changePhoto = (event) => {
-        const file = event.target.files?.[0];
+    const changePhoto = async (event) => {
+        let file = event.target.files?.[0];
         event.target.value = "";
 
         if (!file) return;
+        try {
+            file = await toJpegIfHeic(file);
+        } catch {
+            setPhotoError("Could not convert that HEIC photo. Try a JPG or PNG.");
+            return;
+        }
 
         const allowedTypes = [
             "image/jpeg",
@@ -1693,7 +1700,7 @@ function Profile({
                             ref={photoInputRef}
                             type="file"
                             hidden
-                            accept="image/jpeg,image/png,image/webp"
+                            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                             onChange={changePhoto}
                         />
                         <button

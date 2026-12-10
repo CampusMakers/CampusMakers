@@ -9,6 +9,7 @@ import { eventHours, eventHoursError } from "./eventSchedule";
 import SellerAppointmentManager from "./SellerAppointmentManager";
 import { PostCard } from "./Explore Page/Explore";
 import { eventStatusAt } from "../services/eventStatus";
+import { convertHeicFiles } from "../services/heicToJpeg";
 
 function PostTypeMenu({
     value,
@@ -309,10 +310,16 @@ export function PostComposer({
             for (const url of urls) URL.revokeObjectURL(url);
         };
     }, []);
-    function selectMedia(event, type) {
-        const selected = [...(event.target.files || [])];
+    async function selectMedia(event, type) {
+        let selected = [...(event.target.files || [])];
         event.target.value = "";
         if (!selected.length) return;
+        try {
+            selected = await convertHeicFiles(selected);
+        } catch {
+            setError("Could not convert that HEIC photo. Try a JPG or PNG.");
+            return;
+        }
         if (media.length + selected.length > 10) {
             setError(
                 "You can add up to 10 photos and videos total."
@@ -1009,7 +1016,7 @@ export function PostComposer({
                                 disabled={
                                     busy || media.length >= 10
                                 }
-                                accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
+                                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
                                 aria-label="Choose a photo"
                                 onChange={(event) =>
                                     selectMedia(event, "image")
