@@ -147,6 +147,8 @@
 
 -   <u>**Security:** Use better-auth for password hashing and salting. Use a secrets manager for cloud platform credentials.</u>
 
+**<u>[(UML) Entity Relation Diagram](./UML-ERD.svg)</u>**
+
 **<u>5. System Architecture</u>**
 
 | METHOD | ENDPOINT                                                   | DESCRIPTION                                   |
