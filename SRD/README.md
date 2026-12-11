@@ -23,6 +23,8 @@
 
 -   **Deployment:** [Link to Live Site](https://campusmakers.defy-shopper-6g.workers.dev/)
 
+-   **Figma:** [https://www.figma.com/design/y5YLApbh2ygDAvooiSEvGw/Untitled?node-id=0-1&t=wTlh3OS3FWgmr8kw-1](https://www.figma.com/design/y5YLApbh2ygDAvooiSEvGw/Untitled?node-id=0-1&t=wTlh3OS3FWgmr8kw-1)
+
 **Document History:**
 
 | Last date changed:   | Who:  | What was changed:  |
@@ -35,6 +37,7 @@
 | 09/30/2026  | Hunter  | Added quality attribute priorities. |
 |10/05/2026| Celeste | Added user stories for a local community member. |
 |12/07/2026| Hunter | Added deployment link. |
+|12/11/2026| Deekshitha | Added the link to Figma - TE3. |
 
 **Campus Makers**
 
