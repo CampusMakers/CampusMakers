@@ -23,6 +23,8 @@
 
 -   **Deployment:** [Link to Live Site](https://campusmakers.defy-shopper-6g.workers.dev/)
 
+-     **Final Presentation Slides(added video demo) :** (https://canva.link/sb9szwtlch3fsdi)
+
 -   **Figma:** [https://www.figma.com/design/y5YLApbh2ygDAvooiSEvGw/Untitled?node-id=0-1&t=wTlh3OS3FWgmr8kw-1](https://www.figma.com/design/y5YLApbh2ygDAvooiSEvGw/Untitled?node-id=0-1&t=wTlh3OS3FWgmr8kw-1)
 
 **Document History:**
