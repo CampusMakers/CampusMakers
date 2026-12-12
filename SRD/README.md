@@ -82,7 +82,7 @@
 ## 1. Introduction
 
 ### 1.1 Problem Statement
-TODO
+Student entrepreneurs often struggle to promote their products and services and reach customers on campus. Relying on social media and word of mouth makes it difficult for buyers to discover student businesses and for sellers to manage orders, communication, and availability. Without a centralized platform, these challenges limit opportunities for student creators to grow.
 
 ### 1.2 Target Audience
 - **Student makers:** students who sell products or services and need a storefront, listings, and an appointment calendar.
@@ -194,10 +194,13 @@ Users, Stores, Listings, Orders, Posts, Events, Messages
 ## 8. AI Usage & Disclosure (Mandatory)
 
 ### 8.1 Model(s) Used
-TODO
+- OpenAI ChatGPT & Claude Code: Used to prompt ideas, assist with coding, debugging, and improving existing features.
 
 ### 8.2 Prompts Used During Coding
-TODO
+-"Help design and brainstorm features based on our project's user stories and requirements."
+-"Explain Git commands, merge conflicts, and collaborative development workflows."
+-"Help troubleshoot deployment and configuration issues."
+-"Review our code for potential security, performance, and usability issues."
 
 ## 9. Automated Testing
 
