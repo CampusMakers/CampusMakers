@@ -194,7 +194,7 @@ Users, Stores, Listings, Orders, Posts, Events, Messages
 ## 8. AI Usage & Disclosure (Mandatory)
 
 ### 8.1 Model(s) Used
-- OpenAI ChatGPT & Claude Code: Used to prompt ideas, assist with coding, debugging, and improving existing features.
+- OpenAI ChatGPT Sol & Claude Opus 5.5: Used to prompt ideas, assist with coding, debugging, and improving existing features.
 
 ### 8.2 Prompts Used During Coding
 -"Help design and brainstorm features based on our project's user stories and requirements."
