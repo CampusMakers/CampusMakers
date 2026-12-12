@@ -76,24 +76,26 @@
    - 8.2 Prompts Used During Coding
 9. Automated Testing
    - 9.1 Running Tests
-10. Appendices
 
 ---
 
 ## 1. Introduction
 
 ### 1.1 Problem Statement
-TODO: What specific problem are you solving?
+TODO
 
 ### 1.2 Target Audience
-TODO: Who are the stakeholders? (Student makers, buyers, site administrators, local community members.)
+- **Student makers:** students who sell products or services and need a storefront, listings, and an appointment calendar.
+- **Buyers:** students who want to browse, save, and order items from sellers on their campus.
+- **Site administrators:** moderators who review reports and content and manage members.
+- **Local community members:** non-students who want to support student vendors, attend campus selling events, and contact makers.
 
 ### 1.3 Project Scope
 For college students who want to buy, sell, and discover student-made crafts/products, Campus Makers is a campus-based online marketplace that connects student creators and buyers within their college. Unlike general online marketplaces, our product focuses on individual campus communities and helps students discover local creators, products, services, and selling events on campus.
 
 ### 1.4 Quality Attributes
-- **Usability:** TODO: explain why/how.
-- **Security:** TODO: explain why/how.
+- **Usability:** The app should feel immediately familiar and usuable to everyone with a phone.
+- **Security:** Users share PII, so authentication is handled by the better-auth library.
 
 ## 2. User Stories
 
@@ -129,27 +131,47 @@ User stories follow the format: "As a [Type of User], I want to [Action] so that
 |---|---|---|
 | US-04.1 | As a local community member, I want to create a guest profile using a non-student email address, so I can also participate in and support a growing community of student vendors. | 2 |
 | US-04.2 | As a local community member, I want to view the events that are taking place near me, so I can find the closest communities to support and look for special products or unique services. | 4 |
-| US-04.3 | As a local community member, I want to message makers to arrange an exchange of products or a collaboration, so that TODO: finish benefit clause. | 1 |
+| US-04.3 | As a local community member, I want to message makers to arrange an exchange of products or a collaboration, so that I can support student makers and partner with them on my own business or craft. | 1 |
 
 ## 3. Functional Requirements
 
 The system shall…
 
+| ID | Requirement | Related User Story |
+|---|---|---|
+| FR-01 | Allow users to register, sign in, and reset their password, and allow non-student (guest) accounts. | US-04.1 |
+| FR-02 | Allow sellers to create and edit a store profile, verify a store email, and list accepted payment methods. | US-01.2 |
+| FR-03 | Allow sellers to create, edit, and delete listings with images, price, category, and tags. | US-01.1 |
+| FR-04 | Allow users to browse and search listings by keyword, category, price, tag, and campus. | US-02.1, US-02.2 |
+| FR-05 | Allow buyers to place, view, and cancel orders using a payment method the seller accepts, and allow sellers to update fulfillment and confirm handoff. | US-02.3 |
+| FR-06 | Allow buyers to review purchased items and to like, rate, comment on, and save listings. | US-02.1 |
+| FR-07 | Allow sellers to publish availability and appointment slots, and allow buyers to book, cancel, and reschedule appointments. | US-01.3 |
+| FR-08 | Allow users to send direct messages and view conversations with unread counts. | US-04.3 |
+| FR-09 | Allow users to create posts, follow users and tags, and see a personalized feed. | US-01.1 |
+| FR-10 | Allow users to create and view events with locations, RSVP, and join as vendors. | US-04.2 |
+| FR-11 | Allow users to report content, and allow admins to review reports, moderate listings, posts, and events, post announcements, and manage member roles and status. | US-03.1, US-03.3 |
+| FR-12 | Notify users of status changes such as orders, bookings, and moderation decisions. | US-01.1, US-02.3 |
+
 ## 4. Non-Functional Requirements
 
-TODO
+The non-functional requirements focus on the project's two quality attributes, security and usability, along with data integrity.
 
 ### 4.1 Data Integrity & Security
-- **Integrity:** TODO: describe how errors and bad data are handled (e.g., request validation, database constraints).
-- **Security:** Use better-auth for password hashing and salting. Use a secrets manager for cloud platform credentials.
+- **Integrity:** All inputs are validated and checked against defined constraints 
+- **Security:** Use better-auth for password hashing and salting, sessions, and rate limiting on password resets.
 
 ### 4.2 Performance & Usability
-TODO
+- **Performance:** Serves the API and frontend from Cloudflare's edge network
+- **Usability:** Provides a responsive layout that works on all major platforms
 
 ## 5. System Architecture
 
 ### 5.1 Architecture Overview
-TODO: frontend, backend (Express), database, file storage, hosting.
+- **Frontend:** React single-page app built with Vite, using OpenStreetMap for maps.
+- **Backend:** Node.js REST API built for Cloudflare workers, and better-auth for authentication.
+- **Database:** PostgreSQL hosted on Supabase
+- **File storage:** Cloudflare R2 (S3-compatible) holds profile photos, listing photos, and post media.
+- **Hosting:** Cloudflare Workers
 
 ### 5.2 REST API Endpoints
 
